@@ -441,10 +441,7 @@
   "s3PathStyle": false,
   "cachePrivatePackages": false,
   "configValidationError": false,
-  "toolSettings": {
-    "jvmMaxMemory": 512,
-    "jvmMemory": 512
-  },
+  "toolSettings": null,
   "constraintsVersioning": {},
   "ant": {
     "managerFilePatterns": [
