@@ -106,7 +106,7 @@
   "customDatasources": {},
   "dockerChildPrefix": "renovate_",
   "dockerCliOptions": null,
-  "dockerSidecarImage": "ghcr.io/renovatebot/base-image:13.178.1",
+  "dockerSidecarImage": "ghcr.io/renovatebot/base-image:14.2.0",
   "dockerUser": "12021",
   "composerIgnorePlatformReqs": [],
   "goGetDirs": [
@@ -115,7 +115,10 @@
   "logContext": null,
   "onboarding": true,
   "onboardingConfig": {
-    "$schema": "https://docs.renovatebot.com/renovate-schema.json"
+    "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+    "extends": [
+      "config:recommended"
+    ]
   },
   "onboardingRebaseCheckbox": false,
   "forkProcessing": "auto",
@@ -244,7 +247,8 @@
         "runtime",
         "system",
         "import",
-        "parent"
+        "parent",
+        "parent-root"
       ],
       "semanticCommitType": "fix"
     },
@@ -266,6 +270,99 @@
       ],
       "matchManagers": [
         "poetry"
+      ],
+      "semanticCommitType": "fix"
+    },
+    {
+      "matchDepTypes": [
+        "optionalDependencies",
+        "peerDependencies"
+      ],
+      "matchManagers": [
+        "npm"
+      ],
+      "semanticCommitType": "fix"
+    },
+    {
+      "matchDepTypes": [
+        "workspace.dependencies"
+      ],
+      "matchManagers": [
+        "cargo"
+      ],
+      "semanticCommitType": "fix"
+    },
+    {
+      "matchDepTypes": [
+        "project.dependencies"
+      ],
+      "matchManagers": [
+        "pep723"
+      ],
+      "semanticCommitType": "fix"
+    },
+    {
+      "matchDepTypes": [
+        "replace"
+      ],
+      "matchManagers": [
+        "gomod"
+      ],
+      "semanticCommitType": "fix"
+    },
+    {
+      "matchDepTypes": [
+        "runtime"
+      ],
+      "matchManagers": [
+        "cpanfile",
+        "gemspec"
+      ],
+      "semanticCommitType": "fix"
+    },
+    {
+      "matchDepTypes": [
+        "prod"
+      ],
+      "matchManagers": [
+        "mix"
+      ],
+      "semanticCommitType": "fix"
+    },
+    {
+      "matchDepTypes": [
+        "packages"
+      ],
+      "matchManagers": [
+        "pipenv"
+      ],
+      "semanticCommitType": "fix"
+    },
+    {
+      "matchDepTypes": [
+        "extra",
+        "install"
+      ],
+      "matchManagers": [
+        "setup-cfg"
+      ],
+      "semanticCommitType": "fix"
+    },
+    {
+      "matchDepTypes": [
+        "requires"
+      ],
+      "matchManagers": [
+        "conan"
+      ],
+      "semanticCommitType": "fix"
+    },
+    {
+      "matchDepTypes": [
+        "deps"
+      ],
+      "matchManagers": [
+        "julia"
       ],
       "semanticCommitType": "fix"
     },
