@@ -88,7 +88,7 @@
   "customDatasources": {},
   "dockerChildPrefix": "renovate_",
   "dockerCliOptions": null,
-  "dockerSidecarImage": "ghcr.io/renovatebot/base-image:13.178.1",
+  "dockerSidecarImage": "ghcr.io/renovatebot/base-image:14.2.0",
   "dockerUser": "12021",
   "composerIgnorePlatformReqs": [],
   "goGetDirs": [
@@ -97,7 +97,10 @@
   "logContext": null,
   "onboarding": true,
   "onboardingConfig": {
-    "$schema": "https://docs.renovatebot.com/renovate-schema.json"
+    "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+    "extends": [
+      "config:recommended"
+    ]
   },
   "onboardingRebaseCheckbox": false,
   "forkProcessing": "auto",
