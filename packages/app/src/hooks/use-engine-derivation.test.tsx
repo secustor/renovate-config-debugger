@@ -85,10 +85,9 @@ it("does not re-derive while the inputs hold still", async () => {
   // the hook reads it through a latest-ref instead of depending on it. A
   // re-render that changes nothing must therefore cost nothing.
   const derive = vi.fn(() => Promise.resolve("derived"));
-  function Steady({ spin }: { spin: number }) {
+  function Steady(_props: { spin: number }) {
     // `spin` is deliberately NOT an input — it stands for the sibling state
     // that a keystroke churns.
-    void spin;
     useEngineDerivation(["stable"], derive);
     return null;
   }
