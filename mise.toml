@@ -1,6 +1,6 @@
 [tools]
 node = "26.14.0"
-pnpm = "12.24.0"
+pnpm = "12.25.1"
 
 [hooks]
 # Local convenience only. CI must NOT install here: jdx/mise-action runs
