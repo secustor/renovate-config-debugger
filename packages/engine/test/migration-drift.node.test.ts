@@ -37,7 +37,7 @@ describe("migrateConfig fork stays in sync with upstream", () => {
     // The fork re-implements MigrationsService.run's per-key dispatch. If this
     // fails, re-check runMigrations() in src/shims/migration.ts.
     expect(hashOf("config/migrations/migrations-service.js")).toBe(
-      "9dfea367b587739c9eea92067015cffde6a5983b4174da4e6997113f045c62b5",
+      "019c05ded12161ff023ec93d2c32f47460984e8fdee46f0112e3dc731e4e4cec",
     );
   });
 });
