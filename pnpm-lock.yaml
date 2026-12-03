@@ -219,8 +219,8 @@ importers:
         specifier: 1.13.0
         version: 1.13.0(stylelint@18.1.0)
       stylelint-value-no-unknown-custom-properties:
-        specifier: 6.1.1
-        version: 6.1.1(stylelint@18.1.0)
+        specifier: 7.0.0
+        version: 7.0.0(stylelint@18.1.0)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -5486,11 +5486,11 @@ packages:
     peerDependencies:
       stylelint: '>=16 <=18'
 
-  stylelint-value-no-unknown-custom-properties@6.1.1:
-    resolution: {integrity: sha512-eQ1zidKD5t9zMEaskjGUY4W47lH76qMlmsDSmCAPEwtaGzB4Ls7ORTfysC1D6hamp2zFC+vN1vpQ+GFz3Tw3lw==}
-    engines: {node: '>=18.12.0'}
+  stylelint-value-no-unknown-custom-properties@7.0.0:
+    resolution: {integrity: sha512-NsIGc722cDcDQVEMRJECcDs01usPvOY0/maQAC/S6iymU13WK8AFfygwSTw42BYqwK6tGBBYuR2j0cCqbDskbw==}
+    engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
     peerDependencies:
-      stylelint: '>=16'
+      stylelint: '> 18'
 
   stylelint@18.1.0:
     resolution: {integrity: sha512-QbF/IY7KY6lZRhYU/vmPU1KYxc71wgkXdgeptqzTh3lbnZps6WHaskfPjpL6Fh4JaCzwkKKitVcMrpfQTSwwPA==}
@@ -11610,7 +11610,7 @@ snapshots:
       regexp.escape: 2.0.1
       stylelint: 18.1.0
 
-  stylelint-value-no-unknown-custom-properties@6.1.1(stylelint@18.1.0):
+  stylelint-value-no-unknown-custom-properties@7.0.0(stylelint@18.1.0):
     dependencies:
       postcss-value-parser: 4.2.0
       resolve: 1.22.14
