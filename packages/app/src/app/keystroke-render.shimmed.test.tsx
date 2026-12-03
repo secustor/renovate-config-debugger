@@ -171,7 +171,16 @@ describe("keystroke render performance (roadmap 032)", () => {
     // helpers fully initialized when their factories run.
     const { App } = await import("./App");
     const view = render(
-      createElement(Profiler, { id: "App", onRender: () => void appCommits++ }, createElement(App)),
+      createElement(
+        Profiler,
+        {
+          id: "App",
+          onRender: () => {
+            appCommits++;
+          },
+        },
+        createElement(App),
+      ),
     );
 
     // Run the default config (config:recommended) through the real engine.
