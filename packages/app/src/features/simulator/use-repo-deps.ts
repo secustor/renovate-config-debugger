@@ -36,6 +36,10 @@ import type { LoadedRepo, RepoDep, RepoDepFile, RepoDepsView } from "@/types/rep
  *  plain objects, validated no further — the engine reads what it needs. */
 export type CustomManagerBlocks = readonly Record<string, unknown>[];
 
+/** `<manager>.managerFilePatterns` a run resolved — what lets the walk find a
+ *  pattern-less built-in manager's files (kubernetes, argocd, …). */
+export type ManagerPatterns = Readonly<Record<string, readonly string[]>>;
+
 /** Every matched file is fetched by default; this is only a runaway backstop
  *  for pathological monorepos (each file is one request, and an anonymous
  *  GitHub session has 60 an hour). The view counts anything it drops. */
@@ -110,10 +114,14 @@ function repoKey(repo: LoadedRepo): string {
 /** The discovery's identity: the repository AND the custom managers the walk
  *  was given, so a config edit that changes the blocks re-discovers while a
  *  re-run with the same ones keeps the report already on screen. */
-function discoveryKey(repo: LoadedRepo, customManagers: CustomManagerBlocks): string {
+function discoveryKey(
+  repo: LoadedRepo,
+  customManagers: CustomManagerBlocks,
+  managerPatterns: ManagerPatterns,
+): string {
   let blocks = `${customManagers.length}`;
   try {
-    blocks = jsonText(customManagers);
+    blocks = jsonText([customManagers, managerPatterns]);
   } catch {
     // A config value that cannot be serialized still has to key something.
   }
@@ -164,6 +172,7 @@ function failedRun(outcome: Extract<ExtractOutcome, { ok: false }>): FileRun {
 async function discover(
   repo: LoadedRepo,
   customManagers: CustomManagerBlocks,
+  managerPatterns: ManagerPatterns,
 ): Promise<RepoDepsView> {
   const engine = await loadEngine();
   const opts = { suppressTokens: repo.suppressTokens };
@@ -181,7 +190,7 @@ async function discover(
   // phase's first node reports on.
   const walk = engine.matchExtractableManagers(
     tree.paths.filter((path) => !IGNORED_PATH.test(path)),
-    { customManagers },
+    { customManagers, managerFilePatterns: managerPatterns },
   );
   // Shallowest first (tree order as the tiebreak) before the cap: GitHub
   // lists the tree lexicographically, so ten `.github/workflows/*.yml`
@@ -225,7 +234,17 @@ async function discover(
     // The built-in pass only when a built-in claimed the file: a custom-only
     // path would come straight back `no-manager` and spend a queue slot on it.
     if (match.managers.some((manager) => !manager.startsWith("custom."))) {
-      runs.push(record(await engine.extractDeps({ fileName: path, content })));
+      // Name the manager: a pattern-less one is only reachable that way.
+      const manager = match.managers.find((name) => !name.startsWith("custom."));
+      runs.push(
+        record(
+          await engine.extractDeps({
+            fileName: path,
+            content,
+            ...(manager === undefined ? {} : { manager }),
+          }),
+        ),
+      );
     }
     // Then every block that claimed it — two regex blocks legitimately both
     // extract from one file, so this is per BLOCK, not per custom label.
@@ -260,6 +279,7 @@ async function discover(
 export function useRepoDeps(
   loadedRepo: LoadedRepo | null,
   customManagers: CustomManagerBlocks,
+  managerPatterns: ManagerPatterns = {},
 ): RepoDeps {
   // Only a platform the engine can LIST gets a picker at all — for the rest
   // the tab keeps its connect panel instead of a walk that can only throw
@@ -280,7 +300,9 @@ export function useRepoDeps(
   // Read the same way as the repo: the on-open trigger must walk with the
   // blocks the CURRENT run resolved, never a closure's stale set.
   const latestCustom = useLatestRef(customManagers);
-  const currentKey = listableRepo === null ? null : discoveryKey(listableRepo, customManagers);
+  const latestPatterns = useLatestRef(managerPatterns);
+  const currentKey =
+    listableRepo === null ? null : discoveryKey(listableRepo, customManagers, managerPatterns);
 
   // Keyed on `currentKey` deliberately (see the header): the callback closes
   // over the very key `view` compares against, so its identity is what tells an
@@ -295,7 +317,7 @@ export function useRepoDeps(
     startedFor.current = key;
     const token = ++attempt.current;
     setState({ key, view: { ...EMPTY_REPO_DEPS, status: "loading", repo: repo.repo } });
-    void discover(repo, blocks)
+    void discover(repo, blocks, latestPatterns.current)
       .then((view) => {
         if (attempt.current === token) {
           setState({ key, view });
@@ -321,7 +343,7 @@ export function useRepoDeps(
           },
         });
       });
-  }, [latestRepo, latestCustom, currentKey]);
+  }, [latestRepo, latestCustom, latestPatterns, currentKey]);
 
   // The repo label rides on the view even before discovery ran — `repo` being
   // set is what enables the tab that TRIGGERS discovery. Memoized so the

@@ -163,6 +163,10 @@ export interface ExtractableWalk {
 }
 
 export interface ExtractableWalkOptions {
+  /** `<manager>.managerFilePatterns` from the resolved config. Like upstream,
+   *  a user pattern REPLACES the manager's default — which is the only way a
+   *  pattern-less manager (kubernetes, argocd, tekton, …) claims any file. */
+  managerFilePatterns?: Readonly<Record<string, readonly string[]>>;
   /** The resolved config's `customManagers` blocks, in config order — the
    *  order `customBlocks` indexes into. */
   customManagers?: readonly CustomManagerInput[];
@@ -198,15 +202,16 @@ export function matchExtractableManagers(
       // the WALK: production Renovate never runs them without an explicit
       // opt-in, so their files must not claim "detected" rows or spend the
       // fetch cap. An explicit `extractDeps({ manager })` still reaches them.
-      if (config.enabled === false) {
+      const userPatterns = opts?.managerFilePatterns?.[manager];
+      if (config.enabled === false && userPatterns === undefined) {
         continue;
       }
-      const patterns = config.managerFilePatterns;
+      const patterns = userPatterns ?? config.managerFilePatterns;
       if (!patterns || patterns.length === 0) {
         continue;
       }
       managersConsidered += 1;
-      for (const file of getMatchingFiles({ manager, managerFilePatterns: patterns }, all)) {
+      for (const file of getMatchingFiles({ manager, managerFilePatterns: [...patterns] }, all)) {
         const claimed = claims.get(file);
         if (claimed === undefined) {
           claims.set(file, [manager]);
