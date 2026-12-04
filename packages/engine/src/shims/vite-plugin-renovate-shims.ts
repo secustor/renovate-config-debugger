@@ -108,6 +108,11 @@ export function renovateShims(): Plugin {
     if (source === "execa") {
       return path.join(shimDir, "execa.ts");
     }
+    // apk datasource's lookup-only import; its Minipass classes crash at load
+    // in the browser (see tar-stub.ts).
+    if (source === "tar") {
+      return path.join(shimDir, "tar-stub.ts");
+    }
     // Re-exports @containerbase/base, whose module scope needs createRequire + node:fs.
     if (source === "@renovatebot/base-image") {
       return path.join(shimDir, "base-image.ts");
