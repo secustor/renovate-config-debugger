@@ -25,7 +25,7 @@
 # lock file would resolve nothing the checksums don't already cover.
 # The `-debian` tag, not the bare one: since 2026.9.11 the plain tag is
 # distroless and has no /bin/sh, so every RUN below fails to start.
-FROM --platform=$BUILDPLATFORM jdxcode/mise:2026.12.2-debian@sha256:815eaa02f9c410d44e212b5b7c12073283c14ffa176de3f91e13d5d4fa55e375 AS build
+FROM --platform=$BUILDPLATFORM jdxcode/mise:2026.12.3-debian@sha256:4af4af0fdd0545c9bc5a7cde5522501d7745a055d53917e9ed445039d3702096 AS build
 
 # CI is what `mise.toml`'s postinstall hook checks: without it the hook fires a
 # full, unfrozen `pnpm install` here, before any manifest has been copied in.
