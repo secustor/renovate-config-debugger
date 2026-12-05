@@ -116,6 +116,19 @@ describe("extractDeps (golden)", () => {
     expect(matchExtractableManagers([]).managersConsidered).toBe(walk.managersConsidered);
   });
 
+  it("lets a user's managerFilePatterns claim files for a pattern-less manager", () => {
+    const paths = ["k8s/deployment.yaml", "README.md"];
+    // kubernetes ships no default patterns, so a bare walk never finds it.
+    expect(matchExtractableManagers(paths).files).toEqual([]);
+    const walk = matchExtractableManagers(paths, {
+      managerFilePatterns: { kubernetes: ["/^k8s/.+\\.ya?ml$/"] },
+    });
+    expect(walk.files.map((file) => [file.path, file.managers])).toEqual([
+      ["k8s/deployment.yaml", ["kubernetes"]],
+    ]);
+    expect(walk.managersConsidered).toBe(matchExtractableManagers(paths).managersConsidered + 1);
+  });
+
   it("reports an honest gap for a matched-but-unmapped manager", async () => {
     dir = await mkdtemp(join(tmpdir(), "rcd-extract-"));
     GlobalConfig.set({ localDir: dir });
