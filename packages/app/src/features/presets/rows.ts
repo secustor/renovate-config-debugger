@@ -125,10 +125,8 @@ export function flattenTree({
     // Hide-zero: pure resolved routers are shortcut, promoting their
     // contributing descendants into this level with an elided-path chip.
     if (shortcut && !describedSelf) {
-      if (node.children.length > 0) {
-        for (const child of node.children) {
-          emit(child, depth, [...elided, node]);
-        }
+      for (const child of node.children) {
+        emit(child, depth, [...elided, node]);
       }
       return; // zero leaves simply vanish while the toggle is on (recoverable)
     }
