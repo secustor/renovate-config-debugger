@@ -25,11 +25,11 @@ function hashOf(distRelPath: string): string {
 
 describe("migrateConfig fork stays in sync with upstream", () => {
   it("upstream config/migration.js is unchanged since the fork was written", () => {
-    // renovate 44.256.0. If this fails after a renovate bump: open
+    // renovate 45.12.1. If this fails after a renovate bump: open
     // node_modules/renovate/dist/config/migration.js, re-diff it against
     // src/shims/migration.ts, port any changes, then update this hash.
     expect(hashOf("config/migration.js")).toBe(
-      "bcb86cbddd15ee62e12a319341b754de121798ac3b6173dc9a26b2e42aa739bd",
+      "17cd676572e17fbb03eacb45990ea24c67a6b49c0bba4878099f547a1b3be60e",
     );
   });
 
@@ -37,7 +37,7 @@ describe("migrateConfig fork stays in sync with upstream", () => {
     // The fork re-implements MigrationsService.run's per-key dispatch. If this
     // fails, re-check runMigrations() in src/shims/migration.ts.
     expect(hashOf("config/migrations/migrations-service.js")).toBe(
-      "019c05ded12161ff023ec93d2c32f47460984e8fdee46f0112e3dc731e4e4cec",
+      "cc393535cb495721b3166968b0f1a1fa9ff704579d413d927ac671609b174ec6",
     );
   });
 });
