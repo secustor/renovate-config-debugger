@@ -106,7 +106,7 @@
   "customDatasources": {},
   "dockerChildPrefix": "renovate_",
   "dockerCliOptions": null,
-  "dockerSidecarImage": "ghcr.io/renovatebot/base-image:14.2.0",
+  "dockerSidecarImage": "ghcr.io/renovatebot/base-image:14.6.2",
   "dockerUser": "12021",
   "composerIgnorePlatformReqs": [],
   "goGetDirs": [
@@ -9765,6 +9765,72 @@
       "replacementNameTemplate": "{{{replace 'k8s\\.gcr\\.io/' 'registry.k8s.io/' packageName}}}"
     },
     {
+      "matchCurrentValue": "/^v\\d[^-]*$/",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "gcr.io/kaniko-project/executor"
+      ],
+      "replacementName": "ghcr.io/osscontainertools/kaniko",
+      "replacementVersion": "v1.24.1"
+    },
+    {
+      "matchCurrentValue": "/^v\\d[^-]*-debug$/",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "gcr.io/kaniko-project/executor"
+      ],
+      "replacementName": "ghcr.io/osscontainertools/kaniko",
+      "replacementVersion": "v1.24.1-debug"
+    },
+    {
+      "matchCurrentValue": "/^v\\d[^-]*-slim$/",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "gcr.io/kaniko-project/executor"
+      ],
+      "replacementName": "ghcr.io/osscontainertools/kaniko",
+      "replacementVersion": "v1.24.1-slim"
+    },
+    {
+      "matchCurrentValue": "/^v\\d[^-]*$/",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "gcr.io/kaniko-project/warmer"
+      ],
+      "replacementName": "ghcr.io/osscontainertools/kaniko",
+      "replacementVersion": "v1.24.1-warmer"
+    },
+    {
+      "matchCurrentValue": "/^(latest|debug|slim)$/",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "gcr.io/kaniko-project/executor"
+      ],
+      "replacementName": "ghcr.io/osscontainertools/kaniko",
+      "replacementVersionTemplate": "{{{currentValue}}}"
+    },
+    {
+      "matchCurrentValue": "/^latest$/",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "gcr.io/kaniko-project/warmer"
+      ],
+      "replacementName": "ghcr.io/osscontainertools/kaniko",
+      "replacementVersion": "warmer"
+    },
+    {
       "matchCurrentVersion": "[3,4)",
       "matchDatasources": [
         "maven"
@@ -12028,7 +12094,8 @@
   },
   "puppet": {
     "managerFilePatterns": [
-      "/(^|/)Puppetfile$/"
+      "/(^|/)Puppetfile$/",
+      "/(^|/)metadata\\.json$/"
     ]
   },
   "pyenv": {
