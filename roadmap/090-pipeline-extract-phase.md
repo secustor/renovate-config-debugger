@@ -82,13 +82,16 @@ record grew exactly what the view needs to be honest:
   "K of N", so the sentence cannot quietly become "K of all of Renovate's".
 - **The footnotes** state what the walk is not: how many managers matched
   nothing, how many matched files went unread, whether GitHub truncated the
-  listing, and — permanently, until the walk becomes config-aware — that
-  **`enabledManagers` and `ignorePaths` from the merged config are NOT applied
-  to it**. Only Renovate's own default ignore of `node_modules` /
+  listing, and — permanently, until the walk applies it — that
+  **`ignorePaths` from the merged config is NOT applied to it**. The resolved
+  per-manager `managerFilePatterns`/`enabled` and `enabledManagers` are (see
+  `manager-walk-config.ts`: the final config already merges the defaults with
+  the user's patterns, so a pattern-less manager is reached and a disabled one
+  skipped), and every built-in manager claiming a file is extracted, as in
+  Renovate. Only Renovate's own default ignore of `node_modules` /
   `bower_components` is (`use-repo-deps.ts`'s `IGNORED_PATH`). The design
   sketched those notes as claims that the config HAD applied; the data does
-  not support that, so the sentence is inverted rather than dropped — a reader
-  whose `enabledManagers` is narrow must not conclude Renovate is ignoring it.
+  not support that, so the sentence is inverted rather than dropped.
 
 The four states before a report are the Dependencies tab's, for the same
 reason: no repository is an offer, reading and failed are statuses, and nothing

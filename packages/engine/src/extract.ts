@@ -163,13 +163,25 @@ export interface ExtractableWalk {
 }
 
 export interface ExtractableWalkOptions {
-  /** `<manager>.managerFilePatterns` from the resolved config. Like upstream,
-   *  a user pattern REPLACES the manager's default — which is the only way a
-   *  pattern-less manager (kubernetes, argocd, tekton, …) claims any file. */
-  managerFilePatterns?: Readonly<Record<string, readonly string[]>>;
+  /** The RESOLVED per-manager config from the run's `finalConfig` (defaults
+   *  already merged with the user's `managerFilePatterns`/`enabled`). A given
+   *  value wins over the bundled default; a pattern-less manager (kubernetes,
+   *  argocd, …) claims files only through it. */
+  managers?: Readonly<
+    Record<string, { managerFilePatterns?: readonly string[]; enabled?: boolean }>
+  >;
+  /** The resolved `enabledManagers`: when non-empty only these run, as in
+   *  Renovate (`custom.<type>` or the bare type name for custom managers). */
+  enabledManagers?: readonly string[];
   /** The resolved config's `customManagers` blocks, in config order — the
    *  order `customBlocks` indexes into. */
   customManagers?: readonly CustomManagerInput[];
+}
+
+/** Renovate's `enabledManagers` filter: empty/absent lists everything. */
+function isManagerListed(manager: string, opts?: ExtractableWalkOptions): boolean {
+  const list = opts?.enabledManagers;
+  return !list?.length || list.includes(manager) || list.includes(`custom.${manager}`);
 }
 
 /**
@@ -202,11 +214,11 @@ export function matchExtractableManagers(
       // the WALK: production Renovate never runs them without an explicit
       // opt-in, so their files must not claim "detected" rows or spend the
       // fetch cap. An explicit `extractDeps({ manager })` still reaches them.
-      const userPatterns = opts?.managerFilePatterns?.[manager];
-      if (config.enabled === false && userPatterns === undefined) {
+      const resolved = opts?.managers?.[manager];
+      if ((resolved?.enabled ?? config.enabled) === false || !isManagerListed(manager, opts)) {
         continue;
       }
-      const patterns = userPatterns ?? config.managerFilePatterns;
+      const patterns = resolved?.managerFilePatterns ?? config.managerFilePatterns;
       if (!patterns || patterns.length === 0) {
         continue;
       }
@@ -229,6 +241,9 @@ export function matchExtractableManagers(
       }
       const patterns = customFilePatterns(block);
       if (patterns.length === 0) {
+        continue;
+      }
+      if (!isManagerListed(type, opts)) {
         continue;
       }
       customManagersConsidered += 1;

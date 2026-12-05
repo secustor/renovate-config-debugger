@@ -36,7 +36,7 @@ import { useLatestRef } from "@/hooks/use-latest-ref";
 import { useStableCallback } from "@/hooks/use-stable-callback";
 import { useKeyboardLandings } from "@/app/use-keyboard-landings";
 import { ShortcutSheet } from "@/components/ShortcutSheet";
-import { isPlainObject, isString } from "@renovate-config-debugger/engine/is";
+import { isPlainObject } from "@renovate-config-debugger/engine/is";
 import { jsonDocument, jsonText } from "@renovate-config-debugger/engine/json";
 import { isValidEndpoint } from "@/lib/input-schemas";
 import { useCustomHostRules, useHostTokens } from "@/hooks/use-host-tokens";
@@ -44,6 +44,7 @@ import { useAppMessages } from "@/app/use-app-messages";
 import { usePlatformContext } from "@/app/use-platform-context";
 import { useInheritedConfigLayer } from "@/app/use-inherited-config-layer";
 import { useRepoLoad } from "@/app/use-repo-load";
+import { managerWalkConfigOf } from "@/features/simulator/manager-walk-config";
 import { useRepoDeps } from "@/features/simulator/use-repo-deps";
 import { useLogDeps } from "@/app/use-log-deps";
 import { repoDepsSourceLabel } from "@/lib/repo-deps-source";
@@ -103,25 +104,6 @@ function customManagerBlocks(result: TraceResult | null): Record<string, unknown
     return [];
   }
   return blocks.filter(isPlainObject);
-}
-
-/** The run's `<manager>.managerFilePatterns` for the built-in managers the
- *  engine can extract — string arrays only, anything else is ignored. */
-function managerFilePatternsOf(result: TraceResult | null): Record<string, string[]> {
-  const out: Record<string, string[]> = {};
-  const final = result?.finalConfig;
-  if (!isPlainObject(final)) {
-    return out;
-  }
-  for (const [key, value] of Object.entries(final)) {
-    if (isPlainObject(value) && Array.isArray(value.managerFilePatterns)) {
-      const patterns = value.managerFilePatterns.filter(isString);
-      if (patterns.length > 0) {
-        out[key] = patterns;
-      }
-    }
-  }
-  return out;
 }
 
 export function App() {
@@ -573,11 +555,11 @@ export function App() {
   // Roadmap 093: the walk also runs the run's own customManagers, so the blocks
   // ride in memoized — a re-run that changes them is what re-discovers.
   const customManagers = useMemo(() => customManagerBlocks(result), [result]);
-  const managerPatterns = useMemo(() => managerFilePatternsOf(result), [result]);
+  const walkConfig = useMemo(() => managerWalkConfigOf(result?.finalConfig), [result]);
   const { view: repoWalkView, ensure: ensureRepoWalk } = useRepoDeps(
     loadedRepo,
     customManagers,
-    managerPatterns,
+    walkConfig,
   );
   // Roadmap 095: a loaded Renovate log replaces the walk as the dependency
   // source until it is cleared or a repository is loaded.
