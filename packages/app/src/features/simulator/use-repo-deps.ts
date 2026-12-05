@@ -9,9 +9,9 @@
  *
  * Discovery is ON DEMAND — `ensure()` fires when the reader opens the tab,
  * never on the load itself: a tab nobody opens must not spend the rate limit.
- * One discovery per loaded repo AND per custom-manager set (roadmap 093: the
- * blocks are config, so an edit that changes them has to re-walk); a new load
- * or a changed set invalidates the old one by KEY (the stale report simply
+ * One discovery per loaded repo AND per walk config (roadmap 093's custom
+ * managers plus the resolved per-manager config: an edit that changes them has
+ * to re-walk); a new load or a changed config invalidates the old one by KEY (the stale report simply
  * stops being the displayed view), so nothing here writes state during render —
  * and a superseded discovery's late settlement is dropped by attempt token, so
  * it can never clobber the fresh view.
@@ -22,6 +22,7 @@
  * forever.
  */
 import { useCallback, useMemo, useRef, useState } from "react";
+import { ownValue } from "@renovate-config-debugger/engine/is";
 import { jsonText } from "@renovate-config-debugger/engine/json";
 import { isTreeListingPlatform } from "@/data/host-tokens";
 import { EMPTY_REPO_DEPS, repoDepsOfFile } from "./repo-deps";
@@ -29,12 +30,20 @@ import { useLatestRef } from "@/hooks/use-latest-ref";
 import { loadEngine } from "@/platform/engine-chunk";
 import { loadRepoFile, loadRepoTree } from "@/platform/run";
 import { causedErrorMessage } from "@/lib/errors";
-import type { ExtractOutcome } from "@renovate-config-debugger/engine";
+import type { ExtractableWalkOptions, ExtractOutcome } from "@renovate-config-debugger/engine";
 import type { LoadedRepo, RepoDep, RepoDepFile, RepoDepsView } from "@/types/repo";
 
 /** The `customManagers[]` blocks a run resolved, as discovery takes them:
  *  plain objects, validated no further — the engine reads what it needs. */
 export type CustomManagerBlocks = readonly Record<string, unknown>[];
+
+/** The run's resolved per-manager `managerFilePatterns`/`enabled` and its
+ *  `enabledManagers` — what lets the walk find a pattern-less built-in
+ *  manager's files (kubernetes, argocd, …) and honour disabled ones. */
+export type ManagerWalkConfig = Pick<
+  ExtractableWalkOptions,
+  "managers" | "enabledManagers" | "enabled"
+>;
 
 /** Every matched file is fetched by default; this is only a runaway backstop
  *  for pathological monorepos (each file is one request, and an anonymous
@@ -107,13 +116,17 @@ function repoKey(repo: LoadedRepo): string {
   return `${repo.platform}:${repo.repo}@${repo.ref ?? ""}:${repo.endpoint ?? ""}`;
 }
 
-/** The discovery's identity: the repository AND the custom managers the walk
- *  was given, so a config edit that changes the blocks re-discovers while a
- *  re-run with the same ones keeps the report already on screen. */
-function discoveryKey(repo: LoadedRepo, customManagers: CustomManagerBlocks): string {
+/** The discovery's identity: the repository AND the custom managers and
+ *  manager config the walk was given, so a config edit that changes them
+ *  re-discovers while a re-run with the same ones keeps the report on screen. */
+function discoveryKey(
+  repo: LoadedRepo,
+  customManagers: CustomManagerBlocks,
+  walkConfig: ManagerWalkConfig,
+): string {
   let blocks = `${customManagers.length}`;
   try {
-    blocks = jsonText(customManagers);
+    blocks = jsonText([customManagers, walkConfig]);
   } catch {
     // A config value that cannot be serialized still has to key something.
   }
@@ -164,6 +177,7 @@ function failedRun(outcome: Extract<ExtractOutcome, { ok: false }>): FileRun {
 async function discover(
   repo: LoadedRepo,
   customManagers: CustomManagerBlocks,
+  walkConfig: ManagerWalkConfig,
 ): Promise<RepoDepsView> {
   const engine = await loadEngine();
   const opts = { suppressTokens: repo.suppressTokens };
@@ -181,7 +195,7 @@ async function discover(
   // phase's first node reports on.
   const walk = engine.matchExtractableManagers(
     tree.paths.filter((path) => !IGNORED_PATH.test(path)),
-    { customManagers },
+    { customManagers, ...walkConfig },
   );
   // Shallowest first (tree order as the tiebreak) before the cap: GitHub
   // lists the tree lexicographically, so ten `.github/workflows/*.yml`
@@ -222,10 +236,25 @@ async function discover(
       continue;
     }
     const runs: FileRun[] = [];
-    // The built-in pass only when a built-in claimed the file: a custom-only
-    // path would come straight back `no-manager` and spend a queue slot on it.
-    if (match.managers.some((manager) => !manager.startsWith("custom."))) {
-      runs.push(record(await engine.extractDeps({ fileName: path, content })));
+    // Every claiming built-in runs, as in Renovate, and is named: that is the
+    // only way to reach a pattern-less one. A custom-only path runs none.
+    const builtIn = new Map<string, ExtractOutcome>();
+    for (const manager of match.managers) {
+      if (!manager.startsWith("custom.")) {
+        builtIn.set(manager, await engine.extractDeps({ fileName: path, content, manager }));
+      }
+    }
+    // Upstream's supersedes step (poetry over pep621). No lock file is seeded,
+    // so the superseding manager always wins.
+    const superseded = new Set(
+      [...builtIn].flatMap(([manager, outcome]) =>
+        outcome.ok ? (ownValue(engine.SUPERSEDES_MANAGERS, manager) ?? []) : [],
+      ),
+    );
+    for (const [manager, outcome] of builtIn) {
+      if (!superseded.has(manager)) {
+        runs.push(record(outcome));
+      }
     }
     // Then every block that claimed it — two regex blocks legitimately both
     // extract from one file, so this is per BLOCK, not per custom label.
@@ -252,6 +281,7 @@ async function discover(
     files,
     managersConsidered: walk.managersConsidered,
     customManagersConsidered: walk.customManagersConsidered,
+    ...(walkConfig.enabled === false ? { repoDisabled: true } : {}),
     truncated: tree.truncated,
     error: null,
   };
@@ -260,6 +290,7 @@ async function discover(
 export function useRepoDeps(
   loadedRepo: LoadedRepo | null,
   customManagers: CustomManagerBlocks,
+  walkConfig: ManagerWalkConfig = {},
 ): RepoDeps {
   // Only a platform the engine can LIST gets a picker at all — for the rest
   // the tab keeps its connect panel instead of a walk that can only throw
@@ -280,7 +311,9 @@ export function useRepoDeps(
   // Read the same way as the repo: the on-open trigger must walk with the
   // blocks the CURRENT run resolved, never a closure's stale set.
   const latestCustom = useLatestRef(customManagers);
-  const currentKey = listableRepo === null ? null : discoveryKey(listableRepo, customManagers);
+  const latestWalkConfig = useLatestRef(walkConfig);
+  const currentKey =
+    listableRepo === null ? null : discoveryKey(listableRepo, customManagers, walkConfig);
 
   // Keyed on `currentKey` deliberately (see the header): the callback closes
   // over the very key `view` compares against, so its identity is what tells an
@@ -295,7 +328,7 @@ export function useRepoDeps(
     startedFor.current = key;
     const token = ++attempt.current;
     setState({ key, view: { ...EMPTY_REPO_DEPS, status: "loading", repo: repo.repo } });
-    void discover(repo, blocks)
+    void discover(repo, blocks, latestWalkConfig.current)
       .then((view) => {
         if (attempt.current === token) {
           setState({ key, view });
@@ -321,7 +354,7 @@ export function useRepoDeps(
           },
         });
       });
-  }, [latestRepo, latestCustom, currentKey]);
+  }, [latestRepo, latestCustom, latestWalkConfig, currentKey]);
 
   // The repo label rides on the view even before discovery ran — `repo` being
   // set is what enables the tab that TRIGGERS discovery. Memoized so the

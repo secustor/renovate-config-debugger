@@ -91,7 +91,7 @@ export function repoDepsOfFile(
     const updates = updatesOf?.(index);
     rows.push({
       ...(updates === undefined ? {} : { updates }),
-      key: `${file.fileName}:${index}:${name}`,
+      key: `${file.manager}:${file.fileName}:${index}:${name}`,
       depName: name,
       value,
       meta: value === "" ? file.fileName : `${file.fileName} · ${value}`,

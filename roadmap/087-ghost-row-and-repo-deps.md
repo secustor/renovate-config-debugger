@@ -75,7 +75,8 @@ one (the in-memory store) run identical engine code.
   it.
 - **Pattern-less managers extract only by explicit `manager`** — eleven
   managers (argocd, kubernetes, tekton, pep723, …) ship empty
-  `managerFilePatterns`, so the repo picker's filename walk never finds them;
+  `managerFilePatterns`, so the repo picker's filename walk finds them only via
+  the run's resolved `<manager>.managerFilePatterns` (now passed to the walk);
   `extractDeps`' `manager` override is their door, and the fixture pairs use
   it for every case (several managers legitimately claim one filename —
   pyproject.toml is pep621's, pixi's and poetry's).

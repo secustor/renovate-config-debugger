@@ -70,5 +70,6 @@ own:
 ## Non-goals
 
 The 063 Extraction tab (paste files, span-level match evidence, discard
-reasons), the `re2js` verdicts, and applying `enabledManagers`/`ignorePaths`
-from the merged config to the walk (still footnoted honestly).
+reasons), the `re2js` verdicts, and applying `ignorePaths` from the
+merged config to the walk (still footnoted honestly; `enabledManagers` and the
+per-manager config are applied since the resolved-config walk fix).

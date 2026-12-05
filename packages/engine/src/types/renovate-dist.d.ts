@@ -235,9 +235,9 @@ declare module "renovate/dist/modules/datasource/api.js" {
 }
 
 declare module "renovate/dist/modules/manager/api.js" {
-  // Same shape as the datasource registry above — only the key set (roadmap
-  // 047's `listManagerNames`) is ever read through this type.
-  const managers: ReadonlyMap<string, unknown>;
+  // The key set (roadmap 047's `listManagerNames`) and `supersedesManagers`
+  // (the SUPERSEDES_MANAGERS drift test) are all that is read through this type.
+  const managers: ReadonlyMap<string, { supersedesManagers?: string[] }>;
   export default managers;
 }
 

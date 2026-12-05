@@ -1,7 +1,12 @@
 import { act, render } from "@testing-library/react";
 import { useEffect } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
-import { type CustomManagerBlocks, type RepoDeps, useRepoDeps } from "./use-repo-deps";
+import {
+  type CustomManagerBlocks,
+  type ManagerWalkConfig,
+  type RepoDeps,
+  useRepoDeps,
+} from "./use-repo-deps";
 import { EMPTY_REPO_DEPS } from "./repo-deps";
 import type { LoadedRepo } from "@/types/repo";
 
@@ -26,8 +31,14 @@ const REPO: LoadedRepo = { platform: "github", repo: "acme/app", suppressTokens:
  *  (`react(globals)`) — which is also when the assertions read it. */
 const seen: RepoDeps = { ensure: () => undefined, view: EMPTY_REPO_DEPS };
 
-function Harness({ customManagers }: { customManagers: CustomManagerBlocks }) {
-  const deps = useRepoDeps(REPO, customManagers);
+function Harness({
+  customManagers,
+  walkConfig,
+}: {
+  customManagers: CustomManagerBlocks;
+  walkConfig?: ManagerWalkConfig;
+}) {
+  const deps = useRepoDeps(REPO, customManagers, walkConfig);
   useEffect(() => {
     seen.ensure = deps.ensure;
     seen.view = deps.view;
@@ -40,6 +51,7 @@ beforeEach(() => {
   seen.view = EMPTY_REPO_DEPS;
   loadRepoTree.mockReset();
   loadRepoTree.mockResolvedValue({ paths: [], truncated: false });
+  loadRepoFile.mockReset();
   loadEngine.mockReset();
   loadEngine.mockResolvedValue({
     matchExtractableManagers: () => ({
@@ -87,4 +99,92 @@ it("keeps ensure stable while the key does not move, so the doors never discover
     seen.ensure();
   });
   expect(loadRepoTree).toHaveBeenCalledTimes(1);
+});
+
+const K8S: ManagerWalkConfig = {
+  managers: { kubernetes: { managerFilePatterns: ["/k8s/.+\\.yaml$/"] } },
+  enabledManagers: [],
+};
+
+it("hands the resolved manager config to the walk", async () => {
+  const matchExtractableManagers = vi.fn(() => ({
+    files: [],
+    managersConsidered: 1,
+    customManagersConsidered: 0,
+  }));
+  loadEngine.mockResolvedValue({ matchExtractableManagers });
+  render(<Harness customManagers={[]} walkConfig={K8S} />);
+  await act(async () => {
+    seen.ensure();
+  });
+  expect(matchExtractableManagers).toHaveBeenCalledWith(
+    [],
+    expect.objectContaining({ managers: K8S.managers, enabledManagers: [] }),
+  );
+});
+
+it("re-discovers when only the manager config changes", async () => {
+  const view = render(<Harness customManagers={[]} walkConfig={K8S} />);
+  const first = seen.ensure;
+  await act(async () => {
+    first();
+  });
+  view.rerender(
+    <Harness
+      customManagers={[]}
+      walkConfig={{ ...K8S, managers: { kubernetes: { enabled: false } } }}
+    />,
+  );
+  await act(async () => undefined);
+  expect(seen.view.status).toBe("idle");
+  expect(seen.ensure).not.toBe(first);
+});
+
+it("runs every built-in manager that claimed a file, each by name", async () => {
+  loadRepoTree.mockResolvedValue({ paths: ["a/values.yaml"], truncated: false });
+  loadRepoFile.mockResolvedValue("content");
+  const extractDeps = vi.fn(async () => ({ ok: false, reason: "no-deps", message: "none" }));
+  loadEngine.mockResolvedValue({
+    matchExtractableManagers: () => ({
+      files: [{ path: "a/values.yaml", managers: ["helm-values", "kubernetes", "custom.regex"] }],
+      managersConsidered: 2,
+      customManagersConsidered: 0,
+    }),
+    extractDeps,
+    SUPERSEDES_MANAGERS: {},
+  });
+  render(<Harness customManagers={[]} />);
+  await act(async () => {
+    seen.ensure();
+  });
+  expect(extractDeps.mock.calls.map(([request]) => request)).toEqual([
+    { fileName: "a/values.yaml", content: "content", manager: "helm-values" },
+    { fileName: "a/values.yaml", content: "content", manager: "kubernetes" },
+  ]);
+});
+
+function extracted(manager: string) {
+  return {
+    ok: true,
+    file: { manager, fileName: "pyproject.toml", deps: [{ depName: "requests" }] },
+  };
+}
+
+it("drops a superseded manager's rows when its superseder extracted the file", async () => {
+  loadRepoTree.mockResolvedValue({ paths: ["pyproject.toml"], truncated: false });
+  loadRepoFile.mockResolvedValue("content");
+  loadEngine.mockResolvedValue({
+    matchExtractableManagers: () => ({
+      files: [{ path: "pyproject.toml", managers: ["pep621", "poetry"] }],
+      managersConsidered: 2,
+      customManagersConsidered: 0,
+    }),
+    extractDeps: async ({ manager }: { manager: string }) => extracted(manager),
+    SUPERSEDES_MANAGERS: { poetry: ["pep621"] },
+  });
+  render(<Harness customManagers={[]} />);
+  await act(async () => {
+    seen.ensure();
+  });
+  expect(seen.view.deps.map((dep) => dep.manager)).toEqual(["poetry"]);
 });

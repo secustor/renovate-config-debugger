@@ -151,7 +151,7 @@ describe("managerNotes", () => {
     // The shared clause (`lib/discovery-caveats`), sentence-cased by this card.
     expect(notes[1]).toContain("1 matched file not read");
     // The permanent one: this walk is not config-aware, and says so.
-    expect(notes.at(-1)).toContain("enabledManagers and ignorePaths from your merged config");
+    expect(notes.at(-1)).toContain("your merged includePaths and ignorePaths were not");
   });
 
   it("drops the counts it has nothing to report, and adds the truncation", () => {
@@ -165,6 +165,15 @@ describe("managerNotes", () => {
     expect(notes.some((note) => note.includes("other manager"))).toBe(false);
     expect(notes.some((note) => note.includes("not read"))).toBe(false);
     expect(notes.some((note) => note.includes("truncated"))).toBe(true);
+  });
+
+  it("says Renovate is disabled when the config sets enabled: false", () => {
+    const notes = managerNotes({ ...VIEW, managersConsidered: 0, files: [], repoDisabled: true });
+
+    expect(notes[0]).toBe(
+      "Your config sets enabled: false, so Renovate is disabled for this repository.",
+    );
+    expect(notes.some((note) => note.includes("other manager"))).toBe(false);
   });
 
   it("keeps the 'matched no files' count against the built-in managers only", () => {

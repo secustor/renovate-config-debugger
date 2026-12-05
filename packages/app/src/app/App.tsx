@@ -44,6 +44,7 @@ import { useAppMessages } from "@/app/use-app-messages";
 import { usePlatformContext } from "@/app/use-platform-context";
 import { useInheritedConfigLayer } from "@/app/use-inherited-config-layer";
 import { useRepoLoad } from "@/app/use-repo-load";
+import { managerWalkConfigOf } from "@/features/simulator/manager-walk-config";
 import { useRepoDeps } from "@/features/simulator/use-repo-deps";
 import { useLogDeps } from "@/app/use-log-deps";
 import { repoDepsSourceLabel } from "@/lib/repo-deps-source";
@@ -554,7 +555,12 @@ export function App() {
   // Roadmap 093: the walk also runs the run's own customManagers, so the blocks
   // ride in memoized — a re-run that changes them is what re-discovers.
   const customManagers = useMemo(() => customManagerBlocks(result), [result]);
-  const { view: repoWalkView, ensure: ensureRepoWalk } = useRepoDeps(loadedRepo, customManagers);
+  const walkConfig = useMemo(() => managerWalkConfigOf(result?.finalConfig), [result]);
+  const { view: repoWalkView, ensure: ensureRepoWalk } = useRepoDeps(
+    loadedRepo,
+    customManagers,
+    walkConfig,
+  );
   // Roadmap 095: a loaded Renovate log replaces the walk as the dependency
   // source until it is cleared or a repository is loaded.
   const logDeps = useLogDeps({
@@ -576,8 +582,8 @@ export function App() {
    * the panel because the phase is half of a discovery trigger (below), and
    * because a phase the reader picked must survive a re-run — extraction is a
    * fact about the REPOSITORY, so a new run of the config pipeline does not
-   * invalidate it. True up to the custom managers (093): a run whose
-   * `customManagers` differ walks a different repository, and re-discovers.
+   * invalidate it. True up to the walk config (093 and after): a run whose
+   * `customManagers` or manager config differ walks differently, and re-discovers.
    */
   const [pipelinePhase, setPipelinePhase] = useState<PipelinePhase>("config");
   // Roadmap 089/090: …and the Dependencies tab and the Pipeline tab's Extract
@@ -587,7 +593,7 @@ export function App() {
   // stays MOUNTED (028), so a panel-side effect would fire for a tab nobody has
   // looked at and spend the rate limit on it. `ensure` is idempotent per loaded
   // repo, so the three doors never discover twice — and its IDENTITY moves with
-  // the repo+customManagers pair, which is what re-fires this effect for a tab
+  // the repo+walk-config key, which is what re-fires this effect for a tab
   // that was already open when the key changed.
   useEffect(() => {
     if (tab === "deps" || (tab === "pipeline" && pipelinePhase === "extract")) {

@@ -15,10 +15,12 @@ import {
   extractDeps,
   matchExtractableManagers,
   matchManagersForFile,
+  SUPERSEDES_MANAGERS,
 } from "../src/index";
 import { GlobalConfig } from "../src/renovate-adapter";
 import { EXTRACT_CASES, extractFixture, extractSnapshotPath } from "./extract-cases";
 import { must, mustExtract } from "./helpers";
+import { WALK_CASES } from "./walk-cases";
 
 describe("extractDeps (golden)", () => {
   let dir: string | null = null;
@@ -115,6 +117,26 @@ describe("extractDeps (golden)", () => {
     expect(walk.managersConsidered).toBeLessThanOrEqual(EXTRACTABLE_MANAGERS.length);
     expect(matchExtractableManagers([]).managersConsidered).toBe(walk.managersConsidered);
   });
+
+  it("pins SUPERSEDES_MANAGERS to upstream's supersedesManagers", async () => {
+    const { default: managers } = await import("renovate/dist/modules/manager/api.js");
+    const upstream = Object.fromEntries(
+      EXTRACTABLE_MANAGERS.flatMap((name) => {
+        const superseded = managers.get(name)?.supersedesManagers ?? [];
+        return superseded.length === 0 ? [] : [[name, superseded]];
+      }),
+    );
+    expect(SUPERSEDES_MANAGERS).toEqual(upstream);
+  });
+
+  for (const c of WALK_CASES) {
+    it(`walk: ${c.name}`, () => {
+      const walk = matchExtractableManagers(c.paths, c.opts);
+      expect(Object.fromEntries(walk.files.map((file) => [file.path, file.managers]))).toEqual(
+        c.expect,
+      );
+    });
+  }
 
   it("reports an honest gap for a matched-but-unmapped manager", async () => {
     dir = await mkdtemp(join(tmpdir(), "rcd-extract-"));

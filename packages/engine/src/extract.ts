@@ -71,6 +71,13 @@ export type ExtractOutcome =
 /** The managers the browser engine can run — the curated 078 launch set. */
 export const EXTRACTABLE_MANAGERS: readonly string[] = Object.keys(managerExtractors);
 
+/** Upstream's `supersedesManagers` among the extractable managers: when the key
+ *  extracts a file, the listed managers' results for it are dropped. Pinned to
+ *  upstream by a golden drift test. */
+export const SUPERSEDES_MANAGERS: Readonly<Record<string, readonly string[]>> = {
+  poetry: ["pep621"],
+};
+
 /**
  * One `customManagers[]` block, as it arrives from a RESOLVED config: data,
  * not a validated shape — the three fields the engine reads are declared, the
@@ -151,9 +158,8 @@ export interface ExtractableMatch {
 /** What one walk over a repository's file listing found. */
 export interface ExtractableWalk {
   /** How many managers the walk ASKED: the extractable ledger minus the
-   *  default-disabled and the pattern-less ones, neither of which a filename
-   *  walk can ever match. The honest denominator for "K of N managers matched
-   *  files". */
+   *  disabled, the unlisted (`enabledManagers`) and those left without
+   *  patterns. The honest denominator for "K of N managers matched files". */
   managersConsidered: number;
   /** How many of `opts.customManagers` cleared the same bar: enabled, a
    *  supported customType, at least one file pattern. 0 when none were given. */
@@ -163,9 +169,28 @@ export interface ExtractableWalk {
 }
 
 export interface ExtractableWalkOptions {
+  /** The resolved top-level `enabled`. `false` disables the whole repository,
+   *  as in Renovate: the walk claims no files and considers no manager. */
+  enabled?: boolean;
+  /** The RESOLVED per-manager config from the run's `finalConfig` (defaults
+   *  already merged with the user's `managerFilePatterns`/`enabled`). A given
+   *  value wins over the bundled default; a pattern-less manager (kubernetes,
+   *  argocd, …) claims files only through it. */
+  managers?: Readonly<
+    Record<string, { managerFilePatterns?: readonly string[]; enabled?: boolean }>
+  >;
+  /** The resolved `enabledManagers`: when non-empty only these run, as in
+   *  Renovate (`custom.<type>` or the bare type name for custom managers). */
+  enabledManagers?: readonly string[];
   /** The resolved config's `customManagers` blocks, in config order — the
    *  order `customBlocks` indexes into. */
   customManagers?: readonly CustomManagerInput[];
+}
+
+/** Renovate's `enabledManagers` filter: empty/absent lists everything. */
+function isManagerListed(manager: string, opts?: ExtractableWalkOptions): boolean {
+  const list = opts?.enabledManagers;
+  return !list?.length || list.includes(manager) || list.includes(`custom.${manager}`);
 }
 
 /**
@@ -173,7 +198,7 @@ export interface ExtractableWalkOptions {
  * managers claim each of these paths? One `getMatchingFiles` pass per manager
  * over the whole list — per-path calls would rebuild the manager table and the
  * per-pattern debug strings tens of thousands of times on a large tree. Input
- * order is preserved.
+ * order is preserved. `opts.enabled === false` short-circuits to an empty walk.
  *
  * Returns the attribution rather than the bare path list: the walk's own
  * accounting (roadmap 090's Extract phase) has to say WHICH manager claimed a
@@ -184,6 +209,9 @@ export function matchExtractableManagers(
   paths: readonly string[],
   opts?: ExtractableWalkOptions,
 ): ExtractableWalk {
+  if (opts?.enabled === false) {
+    return { managersConsidered: 0, customManagersConsidered: 0, files: [] };
+  }
   return withCollectorSuppressed(() => {
     const all = [...paths];
     const claims = new Map<string, string[]>();
@@ -194,19 +222,20 @@ export function matchExtractableManagers(
       if (!(manager in managerExtractors)) {
         continue;
       }
-      // Default-disabled managers (azure-pipelines, pre-commit) stay out of
-      // the WALK: production Renovate never runs them without an explicit
-      // opt-in, so their files must not claim "detected" rows or spend the
-      // fetch cap. An explicit `extractDeps({ manager })` still reaches them.
-      if (config.enabled === false) {
+      // Disabled managers (azure-pipelines and pre-commit by default, unless the
+      // resolved config opts in) stay out of the WALK, as in Renovate, so their
+      // files never claim rows or spend the fetch cap. An explicit
+      // `extractDeps({ manager })` still reaches them.
+      const resolved = opts?.managers?.[manager];
+      if ((resolved?.enabled ?? config.enabled) === false || !isManagerListed(manager, opts)) {
         continue;
       }
-      const patterns = config.managerFilePatterns;
+      const patterns = resolved?.managerFilePatterns ?? config.managerFilePatterns;
       if (!patterns || patterns.length === 0) {
         continue;
       }
       managersConsidered += 1;
-      for (const file of getMatchingFiles({ manager, managerFilePatterns: patterns }, all)) {
+      for (const file of getMatchingFiles({ manager, managerFilePatterns: [...patterns] }, all)) {
         const claimed = claims.get(file);
         if (claimed === undefined) {
           claims.set(file, [manager]);
@@ -224,6 +253,9 @@ export function matchExtractableManagers(
       }
       const patterns = customFilePatterns(block);
       if (patterns.length === 0) {
+        continue;
+      }
+      if (!isManagerListed(type, opts)) {
         continue;
       }
       customManagersConsidered += 1;

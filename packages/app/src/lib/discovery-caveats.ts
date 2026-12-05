@@ -52,6 +52,9 @@ export function tallyDiscovery(view: RepoDepsView): DiscoveryTally {
 export function discoveryCaveats(view: RepoDepsView): string[] {
   const tally = tallyDiscovery(view);
   const parts: string[] = [];
+  if (view.repoDisabled === true) {
+    parts.push("your config sets enabled: false, so Renovate is disabled for this repository");
+  }
   if (tally.notRead > 0) {
     parts.push(
       `${plural(tally.notRead, "matched file")} not read — discovery caps how many files it fetches`,
