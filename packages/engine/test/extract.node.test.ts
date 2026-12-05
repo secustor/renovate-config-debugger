@@ -19,6 +19,7 @@ import {
 import { GlobalConfig } from "../src/renovate-adapter";
 import { EXTRACT_CASES, extractFixture, extractSnapshotPath } from "./extract-cases";
 import { must, mustExtract } from "./helpers";
+import { WALK_CASES } from "./walk-cases";
 
 describe("extractDeps (golden)", () => {
   let dir: string | null = null;
@@ -116,18 +117,14 @@ describe("extractDeps (golden)", () => {
     expect(matchExtractableManagers([]).managersConsidered).toBe(walk.managersConsidered);
   });
 
-  it("lets a user's managerFilePatterns claim files for a pattern-less manager", () => {
-    const paths = ["k8s/deployment.yaml", "README.md"];
-    // kubernetes ships no default patterns, so a bare walk never finds it.
-    expect(matchExtractableManagers(paths).files).toEqual([]);
-    const walk = matchExtractableManagers(paths, {
-      managerFilePatterns: { kubernetes: ["/^k8s/.+\\.ya?ml$/"] },
+  for (const c of WALK_CASES) {
+    it(`walk: ${c.name}`, () => {
+      const walk = matchExtractableManagers(c.paths, c.opts);
+      expect(Object.fromEntries(walk.files.map((file) => [file.path, file.managers]))).toEqual(
+        c.expect,
+      );
     });
-    expect(walk.files.map((file) => [file.path, file.managers])).toEqual([
-      ["k8s/deployment.yaml", ["kubernetes"]],
-    ]);
-    expect(walk.managersConsidered).toBe(matchExtractableManagers(paths).managersConsidered + 1);
-  });
+  }
 
   it("reports an honest gap for a matched-but-unmapped manager", async () => {
     dir = await mkdtemp(join(tmpdir(), "rcd-extract-"));

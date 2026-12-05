@@ -6,9 +6,10 @@
  * do not alter extraction behavior.
  */
 import { describe, expect, it } from "vitest";
-import { EXTRACTABLE_MANAGERS, extractDeps } from "../src/index";
+import { EXTRACTABLE_MANAGERS, extractDeps, matchExtractableManagers } from "../src/index";
 import { EXTRACT_CASES, extractFixture, extractSnapshotPath } from "./extract-cases";
 import { must, mustExtract } from "./helpers";
+import { WALK_CASES } from "./walk-cases";
 
 describe("extractDeps (shimmed)", () => {
   it("covers every mapped manager with a fixture", () => {
@@ -28,6 +29,15 @@ describe("extractDeps (shimmed)", () => {
       );
       await expect(JSON.stringify(outcome.file, null, 2)).toMatchFileSnapshot(
         extractSnapshotPath(c.manager),
+      );
+    });
+  }
+
+  for (const c of WALK_CASES) {
+    it(`walk: ${c.name}`, () => {
+      const walk = matchExtractableManagers(c.paths, c.opts);
+      expect(Object.fromEntries(walk.files.map((file) => [file.path, file.managers]))).toEqual(
+        c.expect,
       );
     });
   }
