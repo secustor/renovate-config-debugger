@@ -167,6 +167,15 @@ describe("managerNotes", () => {
     expect(notes.some((note) => note.includes("truncated"))).toBe(true);
   });
 
+  it("says Renovate is disabled when the config sets enabled: false", () => {
+    const notes = managerNotes({ ...VIEW, managersConsidered: 0, files: [], repoDisabled: true });
+
+    expect(notes[0]).toBe(
+      "Your config sets enabled: false, so Renovate is disabled for this repository.",
+    );
+    expect(notes.some((note) => note.includes("other manager"))).toBe(false);
+  });
+
   it("keeps the 'matched no files' count against the built-in managers only", () => {
     const notes = managerNotes(CUSTOM_VIEW);
 

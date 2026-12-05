@@ -40,6 +40,15 @@ export const WALK_CASES: WalkCase[] = [
     expect: {},
   },
   {
+    name: "a top-level enabled:false claims nothing, built-in or custom",
+    paths: ["package.json", "Dockerfile"],
+    opts: {
+      enabled: false,
+      customManagers: [{ customType: "regex", managerFilePatterns: ["/^Dockerfile$/"] }],
+    },
+    expect: {},
+  },
+  {
     name: "enabledManagers keeps only the listed managers",
     paths: ["package.json", ".github/workflows/ci.yml"],
     opts: { enabledManagers: ["github-actions"] },

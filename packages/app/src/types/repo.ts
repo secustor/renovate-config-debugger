@@ -125,6 +125,8 @@ export interface RepoDepsView {
    *  `customManagers` blocks the walk could ask (enabled, a supported
    *  customType, at least one file pattern). 0 when the run supplied none. */
   customManagersConsidered: number;
+  /** The resolved config sets top-level `enabled: false`: the walk claimed nothing. */
+  repoDisabled?: boolean;
   /** GitHub truncates very large trees; the listing says so. */
   truncated: boolean;
   error: string | null;

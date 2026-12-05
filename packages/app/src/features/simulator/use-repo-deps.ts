@@ -40,7 +40,10 @@ export type CustomManagerBlocks = readonly Record<string, unknown>[];
 /** The run's resolved per-manager `managerFilePatterns`/`enabled` and its
  *  `enabledManagers` — what lets the walk find a pattern-less built-in
  *  manager's files (kubernetes, argocd, …) and honour disabled ones. */
-export type ManagerWalkConfig = Pick<ExtractableWalkOptions, "managers" | "enabledManagers">;
+export type ManagerWalkConfig = Pick<
+  ExtractableWalkOptions,
+  "managers" | "enabledManagers" | "enabled"
+>;
 
 /** Every matched file is fetched by default; this is only a runaway backstop
  *  for pathological monorepos (each file is one request, and an anonymous
@@ -278,6 +281,7 @@ async function discover(
     files,
     managersConsidered: walk.managersConsidered,
     customManagersConsidered: walk.customManagersConsidered,
+    ...(walkConfig.enabled === false ? { repoDisabled: true } : {}),
     truncated: tree.truncated,
     error: null,
   };

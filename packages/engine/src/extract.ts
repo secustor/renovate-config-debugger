@@ -169,6 +169,9 @@ export interface ExtractableWalk {
 }
 
 export interface ExtractableWalkOptions {
+  /** The resolved top-level `enabled`. `false` disables the whole repository,
+   *  as in Renovate: the walk claims no files and considers no manager. */
+  enabled?: boolean;
   /** The RESOLVED per-manager config from the run's `finalConfig` (defaults
    *  already merged with the user's `managerFilePatterns`/`enabled`). A given
    *  value wins over the bundled default; a pattern-less manager (kubernetes,
@@ -195,7 +198,7 @@ function isManagerListed(manager: string, opts?: ExtractableWalkOptions): boolea
  * managers claim each of these paths? One `getMatchingFiles` pass per manager
  * over the whole list — per-path calls would rebuild the manager table and the
  * per-pattern debug strings tens of thousands of times on a large tree. Input
- * order is preserved.
+ * order is preserved. `opts.enabled === false` short-circuits to an empty walk.
  *
  * Returns the attribution rather than the bare path list: the walk's own
  * accounting (roadmap 090's Extract phase) has to say WHICH manager claimed a
@@ -206,6 +209,9 @@ export function matchExtractableManagers(
   paths: readonly string[],
   opts?: ExtractableWalkOptions,
 ): ExtractableWalk {
+  if (opts?.enabled === false) {
+    return { managersConsidered: 0, customManagersConsidered: 0, files: [] };
+  }
   return withCollectorSuppressed(() => {
     const all = [...paths];
     const claims = new Map<string, string[]>();

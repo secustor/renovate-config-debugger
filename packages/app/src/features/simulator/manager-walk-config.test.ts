@@ -21,6 +21,12 @@ describe("managerWalkConfigOf", () => {
     });
   });
 
+  it("carries a boolean top-level enabled and ignores other values", () => {
+    expect(managerWalkConfigOf({ enabled: false }).enabled).toBe(false);
+    expect(managerWalkConfigOf({ enabled: true }).enabled).toBe(true);
+    expect(managerWalkConfigOf({ enabled: "no" })).not.toHaveProperty("enabled");
+  });
+
   it("is empty for a run without a final config", () => {
     expect(managerWalkConfigOf(null)).toEqual({});
     expect(managerWalkConfigOf({})).toEqual({ managers: {}, enabledManagers: [] });
