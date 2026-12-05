@@ -83,7 +83,7 @@ record grew exactly what the view needs to be honest:
 - **The footnotes** state what the walk is not: how many managers matched
   nothing, how many matched files went unread, whether GitHub truncated the
   listing, and — permanently, until the walk applies it — that
-  **`ignorePaths` from the merged config is NOT applied to it**. The resolved
+  **`ignorePaths` and `includePaths` from the merged config are NOT applied to it**. The resolved
   per-manager `managerFilePatterns`/`enabled` and `enabledManagers` are (see
   `manager-walk-config.ts`: the final config already merges the defaults with
   the user's patterns, so a pattern-less manager is reached and a disabled one

@@ -151,7 +151,7 @@ describe("managerNotes", () => {
     // The shared clause (`lib/discovery-caveats`), sentence-cased by this card.
     expect(notes[1]).toContain("1 matched file not read");
     // The permanent one: this walk is not config-aware, and says so.
-    expect(notes.at(-1)).toContain("your merged ignorePaths were not");
+    expect(notes.at(-1)).toContain("your merged includePaths and ignorePaths were not");
   });
 
   it("drops the counts it has nothing to report, and adds the truncation", () => {

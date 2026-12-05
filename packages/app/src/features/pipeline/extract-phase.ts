@@ -250,7 +250,7 @@ export function depGroups(view: RepoDepsView): ExtractDepGroup[] {
  * walk is NOT.
  *
  * The last one is permanent until the discovery grows a fully config-aware
- * walk: `ignorePaths` from the merged config is not applied to it (only
+ * walk: `includePaths`/`ignorePaths` from the merged config are not applied to it (only
  * Renovate's own default ignore of `node_modules`/`bower_components`, the
  * config's `customManagers` since 093, and its per-manager patterns, `enabled`
  * flags and `enabledManagers`), so production Renovate may consider fewer files
@@ -286,7 +286,7 @@ export function managerNotes(view: RepoDepsView): string[] {
   notes.push(
     "Renovate’s default ignorePaths (node_modules, bower_components) were applied, and so " +
       "were your config’s customManagers, per-manager patterns, enabled flags and " +
-      "enabledManagers; your merged ignorePaths were not.",
+      "enabledManagers; your merged includePaths and ignorePaths were not.",
   );
   return notes;
 }

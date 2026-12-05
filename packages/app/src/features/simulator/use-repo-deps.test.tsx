@@ -51,6 +51,7 @@ beforeEach(() => {
   seen.view = EMPTY_REPO_DEPS;
   loadRepoTree.mockReset();
   loadRepoTree.mockResolvedValue({ paths: [], truncated: false });
+  loadRepoFile.mockReset();
   loadEngine.mockReset();
   loadEngine.mockResolvedValue({
     matchExtractableManagers: () => ({
@@ -150,6 +151,7 @@ it("runs every built-in manager that claimed a file, each by name", async () => 
       customManagersConsidered: 0,
     }),
     extractDeps,
+    SUPERSEDES_MANAGERS: {},
   });
   render(<Harness customManagers={[]} />);
   await act(async () => {
@@ -159,4 +161,30 @@ it("runs every built-in manager that claimed a file, each by name", async () => 
     { fileName: "a/values.yaml", content: "content", manager: "helm-values" },
     { fileName: "a/values.yaml", content: "content", manager: "kubernetes" },
   ]);
+});
+
+function extracted(manager: string) {
+  return {
+    ok: true,
+    file: { manager, fileName: "pyproject.toml", deps: [{ depName: "requests" }] },
+  };
+}
+
+it("drops a superseded manager's rows when its superseder extracted the file", async () => {
+  loadRepoTree.mockResolvedValue({ paths: ["pyproject.toml"], truncated: false });
+  loadRepoFile.mockResolvedValue("content");
+  loadEngine.mockResolvedValue({
+    matchExtractableManagers: () => ({
+      files: [{ path: "pyproject.toml", managers: ["pep621", "poetry"] }],
+      managersConsidered: 2,
+      customManagersConsidered: 0,
+    }),
+    extractDeps: async ({ manager }: { manager: string }) => extracted(manager),
+    SUPERSEDES_MANAGERS: { poetry: ["pep621"] },
+  });
+  render(<Harness customManagers={[]} />);
+  await act(async () => {
+    seen.ensure();
+  });
+  expect(seen.view.deps.map((dep) => dep.manager)).toEqual(["poetry"]);
 });

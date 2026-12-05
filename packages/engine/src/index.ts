@@ -15,6 +15,7 @@ export {
   type ExtractRequest,
   matchExtractableManagers,
   matchManagersForFile,
+  SUPERSEDES_MANAGERS,
 } from "./extract";
 export type { CustomManagerType, PackageDependency } from "./renovate-adapter";
 export { globalOnlyOptionNames, removeGlobalConfig } from "./config-scope";

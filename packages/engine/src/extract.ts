@@ -71,6 +71,13 @@ export type ExtractOutcome =
 /** The managers the browser engine can run — the curated 078 launch set. */
 export const EXTRACTABLE_MANAGERS: readonly string[] = Object.keys(managerExtractors);
 
+/** Upstream's `supersedesManagers` among the extractable managers: when the key
+ *  extracts a file, the listed managers' results for it are dropped. Pinned to
+ *  upstream by a golden drift test. */
+export const SUPERSEDES_MANAGERS: Readonly<Record<string, readonly string[]>> = {
+  poetry: ["pep621"],
+};
+
 /**
  * One `customManagers[]` block, as it arrives from a RESOLVED config: data,
  * not a validated shape — the three fields the engine reads are declared, the
@@ -151,9 +158,8 @@ export interface ExtractableMatch {
 /** What one walk over a repository's file listing found. */
 export interface ExtractableWalk {
   /** How many managers the walk ASKED: the extractable ledger minus the
-   *  default-disabled and the pattern-less ones, neither of which a filename
-   *  walk can ever match. The honest denominator for "K of N managers matched
-   *  files". */
+   *  disabled, the unlisted (`enabledManagers`) and those left without
+   *  patterns. The honest denominator for "K of N managers matched files". */
   managersConsidered: number;
   /** How many of `opts.customManagers` cleared the same bar: enabled, a
    *  supported customType, at least one file pattern. 0 when none were given. */
@@ -210,10 +216,10 @@ export function matchExtractableManagers(
       if (!(manager in managerExtractors)) {
         continue;
       }
-      // Default-disabled managers (azure-pipelines, pre-commit) stay out of
-      // the WALK: production Renovate never runs them without an explicit
-      // opt-in, so their files must not claim "detected" rows or spend the
-      // fetch cap. An explicit `extractDeps({ manager })` still reaches them.
+      // Disabled managers (azure-pipelines and pre-commit by default, unless the
+      // resolved config opts in) stay out of the WALK, as in Renovate, so their
+      // files never claim rows or spend the fetch cap. An explicit
+      // `extractDeps({ manager })` still reaches them.
       const resolved = opts?.managers?.[manager];
       if ((resolved?.enabled ?? config.enabled) === false || !isManagerListed(manager, opts)) {
         continue;
