@@ -4877,6 +4877,23 @@
     },
     {
       "description": [
+        "okio monorepo",
+        "Group packages from okio monorepo together."
+      ],
+      "matchSourceUrls": [
+        "https://github.com/lysine-dev/okio",
+        "https://github.com/square/okio"
+      ],
+      "groupName": "okio monorepo",
+      "matchUpdateTypes": [
+        "digest",
+        "patch",
+        "minor",
+        "major"
+      ]
+    },
+    {
+      "description": [
         "openapi-dotnet monorepo",
         "Group packages from openapi-dotnet monorepo together."
       ],
