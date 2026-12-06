@@ -4182,7 +4182,8 @@
         "Group packages from lexical monorepo together."
       ],
       "matchSourceUrls": [
-        "https://github.com/facebook/lexical"
+        "https://github.com/facebook/lexical",
+        "https://github.com/meta/lexical"
       ],
       "groupName": "lexical monorepo",
       "matchUpdateTypes": [
@@ -11605,6 +11606,17 @@
     "managerFilePatterns": [
       "/(^|/)bun\\.lockb?$/",
       "/(^|/)package\\.json$/"
+    ],
+    "packageRules": [
+      {
+        "matchDepTypes": [
+          "/^bun\\.catalog\\./"
+        ],
+        "matchUpdateTypes": [
+          "replacement"
+        ],
+        "enabled": false
+      }
     ],
     "digest": {
       "prBodyDefinitions": {
