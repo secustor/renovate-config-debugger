@@ -6,7 +6,8 @@
       "depName": "jqlang/jq",
       "currentValue": "1.7.1",
       "datasource": "github-releases",
-      "replaceString": "# renovate: datasource=github-releases depName=jqlang/jq\nARG JQ_VERSION=1.7.1\n"
+      "replaceString": "# renovate: datasource=github-releases depName=jqlang/jq\nARG JQ_VERSION=1.7.1\n",
+      "digestPinningUnsupported": true
     }
   ]
 }
