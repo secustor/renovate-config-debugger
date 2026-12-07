@@ -5,12 +5,14 @@
     {
       "depName": "nginx",
       "currentValue": "1.27.0",
-      "datasource": "docker"
+      "datasource": "docker",
+      "digestPinningUnsupported": true
     },
     {
       "depName": "redis",
       "currentValue": "7.4.0",
-      "datasource": "docker"
+      "datasource": "docker",
+      "digestPinningUnsupported": true
     }
   ]
 }
