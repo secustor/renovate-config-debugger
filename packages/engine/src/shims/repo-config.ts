@@ -250,9 +250,9 @@ export async function fetchRepoFile(req: RepoFileRequest): Promise<string | null
 }
 
 /** Roadmap 078 — one recursive git-tree listing, for the From-repository
- *  dependency picker. GitHub only, deliberately: the tree API shape is
- *  GitHub's, and the picker feature is scoped to the host the app can sign
- *  into — other platforms keep the paste-a-reference path. */
+ *  dependency picker. GitHub and GitLab, whose tree API shapes differ; the
+ *  picker is scoped to hosts the app can sign into — other platforms keep the
+ *  paste-a-reference path. */
 export interface RepoTreeRequest {
   platform: RepoPlatform;
   repo: string;
@@ -267,9 +267,54 @@ export interface RepoTreeResult {
   truncated: boolean;
 }
 
+/** GitLab's tree endpoint pages at 100 entries; this many pages is the cap
+ *  (10 000 entries) past which the listing reports itself truncated. */
+const GITLAB_TREE_PAGE_SIZE = 100;
+const GITLAB_TREE_MAX_PAGES = 100;
+
+/** GitLab: `GET /projects/:id/repository/tree?recursive=true`, KEYSET-paged.
+ *  Offset paging (`page=N`) answers 404 past the first page of a recursive
+ *  listing on real projects. Keyset takes the last entry's `id` as the next
+ *  `page_token` — derived from the body, so no response header has to be
+ *  CORS-exposed. A short page ends the listing. */
+async function fetchGitlabTree(req: RepoTreeRequest): Promise<RepoTreeResult> {
+  const endpoint = withTrailingSlash(req.endpoint || PLATFORM_ENDPOINTS.gitlab);
+  const ref = req.ref ?? (await gitlabDefaultBranch(req.repo, endpoint));
+  const base = `${gitlabProjectUrl(endpoint, req.repo)}/repository/tree?recursive=true&pagination=keyset&per_page=${GITLAB_TREE_PAGE_SIZE}&ref=${encodeURIComponent(ref)}`;
+  const paths: string[] = [];
+  let pageToken: string | undefined;
+  for (let page = 1; page <= GITLAB_TREE_MAX_PAGES; page += 1) {
+    const url =
+      pageToken === undefined ? base : `${base}&page_token=${encodeURIComponent(pageToken)}`;
+    const res = await probe("gitlab", url, endpoint);
+    if (!res.ok) {
+      throw new ExternalHostError(
+        new Error(`GitLab tree listing for ${req.repo} failed (HTTP ${res.status})`),
+        "gitlab",
+      );
+    }
+    const body: unknown = await res.json();
+    const entries = Array.isArray(body) ? (body as Record<string, unknown>[]) : [];
+    for (const e of entries) {
+      if (e.type === "blob" && isString(e.path)) {
+        paths.push(e.path);
+      }
+    }
+    const lastId = entries.at(-1)?.id;
+    if (entries.length < GITLAB_TREE_PAGE_SIZE || !isString(lastId)) {
+      return { paths, truncated: false };
+    }
+    pageToken = lastId;
+  }
+  return { paths, truncated: true };
+}
+
 export async function fetchRepoTree(req: RepoTreeRequest): Promise<RepoTreeResult> {
+  if (req.platform === "gitlab") {
+    return fetchGitlabTree(req);
+  }
   if (req.platform !== "github") {
-    throw new Error("repository file listing is only implemented for GitHub");
+    throw new Error("repository file listing is only implemented for GitHub and GitLab");
   }
   const endpoint = withTrailingSlash(req.endpoint || PLATFORM_ENDPOINTS.github);
   const url = `${endpoint}repos/${encodePathSegments(req.repo)}/git/trees/${encodeURIComponent(
