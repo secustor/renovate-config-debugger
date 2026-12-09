@@ -44,10 +44,9 @@
 
 /* The example the form still agrees with — accent-tinted over the CANVAS, not
    over --surface: this row sits on the card's own background. */
-.sim-quickfill.active {
+.sim-quickfill[aria-pressed="true"] {
   background: color-mix(in srgb, var(--accent) 8%, var(--canvas));
   border-color: var(--accent);
-  color: var(--accent);
 }
 
 /* ----- the sentence ----- */

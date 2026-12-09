@@ -2,6 +2,7 @@
    ORDER IS LOAD-BEARING: main.tsx imports these numbered files in sequence,
    preserving the original file's cascade byte-for-byte; the couplings that
    depend on that order are listed there.
+   Pressed state is expressed through aria-pressed (`.btn-chip[aria-pressed="true"]`), never `.on`/`.active` classes.
    This file: shared controls: buttons, form metrics, caret, toolbar, summary strip, preset token + hover card, chips and diff chrome (036/039/081). */
 
 /* ---------- the one button (roadmap 039, restated as a standard by 075) ----
@@ -124,6 +125,31 @@
 .btn-chip:hover {
   border-color: var(--accent);
   color: var(--accent);
+}
+
+.btn-chip[aria-pressed="true"] {
+  background: var(--accent-bg);
+  border-color: var(--accent-border);
+  color: var(--accent);
+}
+
+/* Disclosure toggles take the whole row so the header is one target; the
+   controls beside them (docs link, remove ×) sit outside, because controls
+   cannot nest in a button. Sites add align-items, gap and font-size. */
+.ledger-head-toggle,
+.ledger-health-toggle,
+.pin-head-toggle {
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  font: inherit;
+  min-width: 0;
+  padding: 0;
+  text-align: left;
 }
 
 /* Not a rung of its own: a secondary button whose LABEL is the accent — the

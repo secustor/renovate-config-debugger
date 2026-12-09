@@ -67,9 +67,7 @@ function DataTableOptionSection({
           <button
             key={option.id}
             type="button"
-            className={
-              isOn(option.id) ? "btn-chip data-table-option on" : "btn-chip data-table-option"
-            }
+            className="btn-chip data-table-option"
             aria-pressed={isOn(option.id)}
             onClick={() => onPick(option.id)}
           >
