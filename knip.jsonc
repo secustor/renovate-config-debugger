@@ -1,7 +1,7 @@
 // Roadmap 084 left the unused-export gate as an open ruling; the second
 // cleanup pass took it after trimming the engine barrel's 27 dead lines.
-// Scope: EXPORTS only — `pnpm check:exports` runs with
-// `--include exports,types,nsExports,nsTypes`, so knip's other issue types
+// Scope: exports + unresolved imports — `pnpm check:exports` runs with
+// `--include exports,types,nsExports,nsTypes,unresolved`, so knip's other issue types
 // (files, dependencies, …) never gate CI.
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
@@ -32,7 +32,6 @@
       "project": ["src/**/*.{ts,tsx}", "e2e/**/*.ts"],
     },
     "packages/cli": {
-      "entry": ["src/main.ts"],
       "project": ["src/**/*.ts", "bin/**/*.mjs"],
     },
     "packages/oauth-worker": {
@@ -40,6 +39,8 @@
       "project": ["src/**/*.ts", "test/**/*.ts", "*.mjs"],
     },
     ".": {
+      // tools/test imports app src through the `@/` alias.
+      "paths": { "@/*": ["packages/app/src/*"] },
       "entry": ["tools/**/*.ts"],
       "project": ["tools/**/*.ts"],
     },
