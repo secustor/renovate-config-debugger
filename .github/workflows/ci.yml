@@ -13,18 +13,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Warms the toolchain and pnpm store caches once, so the parallel jobs below
-  # all restore the same entries. Without this, a cold cache would be downloaded
-  # (and re-uploaded) independently by every job racing to save the same key.
-  setup:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/setup
-
   lint:
-    needs: setup
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -41,7 +30,6 @@ jobs:
       - run: pnpm check:exports
 
   test:
-    needs: setup
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -68,7 +56,6 @@ jobs:
         run: pnpm test:tools
 
   build:
-    needs: setup
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -202,7 +189,7 @@ jobs:
 
   ci-result:
     if: ${{ always() }}
-    needs: [setup, lint, test, build, e2e]
+    needs: [lint, test, build, e2e]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -240,7 +227,7 @@ jobs:
 
       # Only the worker package's deps — the deploy needs wrangler (a pinned
       # devDependency there), not the app workspace; that narrower install is a
-      # subset of the store the `setup` job warmed.
+      # subset of the full workspace store.
       - uses: ./.github/actions/setup
         with:
           filter: "@renovate-config-debugger/oauth-worker"
