@@ -13,6 +13,7 @@ import useLookupAccessors from "./rules/use-lookup-accessors.ts";
 import useRuleRef from "./rules/use-rule-ref.ts";
 import useSyncedReset from "./rules/use-synced-reset.ts";
 import useTransientValue from "./rules/use-transient-value.ts";
+import useCustomManagerLabel from "./rules/use-custom-manager-label.ts";
 import useTruncate from "./rules/use-truncate.ts";
 
 /**
@@ -215,6 +216,7 @@ export default definePlugin({
     "no-unsynchronised-reassert": noUnsynchronisedReassert,
     "prefer-is-helpers": preferIsHelpers,
     "prefer-plural": preferPlural,
+    "use-custom-manager-label": useCustomManagerLabel,
     "use-error-message": useErrorMessage,
     "use-goto-app-helper": useGotoAppHelper,
     "use-json-helpers": useJsonHelpers,

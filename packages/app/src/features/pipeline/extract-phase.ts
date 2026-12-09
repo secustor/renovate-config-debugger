@@ -14,6 +14,7 @@
  * Pure and DOM-free, so the counts, the ordering and every sentence under a
  * card are unit-testable without a renderer.
  */
+import { isCustomManagerLabel } from "@/lib/custom-manager-label";
 import { nf, plural } from "@/lib/format";
 import { discoveryCaveats } from "@/lib/discovery-caveats";
 import { isLogSource, logSourceNotes, repoDepsSourceLabel } from "@/lib/repo-deps-source";
@@ -65,17 +66,11 @@ export function matchedManagerNames(view: RepoDepsView): string[] {
   return [...filesByManager(view).keys()];
 }
 
-/** A custom-manager label (roadmap 093) — the walk names them `custom.<type>`,
- *  and they count against `customManagersConsidered`, not the built-in N. */
-function isCustomManager(manager: string): boolean {
-  return manager.startsWith("custom.");
-}
-
 /** The matched labels split the way the two denominators are: built-in names
  *  against `managersConsidered`, custom ones against the config's blocks. */
 function matchedManagerCounts(view: RepoDepsView): { builtIn: number; custom: number } {
   const matched = matchedManagerNames(view);
-  const custom = matched.filter(isCustomManager).length;
+  const custom = matched.filter(isCustomManagerLabel).length;
   return { builtIn: matched.length - custom, custom };
 }
 
@@ -83,7 +78,7 @@ function matchedManagerCounts(view: RepoDepsView): { builtIn: number; custom: nu
  *  node's sentence, since which BLOCK claimed a file does not ride on the
  *  ledger (only its `custom.<type>` label does). */
 function customClaimedFiles(view: RepoDepsView): RepoDepFile[] {
-  return view.files.filter((file) => file.managers.some(isCustomManager));
+  return view.files.filter((file) => file.managers.some(isCustomManagerLabel));
 }
 
 /** The files the walk actually READ — everything the cap did not drop. */

@@ -1,7 +1,6 @@
 export { runPipeline } from "./pipeline";
 export {
   type CustomManagerInput,
-  customManagerName,
   EXTRACTABLE_MANAGERS,
   type ExtractableMatch,
   type ExtractableWalk,
