@@ -1,4 +1,4 @@
-# 089 — Docker release tags: versioned, attested, `latest` follows releases
+# 096 — Docker release tags: versioned, attested, `latest` follows releases
 
 Milestone: M21 · Status: done.
 

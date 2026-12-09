@@ -53,17 +53,8 @@ rcd docs minimumReleaseAge        # option semantics for the pinned Renovate
 bodies are large — query one node at a time. `packages/cli/README.md` has the
 full surface, the credentials table and the endpoint guard.
 
-For an interactive session, `rcd mcp` is the same answers as typed MCP tools
-with a warm engine (roadmap 060) — `run_config` returns a `runId` and the
-drill-down tools query that held run, so the whole session describes one
-resolution instead of re-resolving per question:
-
-```bash
-claude mcp add rcd -- npx -y @renovate-config-debugger/cli mcp
-```
-
-(In Claude Code this checkout already registers the server: the repo root's
-`.mcp.json` is the plugin's server config, and the project scope picks it up.)
+For an interactive session, `rcd mcp` serves the same answers as typed MCP tools
+with a warm engine (roadmap 060); the repo root's `.mcp.json` registers it.
 
 **In this checkout that server answers from the LAST PUBLISHED release**, not
 from your working tree: `.mcp.json` resolves `rcd` through `npx`, and it has to
@@ -83,10 +74,6 @@ claude mcp remove -s local rcd   # back to the published bundle
 pnpm --filter @renovate-config-debugger/cli rcd digest renovate.json
 ```
 
-MCP servers cannot be declared in `.claude/settings.json` or
-`settings.local.json` — Claude Code reads server definitions only from
-`.mcp.json` (project scope) and `~/.claude.json` (local/user scope) — which is
-why the override is a command you run once rather than a file in the repo.
 `bin/rcd-dev.mjs` is the same graph, served from `src/`, so an edit is live on
 the next call with no build step.
 
@@ -96,16 +83,9 @@ written down once, in `skills/debug-renovate-config/SKILL.md` (roadmap 061).
 Read it when you are debugging a config here; it is the same skill the
 published plugin ships to consumers.
 
-**Read it by path.** The repo root's `skills/` is the PLUGIN's skill directory
-(`.claude-plugin/plugin.json`), so in this checkout the skill auto-loads only
-for someone who has the published plugin installed — it is not a project skill.
-The two skill directories that ARE loaded here hold other things:
-`.claude/skills/` has the persona-replay skill (roadmap 019) plus symlinks into
-`.agents/skills/`, which is vendored third-party skills pinned by
-`skills-lock.json` — neither is where this repo's own skill belongs. A developer
-who wants it loaded in-checkout can symlink it
-(`ln -s ../../skills/debug-renovate-config .claude/skills/`); nothing in the
-repo does it for them, and the pointer above is why that is survivable.
+**Read it by path.** The repo root's `skills/` is the PLUGIN's skill directory,
+so in this checkout the skill is not auto-loaded; symlink it into
+`.claude/skills/` if you want it loaded.
 
 A plain Node import of the engine is NOT equivalent — it silently has no preset
 tree and no provenance at all. See Architecture below for why.
