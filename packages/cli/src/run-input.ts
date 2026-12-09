@@ -14,7 +14,8 @@ import {
 } from "@renovate-config-debugger/engine";
 import { parseLayerJson } from "@renovate-config-debugger/app/headless";
 import { boolOption, listOption, type OptionName, type ParsedArgs, stringOption } from "./args";
-import { CliError, type CliIo, errorMessage } from "./io";
+import { errorMessage } from "@renovate-config-debugger/engine/errors";
+import { CliError, type CliIo } from "./io";
 import { buildPipelineInput } from "./questions/pipeline";
 
 /**

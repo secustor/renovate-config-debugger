@@ -1,7 +1,7 @@
 import { type DragEvent, useEffect, useRef, useState } from "react";
 import { countNoun, type DataTableNoun } from "@/components/data-table";
 import { SAMPLE_LOG, SAMPLE_LOG_NAME } from "@/data/sample-renovate-log";
-import { errorMessage } from "@/lib/errors";
+import { errorMessage } from "@renovate-config-debugger/engine/errors";
 import { nf, plural } from "@/lib/format";
 import type { LogDraft, LogPreview, RepoDepFile, RepoDepsView } from "@/types/repo";
 

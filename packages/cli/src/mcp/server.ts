@@ -18,7 +18,8 @@ import {
   type VerdictFilter,
 } from "@renovate-config-debugger/app/headless";
 import pkg from "../../package.json";
-import { errorMessage, type CliIo } from "../io";
+import { errorMessage } from "@renovate-config-debugger/engine/errors";
+import type { CliIo } from "../io";
 import { preview } from "../output";
 import { buildRuleView } from "../rule-view";
 import { digestPayload } from "../projections/digest";

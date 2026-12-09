@@ -34,7 +34,7 @@ import {
 } from "@/lib/share";
 import { extractPackageJsonConfig, loadRepoConfig, loadRepoFile } from "@/platform/run";
 import type { RunInputs } from "@/lib/run-inputs";
-import { causedErrorMessage } from "@/lib/errors";
+import { causedErrorMessage } from "@renovate-config-debugger/engine/errors";
 import type { LoadedRepo } from "@/types/repo";
 
 /**

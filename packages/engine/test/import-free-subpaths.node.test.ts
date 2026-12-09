@@ -144,3 +144,13 @@ describe("the Renovate-free engine subpath /simulate-missing-inputs", () => {
     expect(closure.visited).toEqual(["json.ts", "simulate-missing-inputs.ts", "text.ts"]);
   });
 });
+
+describe("the engine subpath /errors", () => {
+  const closure = valueClosure("errors.ts");
+
+  it("value-imports only the import-free ./is, and nothing at runtime", () => {
+    expect(closure.bare).toEqual([]);
+    expect(closure.called).toEqual([]);
+    expect(closure.visited).toEqual(["errors.ts", "is.ts"]);
+  });
+});

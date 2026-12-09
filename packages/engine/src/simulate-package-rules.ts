@@ -1,3 +1,4 @@
+import { errorMessage } from "./errors";
 import { isPlainObject, isString } from "./is";
 import { jsonEqual } from "./json";
 import { snapshot } from "./lib";
@@ -566,7 +567,7 @@ async function evaluateRule(
         state: "error",
         inputValues,
         readFields,
-        note: `matcher threw: ${err instanceof Error ? err.message : String(err)} — treated as not matching`,
+        note: `matcher threw: ${errorMessage(err)} — treated as not matching`,
       });
       if (verdict === "matched") {
         verdict = "no-match";

@@ -15,7 +15,8 @@ import { runCommand } from "./commands/run";
 import { simulateCommand } from "./commands/simulate";
 import { treeCommand } from "./commands/tree";
 import { validateCommand } from "./commands/validate";
-import { CliError, type CliIo, errorMessage, EXIT_ERROR, EXIT_OK } from "./io";
+import { errorMessage } from "@renovate-config-debugger/engine/errors";
+import { CliError, type CliIo, EXIT_ERROR, EXIT_OK } from "./io";
 
 /**
  * `rcd` — the Renovate config debugger, headless.

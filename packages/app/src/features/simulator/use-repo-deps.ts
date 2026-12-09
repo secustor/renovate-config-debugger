@@ -30,7 +30,7 @@ import { EMPTY_REPO_DEPS, repoDepsOfFile } from "./repo-deps";
 import { useLatestRef } from "@/hooks/use-latest-ref";
 import { loadEngine } from "@/platform/engine-chunk";
 import { loadRepoFile, loadRepoTree } from "@/platform/run";
-import { causedErrorMessage } from "@/lib/errors";
+import { causedErrorMessage } from "@renovate-config-debugger/engine/errors";
 import type { ExtractableWalkOptions, ExtractOutcome } from "@renovate-config-debugger/engine";
 import type { LoadedRepo, RepoDep, RepoDepFile, RepoDepsView } from "@/types/repo";
 

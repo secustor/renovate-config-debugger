@@ -60,7 +60,7 @@ import { useShareLink } from "@/hooks/use-share-link";
 import type { RunInputs } from "@/lib/run-inputs";
 import { createRunQueue, type RunQueue } from "@/lib/run-queue";
 import { plural } from "@/lib/format";
-import { errorMessage } from "@/lib/errors";
+import { errorMessage } from "@renovate-config-debugger/engine/errors";
 import { EXAMPLE_CONFIG } from "@/data/starter-configs";
 import { AppBanners } from "@/app/AppBanners";
 import { ResultsPane } from "@/app/ResultsPane";

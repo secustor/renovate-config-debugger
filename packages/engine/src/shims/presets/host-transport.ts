@@ -27,6 +27,7 @@
  */
 import { getAuthRefreshHandler, resolveAuthToken } from "../../auth";
 import { AUTH_OR_RATE_LIMIT_HINT, NETWORK_OR_CORS_HINT } from "../../contracts";
+import { errorMessage } from "../../errors";
 import { ownValue } from "../../is";
 import { ExternalHostError, fetchPreset } from "../renovate-internals";
 import { encodePathSegments } from "../url-path";
@@ -129,7 +130,7 @@ export async function hostFetch(request: HostRequest): Promise<Response> {
       throw new ExternalHostError(
         new Error(
           `Could not reach the ${request.label} endpoint ${request.shownEndpoint} from the browser — ` +
-            `${NETWORK_OR_CORS_HINT} (${err instanceof Error ? err.message : String(err)})`,
+            `${NETWORK_OR_CORS_HINT} (${errorMessage(err)})`,
         ),
         request.platform,
       );

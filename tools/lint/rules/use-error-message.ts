@@ -2,7 +2,7 @@ import { defineRule } from "@oxlint/plugins";
 
 /**
  * `catch (err)` gives `unknown`, so every call site has to narrow it — and nine
- * of them had spelled the same narrowing by hand before `lib/errors.ts` existed
+ * of them had spelled the same narrowing by hand before `engine/src/errors.ts` existed
  * (structure review, finding 12). Three carried the nested-cause unwrap on top,
  * and one had a comment saying it was copied from another.
  *
@@ -15,7 +15,7 @@ export default defineRule({
     type: "suggestion",
     messages: {
       useErrorMessage:
-        "Use `errorMessage(err)` from `@/lib/errors` (or `causedErrorMessage` when the interesting detail is nested at `err.err.message`) instead of spelling the instanceof narrowing by hand.",
+        "Use `errorMessage(err)` from `@renovate-config-debugger/engine/errors` (or `causedErrorMessage` when the interesting detail is nested at `err.err.message`) instead of spelling the instanceof narrowing by hand.",
     },
   },
   createOnce(context) {
@@ -41,7 +41,8 @@ export default defineRule({
         const fallsBackToString =
           alternate.type === "CallExpression" &&
           alternate.callee.type === "Identifier" &&
-          alternate.callee.name === "String";
+          alternate.callee.name === "String" &&
+          alternate.arguments[0]?.type === "Identifier";
         if (readsMessage && fallsBackToString) {
           context.report({ node, messageId: "useErrorMessage" });
         }
