@@ -2,8 +2,7 @@ name: Setup workspace
 description: >
   mise toolchain + pnpm store cache + install (the whole workspace, or a single
   package's deps via `filter`). Every CI job that runs workspace scripts uses
-  this after checkout; the `setup` job runs it first to warm the caches the
-  parallel jobs restore.
+  this after checkout.
 
 inputs:
   filter:
