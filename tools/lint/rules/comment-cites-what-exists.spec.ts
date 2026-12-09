@@ -110,9 +110,9 @@ ruleTester.run("comment-cites-what-exists", rule, {
   ],
   invalid: [
     // ---- arm A, the two shipped defects (a721e15f) ----------------------
-    // `diffKeys` sent the reader to a tripwire in a file that never existed.
+    // `diffKeys` sent the reader to a tripwire in a file that did not exist then.
     {
-      code: '// That is pinned by `simulate-package-rules.test.ts` ("diffKeys / key-order sensitivity").\nexport const a = 1;',
+      code: '// That is pinned by `simulate-package-rules-keys.test.ts` ("diffKeys / key-order sensitivity").\nexport const a = 1;',
       errors: [{ messageId: "missingFile" }],
     },
     // The `error-translations` header named an app path in the wrong layer —
