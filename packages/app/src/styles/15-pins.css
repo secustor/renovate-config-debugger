@@ -93,23 +93,10 @@
   padding: 0.45rem 0.7rem;
 }
 
-/* The toggle takes the whole left side so the header is one target; the
-   remove × sits outside it, because controls cannot nest in a button. */
 .pin-head-toggle {
   align-items: center;
-  background: none;
-  border: none;
-  color: inherit;
-  cursor: pointer;
-  display: flex;
-  flex: 1;
-  flex-wrap: wrap;
-  font: inherit;
   font-size: 0.82rem;
   gap: 0.5rem;
-  min-width: 0;
-  padding: 0;
-  text-align: left;
 }
 
 /* Hue only: the pin card's own head sits a shade back from its contents. */

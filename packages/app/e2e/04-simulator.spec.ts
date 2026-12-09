@@ -324,7 +324,7 @@ test("the form states the update as a sentence, with counted groups beside a liv
   const simulator = await simulateFromLink(page, PACKAGE_RULES_CONFIG);
 
   // The chip that started it is the one the form still agrees with.
-  await expect(simulator.locator(".sim-quickfill.active")).toHaveText("npm dependency");
+  await expect(simulator.locator(".sim-quickfill[aria-pressed=true]")).toHaveText("npm dependency");
 
   // The sentence's blanks are exactly packageName / currentValue / newValue /
   // datasource — the four fields that identify an update.

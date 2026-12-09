@@ -147,10 +147,7 @@
   padding: 0.1rem 0.55rem;
 }
 
-.data-table-option.on {
-  background: var(--accent-bg);
-  border-color: var(--accent-border);
-  color: var(--accent);
+.data-table-option[aria-pressed="true"] {
   font-weight: 600;
 }
 
