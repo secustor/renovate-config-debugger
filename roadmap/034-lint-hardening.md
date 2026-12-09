@@ -96,7 +96,7 @@ from `.github/workflows/ci.yml`.
 
 ### Type-aware tier
 
-`oxlint-tsgolint` is a root devDependency (catalog-pinned, all six
+`oxlint-tsgolint` is a root devDependency (pinned in package.json, all six
 platform binaries in the lockfile) and `pnpm lint` runs
 `oxlint --type-aware`. Real counts for the five candidates:
 

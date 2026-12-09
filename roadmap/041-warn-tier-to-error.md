@@ -42,7 +42,7 @@ Supersedes 038's softer plan for `no-non-null-assertion` (scope to
   deliberately: an oxlint upgrade that adds rules to the category can
   now fail CI — that is the point (new-rule fallout gets a decision at
   upgrade time instead of accumulating silently). oxlint is
-  catalog-pinned, so upgrades are explicit renovate PRs where that
+  version-pinned, so upgrades are explicit renovate PRs where that
   decision belongs.
 - `.oxlintrc.json` comments and 034's "warn tier" prose get a pointer
   here so the history stays coherent.

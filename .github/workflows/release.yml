@@ -9,7 +9,7 @@ name: Release
 # Run it with `dry-run` ticked (the default) to see the version and the notes
 # without touching the registry, the tags or main.
 #
-# The docker images are released here too (roadmap 089), but not rebuilt:
+# The docker images are released here too (roadmap 096), but not rebuilt:
 # after semantic-release publishes, the manifest lists CI built, attested and
 # pushed for this exact commit (`:sha-<short>`, ci.yml `docker`/`docker-merge`)
 # are verified against GitHub's attestation service and retagged `<version>`
@@ -63,7 +63,7 @@ jobs:
       # provenance attestation. Without it there is no other credential to fall
       # back to, and the publish fails rather than degrading to something weaker.
       id-token: write
-      # Roadmap 089: retagging the CI-built images `<version>` + `latest`.
+      # Roadmap 096: retagging the CI-built images `<version>` + `latest`.
       packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
