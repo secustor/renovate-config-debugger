@@ -16,6 +16,7 @@
  * matches their `managerFilePatterns` too, and `extractCustomDeps` runs one
  * block over one file with the block itself as the extractor's config.
  */
+import { errorMessage } from "./errors";
 import { isString, ownValue } from "./is";
 import { enqueueEngineTask } from "./pipeline";
 import {
@@ -416,7 +417,7 @@ async function runExtract(request: ExtractRequest): Promise<ExtractOutcome> {
       ok: false,
       reason: "extract-error",
       matchedManagers: matched(),
-      message: err instanceof Error ? err.message : String(err),
+      message: errorMessage(err),
     };
   }
 }
@@ -476,7 +477,7 @@ async function runCustomExtract(request: ExtractCustomRequest): Promise<ExtractO
       ok: false,
       reason: "extract-error",
       matchedManagers: [manager],
-      message: err instanceof Error ? err.message : String(err),
+      message: errorMessage(err),
     };
   }
 }

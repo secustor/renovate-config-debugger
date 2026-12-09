@@ -20,7 +20,7 @@ import {
 } from "./tree-shared";
 import { useEngineHelpers } from "./use-engine-helpers";
 import { plural } from "@/lib/format";
-import { errorMessage } from "@/lib/errors";
+import { errorMessage } from "@renovate-config-debugger/engine/errors";
 
 /**
  * Replays the parent's merge loop with renovate's real mergeChildConfig to

@@ -35,7 +35,7 @@ import {
 } from "@/lib/inherit-probe";
 import { isValidRepoRefPart, type LayerParseResult, parseLayerJson } from "@/lib/input-schemas";
 import { loadRepoFile } from "@/platform/run";
-import { causedErrorMessage } from "@/lib/errors";
+import { causedErrorMessage } from "@renovate-config-debugger/engine/errors";
 
 /** The two live values the cluster derives from, and the one way a probe says
  *  "the result of that fetch is over there". */

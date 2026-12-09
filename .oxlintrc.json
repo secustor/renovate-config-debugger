@@ -780,18 +780,18 @@
     },
     // ---- The house rules (tools/lint) ---------------------------------------
     // Most are scoped to the APP's source, because that is where the helpers
-    // they point at live: `@/lib/errors`, `@/lib/rule-ref`, `@/lib/truncate`
+    // they point at live: `@/lib/rule-ref`, `@/lib/truncate`
     // and the two hooks are across a package boundary the engine and the CLI
     // cannot import, so enabling those rules there would be telling them to
     // import something that does not resolve.
     //
-    // TWO are not app-only any more. PR 316's review asked for a shared library
-    // rather than a ban, so `packages/engine/src/is.ts` and
-    // `packages/engine/src/json.ts` now hold the predicates and the JSON text
-    // helpers, reachable from all three packages through the `./is` and
-    // `./json` subpath exports (the app depends on the engine; the CLI
-    // dev-depends on both). `rcd/prefer-is-helpers` and `rcd/use-json-helpers`
-    // are therefore enabled on `packages/cli/src` and `packages/engine/src` as
+    // THREE are not app-only any more. PR 316's review asked for a shared library
+    // rather than a ban, so `packages/engine/src/is.ts`, `json.ts` and
+    // `errors.ts` now hold the predicates, the JSON text helpers and
+    // `errorMessage`, reachable from all three packages through the `./is`,
+    // `./json` and `./errors` subpath exports (the app depends on the engine;
+    // the CLI dev-depends on both). `rcd/prefer-is-helpers`,
+    // `rcd/use-json-helpers` and `rcd/use-error-message` are therefore enabled on `packages/cli/src` and `packages/engine/src` as
     // well, in their own overrides below.
     //
     // Test files are excluded. A test that spells `packageRules[0]` out is a
@@ -849,6 +849,7 @@
       "rules": {
         "rcd/prefer-is-helpers": "error",
         "rcd/use-json-helpers": "error",
+        "rcd/use-error-message": "error",
         "rcd/prefer-plural": "error"
       }
     },
@@ -871,6 +872,7 @@
       "rules": {
         "rcd/prefer-is-helpers": "error",
         "rcd/use-json-helpers": "error",
+        "rcd/use-error-message": "error",
         // Sweep V: the engine is in scope here for the same reason as the two
         // above — the home moved into `src/is.ts` (`ownValue(table, key)`), so
         // an import is always `./is`. Both of this sweep's own defects
@@ -947,7 +949,7 @@
     // names ONE rule, so no REPLACE interaction with the layer banks — those
     // are a different rule key entirely.
     {
-      "files": ["packages/app/src/lib/errors.ts"],
+      "files": ["packages/engine/src/errors.ts"],
       "rules": { "rcd/use-error-message": "off" }
     },
     {

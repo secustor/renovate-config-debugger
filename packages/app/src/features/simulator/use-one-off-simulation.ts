@@ -5,7 +5,7 @@ import type {
   TraceResult,
 } from "@renovate-config-debugger/engine";
 import type { FormState } from "@/types/simulator";
-import { errorMessage } from "@/lib/errors";
+import { errorMessage } from "@renovate-config-debugger/engine/errors";
 import { buildPinOutcome, type PinOutcome } from "./pin-outcome";
 import { pinDepName } from "./pins";
 import { runSimulation } from "./run-simulation";

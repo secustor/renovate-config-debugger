@@ -12,6 +12,7 @@ import {
   validateConfig,
 } from "./renovate-adapter";
 import { getPresetAuth, setPresetAuth } from "./auth";
+import { errorMessage } from "./errors";
 import { removeGlobalConfig } from "./config-scope";
 import { isString } from "./is";
 import { snapshot } from "./lib";
@@ -473,6 +474,6 @@ function describeError(err: unknown, topic = "Preset resolution failed"): Valida
   }
   return {
     topic,
-    message: err instanceof Error ? err.message : String(err),
+    message: errorMessage(err),
   };
 }

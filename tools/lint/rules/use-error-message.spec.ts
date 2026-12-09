@@ -13,6 +13,7 @@ ruleTester.run("use-error-message", rule, {
     // falls back to something other than String()
     `err instanceof Error ? err.message : "unknown";`,
     `err instanceof Error ? err.message : fallback(err);`,
+    `err instanceof Error ? err.message : String(err ?? "unknown error");`,
     // App.tsx's deliberate variant: it adds the CLASS, which the helper does
     // not, so it must NOT be reported.
     "err instanceof Error ? `${err.name}: ${err.message}` : String(err);",

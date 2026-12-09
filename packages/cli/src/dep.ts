@@ -2,7 +2,8 @@ import { type DependencyDescriptor, parseInjectedPreset } from "@renovate-config
 import { isPlainObject } from "@renovate-config-debugger/engine/is";
 import type { OptionName, ParsedArgs } from "./args";
 import { listOption, stringOption } from "./args";
-import { CliError, errorMessage } from "./io";
+import { errorMessage } from "@renovate-config-debugger/engine/errors";
+import { CliError } from "./io";
 import { finishDescriptor } from "./questions/dependency";
 import { readTextFile } from "./run-input";
 

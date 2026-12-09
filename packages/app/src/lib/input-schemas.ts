@@ -23,7 +23,7 @@
  */
 import type { STAGE_IDS as ENGINE_STAGE_IDS } from "@renovate-config-debugger/engine";
 import { isNonEmptyString, isPlainObject, isString } from "@renovate-config-debugger/engine/is";
-import { errorMessage } from "./errors";
+import { errorMessage } from "@renovate-config-debugger/engine/errors";
 
 // ---------------------------------------------------------------------------
 // Deep pollution guard

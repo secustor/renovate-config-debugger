@@ -1,6 +1,7 @@
 import { serveStdio, StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 import type { Command } from "../command";
-import { errorMessage, EXIT_OK } from "../io";
+import { errorMessage } from "@renovate-config-debugger/engine/errors";
+import { EXIT_OK } from "../io";
 import { createMcpServer } from "../mcp/server";
 
 /**

@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./contracts": "./src/contracts.ts",
     "./is": "./src/is.ts",
+    "./errors": "./src/errors.ts",
     "./json": "./src/json.ts",
     "./schema": "./src/schema.ts",
     "./simulate-missing-inputs": "./src/simulate-missing-inputs.ts",

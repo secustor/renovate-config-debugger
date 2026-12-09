@@ -1,7 +1,7 @@
 import { useEffect, useInsertionEffect, useRef, useState } from "react";
 import type { SimulationResult, TraceResult } from "@renovate-config-debugger/engine";
 import { runSimulation } from "./run-simulation";
-import { errorMessage } from "@/lib/errors";
+import { errorMessage } from "@renovate-config-debugger/engine/errors";
 import type { PinnedTest } from "@/types/simulator";
 
 /**

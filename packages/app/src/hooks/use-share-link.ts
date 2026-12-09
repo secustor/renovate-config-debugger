@@ -43,7 +43,7 @@ import {
   type UntrustedEndpointGuard,
   untrustedGuardForPolicy,
 } from "@/lib/share";
-import { errorMessage } from "@/lib/errors";
+import { errorMessage } from "@renovate-config-debugger/engine/errors";
 
 /** Roadmap 018: a share link's simulator inputs, applied once by nonce. */
 export interface SimRequest {
