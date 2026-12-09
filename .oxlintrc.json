@@ -806,6 +806,7 @@
         "packages/app/src/**/*.shimmed.test.tsx"
       ],
       "rules": {
+        "rcd/use-custom-manager-label": "error",
         "rcd/use-error-message": "error",
         "rcd/use-rule-ref": "error",
         "rcd/use-synced-reset": "error",
@@ -990,6 +991,10 @@
     {
       "files": ["packages/app/src/hooks/use-synced-reset.ts"],
       "rules": { "rcd/use-synced-reset": "off" }
+    },
+    {
+      "files": ["packages/app/src/lib/custom-manager-label.ts"],
+      "rules": { "rcd/use-custom-manager-label": "off" }
     },
     {
       "files": ["packages/app/src/lib/truncate.ts"],

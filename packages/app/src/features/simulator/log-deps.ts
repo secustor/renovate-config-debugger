@@ -3,11 +3,12 @@
  * walk produces, so every discovery surface renders it unchanged.
  */
 import type { PackageDependency } from "@renovate-config-debugger/engine";
+import { customManagerLabel } from "@/lib/custom-manager-label";
 import type { RenovateLog } from "@/lib/renovate-log";
 import { EMPTY_REPO_DEPS, repoDepsOfFile } from "./repo-deps";
 import type { RepoDep, RepoDepFile, RepoDepsView } from "@/types/repo";
 
-/** Custom-manager types as the log keys them; the walk labels them `custom.<type>`. */
+/** Custom-manager types as the log keys them. */
 const CUSTOM_TYPES: ReadonlySet<string> = new Set(["regex", "jsonata"]);
 
 /** Skip reasons set by config or lookup rather than extraction — a config
@@ -21,7 +22,7 @@ const LOOKUP_SKIP_REASONS: ReadonlySet<string> = new Set([
 ]);
 
 function managerLabel(manager: string): string {
-  return CUSTOM_TYPES.has(manager) ? `custom.${manager}` : manager;
+  return CUSTOM_TYPES.has(manager) ? customManagerLabel(manager) : manager;
 }
 
 function extractionOnly(dep: PackageDependency): PackageDependency {

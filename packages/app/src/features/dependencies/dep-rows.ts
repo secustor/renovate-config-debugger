@@ -8,6 +8,7 @@
  * lets the grouping, the badge rule and the field list be unit-tested without
  * a renderer.
  */
+import { isCustomManagerLabel } from "@/lib/custom-manager-label";
 import { isNonEmptyString } from "@renovate-config-debugger/engine/is";
 import type {
   DataTableAction,
@@ -76,13 +77,9 @@ export function depFields(fill: Partial<FormState>): DataTableField[] {
   return fields;
 }
 
-/**
- * Roadmap 093's discovery labels a custom manager's rows `custom.regex` /
- * `custom.jsonata`: those dependencies come from a rule the READER wrote, not
- * from a file format Renovate knows, so a row from one says so.
- */
+/** Custom-manager rows come from a rule the READER wrote, not a format Renovate knows. */
 export function depBadge(manager: string): DataTableBadge | undefined {
-  if (!manager.startsWith("custom.")) {
+  if (!isCustomManagerLabel(manager)) {
     return undefined;
   }
   return {

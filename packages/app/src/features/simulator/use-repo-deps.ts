@@ -21,6 +21,7 @@
  * a stable callback would leave an already-open tab on the idle fallback
  * forever.
  */
+import { isCustomManagerLabel } from "@/lib/custom-manager-label";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { ownValue } from "@renovate-config-debugger/engine/is";
 import { jsonText } from "@renovate-config-debugger/engine/json";
@@ -240,7 +241,7 @@ async function discover(
     // only way to reach a pattern-less one. A custom-only path runs none.
     const builtIn = new Map<string, ExtractOutcome>();
     for (const manager of match.managers) {
-      if (!manager.startsWith("custom.")) {
+      if (!isCustomManagerLabel(manager)) {
         builtIn.set(manager, await engine.extractDeps({ fileName: path, content, manager }));
       }
     }

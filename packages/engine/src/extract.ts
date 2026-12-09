@@ -92,7 +92,7 @@ export interface CustomManagerInput {
 }
 
 /** The manager label a custom block extracts under, as upstream names it. */
-export function customManagerName(type: CustomManagerType): string {
+function customManagerName(type: CustomManagerType): string {
   return `custom.${type}`;
 }
 
