@@ -7,7 +7,7 @@
     "dev": "pnpm --filter @renovate-config-debugger/app dev",
     "lint": "oxlint --type-aware && pnpm lint:css",
     "lint:css": "stylelint \"packages/app/src/**/*.css\"",
-    "check:exports": "knip --include exports,types,nsExports,nsTypes",
+    "check:exports": "knip --include exports,types,nsExports,nsTypes,unresolved",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "typecheck": "pnpm -r typecheck && tsc --noEmit -p tools/tsconfig.json",
