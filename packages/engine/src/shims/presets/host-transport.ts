@@ -30,7 +30,6 @@ import { AUTH_OR_RATE_LIMIT_HINT, NETWORK_OR_CORS_HINT } from "../../contracts";
 import { errorMessage } from "../../errors";
 import { ownValue } from "../../is";
 import { ExternalHostError, fetchPreset } from "../renovate-internals";
-import { encodePathSegments } from "../url-path";
 import { getInjectedPreset } from "./injection";
 
 /** The four hosts with a CORS-enabled content API a browser can reach. */
@@ -183,55 +182,6 @@ async function refreshRejectedAuth(
   } catch {
     return false;
   }
-}
-
-/** `?ref=…`, or nothing when the caller has no ref to pin. */
-function refQuery(ref?: string): string {
-  return ref ? `?ref=${encodeURIComponent(ref)}` : "";
-}
-
-/**
- * The three content-API URL shapes. `encodedPath` is passed already encoded
- * because the two consumers differ: the preset fetchers encode PER SEGMENT
- * (a preset path keeps its slashes), while the repo-config probe's Gitea leg
- * encodes the whole path as one component. That divergence predates this
- * module and is preserved, not blessed.
- *
- * Security 2026-07-25: `repo` is config-supplied everywhere, so it is
- * percent-encoded per segment (refusing `.`/`..`) before it composes a path,
- * and a ref lands in the query with plain encoding.
- */
-export function githubContentUrl(
-  endpoint: string,
-  repo: string,
-  encodedPath: string,
-  ref?: string,
-): string {
-  return `${endpoint}repos/${encodePathSegments(repo)}/contents/${encodedPath}${refQuery(ref)}`;
-}
-
-/** GitLab's raw-file endpoint REQUIRES an explicit ref, hence the plain param. */
-export function gitlabFileUrl(
-  endpoint: string,
-  repo: string,
-  encodedPath: string,
-  ref: string,
-): string {
-  return `${endpoint}projects/${encodeURIComponent(repo)}/repository/files/${encodedPath}/raw?ref=${encodeURIComponent(ref)}`;
-}
-
-/** The project itself — read for its `default_branch`. */
-export function gitlabProjectUrl(endpoint: string, repo: string): string {
-  return `${endpoint}projects/${encodeURIComponent(repo)}`;
-}
-
-export function giteaContentUrl(
-  endpoint: string,
-  repo: string,
-  encodedPath: string,
-  ref?: string,
-): string {
-  return `${endpoint}api/v1/repos/${encodePathSegments(repo)}/contents/${encodedPath}${refQuery(ref)}`;
 }
 
 /** Decode base64 → UTF-8 with browser-native primitives (no Node Buffer) —

@@ -218,7 +218,7 @@ export async function loadRepoFile(
   return engine.fetchRepoFile(req);
 }
 
-/** Roadmap 078: one recursive tree listing (GitHub, GitLab) — the
+/** Roadmap 078: one recursive tree listing (GitHub, GitLab, Gitea, Forgejo) — the
  *  From-repository dependency picker's file walk. Same auth/`suppressTokens`
  *  seam as the loads above; `req.signal` stops a superseded walk between pages. */
 export async function loadRepoTree(

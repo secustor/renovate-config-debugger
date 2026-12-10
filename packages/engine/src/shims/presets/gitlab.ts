@@ -9,13 +9,12 @@
 import { parsePreset, PRESET_DEP_NOT_FOUND } from "../renovate-internals";
 import {
   authHeadersFor,
-  gitlabFileUrl,
-  gitlabProjectUrl,
   hostFetch,
   makeEndpointResolver,
   makeInjectableGetPreset,
   PLATFORM_ENDPOINTS,
 } from "./host-transport";
+import { gitlabFileUrl, gitlabProjectUrl } from "../repo-platform/gitlab/url";
 
 export const Endpoint = PLATFORM_ENDPOINTS.gitlab;
 

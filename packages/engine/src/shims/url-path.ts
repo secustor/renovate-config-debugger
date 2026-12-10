@@ -37,3 +37,8 @@ function encodeSegment(segment: string): string {
 export function encodePathSegments(path: string): string {
   return path.split("/").map(encodeSegment).join("/");
 }
+
+/** `?ref=…`, or nothing when the caller has no ref to pin. */
+export function refQuery(ref?: string): string {
+  return ref ? `?ref=${encodeURIComponent(ref)}` : "";
+}

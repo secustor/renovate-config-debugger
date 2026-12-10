@@ -7,8 +7,8 @@
  *
  * Host-specific access lives in one module per platform under ./repo-platform,
  * behind one registry; this file only dispatches. The TRANSPORT is shared with
- * the preset fetchers (./presets/host-transport): URL shapes, auth headers and the two ExternalHostError shapes are the same
- * facts about the same four hosts. What is deliberately NOT shared is what
+ * the preset fetchers (./presets/host-transport): auth headers and the two ExternalHostError shapes are the same,
+ * and the URL builders live in each platform module, which the fetchers import. What is deliberately NOT shared is what
  * happens past the response: the preset fetchers wrap Renovate's
  * fetchPreset/parsePreset (file-candidate recursion, JSON parsing, sub-preset
  * lookup), semantics we do NOT want here. We want the file's exact text, one

@@ -432,10 +432,37 @@ describe("fetchRepoTree — gitlab", () => {
     );
   });
 
-  it("refuses a platform without a tree walk", async () => {
-    await expect(fetchRepoTree({ platform: "gitea", repo: "org/app" })).rejects.toThrow(
-      "not implemented for gitea",
+  it("walks a Forgejo tree through its own endpoint", async () => {
+    const fetchMock = vi.fn((url: string) =>
+      Promise.resolve(
+        ok(
+          url.endsWith("/api/v1/repos/org/app")
+            ? JSON.stringify({ default_branch: "forgejo" })
+            : JSON.stringify({
+                tree: [
+                  { type: "tree", path: "k8s" },
+                  { type: "blob", path: "k8s/deployment.yaml" },
+                ],
+                total_count: 2,
+              }),
+        ),
+      ),
     );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await fetchRepoTree({ platform: "forgejo", repo: "org/app" });
+
+    expect(result).toEqual({ paths: ["k8s/deployment.yaml"], truncated: false, ref: "forgejo" });
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://codeberg.org/api/v1/repos/org/app/git/trees/forgejo?recursive=true&page=1&per_page=1000",
+      expect.anything(),
+    );
+  });
+
+  it("refuses a platform that has no repository module", async () => {
+    await expect(
+      fetchRepoTree({ platform: "bitbucket" as "gitea", repo: "org/app" }),
+    ).rejects.toThrow("no repository access is implemented");
   });
 
   it("surfaces a failed listing as a host error", async () => {

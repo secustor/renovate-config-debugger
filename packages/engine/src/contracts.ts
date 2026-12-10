@@ -53,4 +53,4 @@ export const NETWORK_OR_CORS_HINT = "likely missing CORS headers or a network bl
  * picker's gate (`data/host-tokens.ts`). The engine's registry is typed against
  * this list, so a listed id without a walk does not compile.
  */
-export const TREE_LISTING_PLATFORMS = ["github", "gitlab"] as const;
+export const TREE_LISTING_PLATFORMS = ["github", "gitlab", "gitea", "forgejo"] as const;

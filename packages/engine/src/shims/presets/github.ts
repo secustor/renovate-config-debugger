@@ -9,12 +9,12 @@ import { parsePreset, PRESET_DEP_NOT_FOUND } from "../renovate-internals";
 import { encodePathSegments } from "../url-path";
 import {
   authHeadersFor,
-  githubContentUrl,
   hostFetch,
   makeEndpointResolver,
   makeInjectableGetPreset,
   PLATFORM_ENDPOINTS,
 } from "./host-transport";
+import { githubContentUrl } from "../repo-platform/github/url";
 
 export const Endpoint = PLATFORM_ENDPOINTS.github;
 

@@ -303,12 +303,13 @@
       }
     },
     {
-      // Host-specific URL shapes stay in their platform module under
-      // shims/repo-platform/. Overrides REPLACE, so the renovate/dist group is restated.
+      // Platform modules are reached through the registry (repo-platform/index.ts);
+      // only shims/presets/** and shims/repo-platform/** may import one directly.
+      // Overrides REPLACE, so the renovate/dist group is restated.
       "files": ["packages/engine/src/**"],
       "excludeFiles": [
         "packages/engine/src/shims/presets/**",
-        "packages/engine/src/shims/repo-platform/*/**",
+        "packages/engine/src/shims/repo-platform/**",
         "packages/engine/src/**/*.test.ts"
       ],
       "rules": {
@@ -321,14 +322,39 @@
                 "message": "Deep renovate/dist imports belong in renovate-adapter.ts, shims/renovate-internals.ts or types/ — go through one of those instead."
               },
               {
-                "group": ["**/presets/host-transport"],
-                "importNames": [
-                  "githubContentUrl",
-                  "gitlabFileUrl",
-                  "gitlabProjectUrl",
-                  "giteaContentUrl"
+                "group": [
+                  "**/repo-platform/github",
+                  "**/repo-platform/github/**",
+                  "**/repo-platform/gitlab",
+                  "**/repo-platform/gitlab/**",
+                  "**/repo-platform/gitea",
+                  "**/repo-platform/gitea/**",
+                  "**/repo-platform/forgejo",
+                  "**/repo-platform/forgejo/**"
                 ],
-                "message": "Host-specific requests belong in that platform's module under shims/repo-platform/ (or its preset client) — dispatch through getRepoPlatform instead."
+                "message": "Host-specific requests and URL shapes live in that platform's module — dispatch through getRepoPlatform (repo-platform/index.ts) instead."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // host-transport is platform-neutral and the platform modules import it:
+      // importing one back would be a cycle and a host-specific builder in the wrong place.
+      "files": ["packages/engine/src/shims/presets/host-transport.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["renovate/dist", "renovate/dist/**"],
+                "message": "Deep renovate/dist imports belong in renovate-adapter.ts, shims/renovate-internals.ts or types/ — go through one of those instead."
+              },
+              {
+                "group": ["**/repo-platform", "**/repo-platform/**"],
+                "message": "host-transport.ts stays platform-neutral; put host-specific builders in shims/repo-platform/<platform>/."
               }
             ]
           }
