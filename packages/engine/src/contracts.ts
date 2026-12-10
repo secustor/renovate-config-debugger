@@ -47,3 +47,10 @@ export const AUTH_OR_RATE_LIMIT_HINT = "rate limit or missing token";
  * check.
  */
 export const NETWORK_OR_CORS_HINT = "likely missing CORS headers or a network block";
+
+/**
+ * The platforms whose repo module implements `listFiles` — the From-repository
+ * picker's gate (`data/host-tokens.ts`). The engine's registry is typed against
+ * this list, so a listed id without a walk does not compile.
+ */
+export const TREE_LISTING_PLATFORMS = ["github", "gitlab"] as const;

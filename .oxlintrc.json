@@ -303,6 +303,39 @@
       }
     },
     {
+      // Host-specific URL shapes stay in their platform module under
+      // shims/repo-platform/. Overrides REPLACE, so the renovate/dist group is restated.
+      "files": ["packages/engine/src/**"],
+      "excludeFiles": [
+        "packages/engine/src/shims/presets/**",
+        "packages/engine/src/shims/repo-platform/*/**",
+        "packages/engine/src/**/*.test.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["renovate/dist", "renovate/dist/**"],
+                "message": "Deep renovate/dist imports belong in renovate-adapter.ts, shims/renovate-internals.ts or types/ — go through one of those instead."
+              },
+              {
+                "group": ["**/presets/host-transport"],
+                "importNames": [
+                  "githubContentUrl",
+                  "gitlabFileUrl",
+                  "gitlabProjectUrl",
+                  "giteaContentUrl"
+                ],
+                "message": "Host-specific requests belong in that platform's module under shims/repo-platform/ (or its preset client) — dispatch through getRepoPlatform instead."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       // …and the three places that ARE allowed to reach into renovate/dist.
       // The shims cannot use the adapter (it re-exports config/presets/index.js,
       // whose per-host children the preset shims replace — that is an import
@@ -827,7 +860,7 @@
         // `engine/src/is.ts`, so it is no longer app-only — the engine block
         // below enables it too. `host-transport.ts:55`, one of the three
         // engine sites this rule used to be scoped away from, is an `ownValue`
-        // CALL now; `shims/repo-config.ts` is the single exemption left.
+        // CALL now, and the rule has no path exemption left.
         "rcd/use-lookup-accessors": "error"
       }
     },
@@ -856,10 +889,9 @@
     // old `no-unguarded-json-stringify` kept the engine out because
     // `shims/repo-config.ts` stringified under a guard the rule could not see;
     // under the helper design that call is just `jsonDocument(value)` and the
-    // reason is gone. Three engine files are exempt below, each from ONE rule:
-    // the two verbatim upstream ports (`renovate-deps.ts`, `migration.ts`) from
-    // `prefer-is-helpers`, and — since sweep V put `use-lookup-accessors` in
-    // this block — `shims/repo-config.ts` from that rule alone.
+    // reason is gone. Two engine files are exempt below, from ONE rule: the
+    // verbatim upstream ports (`renovate-deps.ts`, `migration.ts`) from
+    // `prefer-is-helpers`.
     {
       "files": ["packages/engine/src/**"],
       "excludeFiles": [
@@ -1009,17 +1041,6 @@
     {
       "files": ["packages/app/src/lib/value-preview.ts"],
       "rules": { "rcd/use-json-snippet": "off" }
-    },
-    // Sweep V: `use-lookup-accessors`' one remaining exemption, and the only
-    // live hit tree-wide. `repo-config.ts:207`/`:245` index a
-    // `Record<HostPlatform, string>` with a `platform: RepoPlatform` (=
-    // `HostPlatform`, :35) union — total by construction, behind a
-    // `req.endpoint || …` where a `string | undefined` would not typecheck.
-    // (The two app accessor bodies exempted here before are `ownValue(...)`
-    // calls now, so they are out of shape and their overrides are gone.)
-    {
-      "files": ["packages/engine/src/shims/repo-config.ts"],
-      "rules": { "rcd/use-lookup-accessors": "off" }
     },
     // ---- …and the one type-aware rule that is off everywhere but here -------
     // `typescript/no-unsafe-type-assertion` is "off" repo-wide by roadmap 034's

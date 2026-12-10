@@ -1,0 +1,39 @@
+/**
+ * The per-host repository access interface, modelled on Renovate's
+ * `lib/modules/platform/`: one module per platform under this directory, one
+ * registry (`./index.ts`) that dispatches by platform id.
+ */
+import type { HostPlatform } from "../presets/host-transport";
+
+/** A repository on one host; `endpoint` is the API root, trailing slash included. */
+export interface RepoLocation {
+  repo: string;
+  endpoint: string;
+}
+
+export interface RepoFileListing {
+  /** Every blob path in the tree, in API order. */
+  paths: string[];
+  /** The listing stopped before the host said it was complete. */
+  truncated: boolean;
+}
+
+export interface RepoPlatformModule {
+  readonly id: HostPlatform;
+  readonly defaultEndpoint: string;
+  /** One file's raw text, or null when it is absent. Refused requests throw. */
+  getRawFile(
+    location: RepoLocation,
+    path: string,
+    ref?: string,
+    signal?: AbortSignal,
+  ): Promise<string | null>;
+  /** Only where a refless read is impossible (GitLab's raw endpoint needs a ref). */
+  getDefaultBranch?(location: RepoLocation, signal?: AbortSignal): Promise<string>;
+  /** A recursive listing of the repository's files; absent where none is implemented. */
+  listFiles?(location: RepoLocation, ref?: string, signal?: AbortSignal): Promise<RepoFileListing>;
+}
+
+/** A platform module whose tree walk is implemented. */
+export type ListingRepoPlatform = RepoPlatformModule &
+  Required<Pick<RepoPlatformModule, "listFiles">>;

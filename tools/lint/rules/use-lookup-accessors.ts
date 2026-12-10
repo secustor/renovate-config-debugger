@@ -64,10 +64,6 @@ import { defineRule } from "@oxlint/plugins";
  * `platformForHost`, the narrower answer.
  *
  * DELIBERATELY OUT OF SCOPE, so nobody re-derives it:
- * - `packages/engine/src/shims/repo-config.ts` is the rule's ONE path
- *   exemption. `:207` and `:245` index a `Record<HostPlatform, string>` with a
- *   `platform: RepoPlatform` union — total by construction, and behind a
- *   `req.endpoint || …` where a `string | undefined` would not typecheck.
  * - The `in` operator has the same prototype hole and is NOT matched:
  *   `manager in managerExtractors` at `extract.ts:194` and `:334` both test
  *   keys this engine produced itself, so an `in` arm would be two false
@@ -81,7 +77,8 @@ import { defineRule } from "@oxlint/plugins";
  * A hand-spelled `Object.hasOwn(T, k) ? T[k] : undefined` IS still reported,
  * on shape: that is the point now, since `ownValue` is where it goes. The rule
  * does not try to recognise the guarded shape — the guard and the read need not
- * be adjacent — which is why `repo-config.ts` is exempted by PATH.
+ * be adjacent. There is no path exemption: the repo-platform registry carries
+ * each platform's default endpoint, so nothing indexes the table by a union key.
  */
 
 /** Where `ownValue` lives, spelled as the app and the CLI import it. */
