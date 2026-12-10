@@ -1,14 +1,9 @@
 import { isNumber, isString } from "../../../is";
 import { ExternalHostError } from "../../renovate-internals";
-import {
-  decodeBase64,
-  giteaContentUrl,
-  giteaRepoUrl,
-  giteaTreeUrl,
-  PLATFORM_ENDPOINTS,
-} from "../../presets/host-transport";
+import { decodeBase64, PLATFORM_ENDPOINTS } from "../../presets/host-transport";
 import type { ListingRepoPlatform, RepoFileListing, RepoLocation } from "../types";
 import { probe } from "../util";
+import { giteaContentUrl, giteaRepoUrl, giteaTreeUrl } from "./url";
 
 /** Page size (the hosts clamp it to 1000), and the page cap (50 000 entries)
  *  past which a listing that is still incomplete reports itself truncated. */
@@ -86,8 +81,7 @@ export function giteaLike(id: GiteaId, defaultEndpoint: string): ListingRepoPlat
     defaultEndpoint,
 
     async getRawFile({ repo, endpoint }, path, ref, signal) {
-      // Encoded whole rather than per segment, unlike the preset fetcher; see
-      // host-transport's builder note.
+      // Encoded whole rather than per segment, unlike the preset fetcher.
       const url = giteaContentUrl(endpoint, repo, encodeURIComponent(path), ref);
       const res = await probe(id, url, endpoint, signal);
       if (!res.ok) {

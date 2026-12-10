@@ -10,11 +10,11 @@ import { encodePathSegments } from "../url-path";
 import {
   authHeadersFor,
   decodeBase64,
-  giteaContentUrl,
   hostFetch,
   makeEndpointResolver,
   makeInjectableGetPreset,
 } from "./host-transport";
+import { giteaContentUrl } from "../repo-platform/gitea/url";
 
 type Source = "gitea" | "forgejo";
 

@@ -1,8 +1,9 @@
 import { isString } from "../../../is";
 import { ExternalHostError } from "../../renovate-internals";
-import { gitlabFileUrl, gitlabProjectUrl, PLATFORM_ENDPOINTS } from "../../presets/host-transport";
+import { PLATFORM_ENDPOINTS } from "../../presets/host-transport";
 import type { ListingRepoPlatform, RepoFileListing, RepoLocation } from "../types";
 import { probe } from "../util";
+import { gitlabFileUrl, gitlabProjectUrl, gitlabTreeUrl } from "./url";
 
 /** Keyset page size, and the page cap (10 000 entries) past which a listing
  *  that still has a next page reports itself truncated. */
@@ -47,7 +48,7 @@ async function listFiles(
 ): Promise<RepoFileListing> {
   const { repo, endpoint } = location;
   const branch = ref ?? (await getDefaultBranch(location, signal));
-  const base = `${gitlabProjectUrl(endpoint, repo)}/repository/tree?recursive=true&pagination=keyset&per_page=${TREE_PAGE_SIZE}&ref=${encodeURIComponent(branch)}`;
+  const base = gitlabTreeUrl(endpoint, repo, branch, TREE_PAGE_SIZE);
   const seen = new Set<string>();
   const tokens = new Set<string>();
   const paths: string[] = [];

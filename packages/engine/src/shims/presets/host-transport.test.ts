@@ -4,10 +4,6 @@ import {
   authHeadersFor,
   defaultEndpointFor,
   decodeBase64,
-  giteaContentUrl,
-  githubContentUrl,
-  gitlabFileUrl,
-  gitlabProjectUrl,
   hostFetch,
   PLATFORM_ENDPOINTS,
 } from "./host-transport";
@@ -268,23 +264,6 @@ describe("endpoint table", () => {
     });
     expect(defaultEndpointFor("gitea")).toBe("https://gitea.com/");
     expect(defaultEndpointFor("bitbucket")).toBeUndefined();
-  });
-});
-
-describe("content URL builders", () => {
-  it("encodes the repo per segment and the ref as a query component", () => {
-    expect(githubContentUrl("https://api.github.com/", "o r/repo", ".github/x.json", "v1/2")).toBe(
-      "https://api.github.com/repos/o%20r/repo/contents/.github/x.json?ref=v1%2F2",
-    );
-    expect(giteaContentUrl("https://gitea.com/", "o/r", "a%2Fb.json")).toBe(
-      "https://gitea.com/api/v1/repos/o/r/contents/a%2Fb.json",
-    );
-    expect(gitlabFileUrl("https://gitlab.com/api/v4/", "o/r", "a%2Fb.json", "main")).toBe(
-      "https://gitlab.com/api/v4/projects/o%2Fr/repository/files/a%2Fb.json/raw?ref=main",
-    );
-    expect(gitlabProjectUrl("https://gitlab.com/api/v4/", "o/r")).toBe(
-      "https://gitlab.com/api/v4/projects/o%2Fr",
-    );
   });
 });
 

@@ -1,9 +1,10 @@
 import { isString } from "../../../is";
 import { ExternalHostError } from "../../renovate-internals";
-import { githubContentUrl, PLATFORM_ENDPOINTS } from "../../presets/host-transport";
+import { PLATFORM_ENDPOINTS } from "../../presets/host-transport";
 import { encodePathSegments } from "../../url-path";
 import type { ListingRepoPlatform } from "../types";
 import { probe } from "../util";
+import { githubContentUrl, githubTreeUrl } from "./url";
 
 export const github: ListingRepoPlatform = {
   id: "github",
@@ -17,9 +18,7 @@ export const github: ListingRepoPlatform = {
 
   /** One `git/trees?recursive=1` request; GitHub flags a tree it truncated itself. */
   async listFiles({ repo, endpoint }, ref, signal) {
-    const url = `${endpoint}repos/${encodePathSegments(repo)}/git/trees/${encodeURIComponent(
-      ref || "HEAD",
-    )}?recursive=1`;
+    const url = githubTreeUrl(endpoint, repo, ref || "HEAD");
     const res = await probe("github", url, endpoint, signal);
     if (!res.ok) {
       throw new ExternalHostError(
