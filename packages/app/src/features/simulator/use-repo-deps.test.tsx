@@ -188,3 +188,46 @@ it("drops a superseded manager's rows when its superseder extracted the file", a
   });
   expect(seen.view.deps.map((dep) => dep.manager)).toEqual(["poetry"]);
 });
+
+it("reads every file at the ref the tree walk resolved, under the walk's signal", async () => {
+  loadRepoTree.mockResolvedValue({ paths: ["package.json"], truncated: false, ref: "main" });
+  loadRepoFile.mockResolvedValue(null);
+  loadEngine.mockResolvedValue({
+    matchExtractableManagers: () => ({
+      files: [{ path: "package.json", managers: ["npm"] }],
+      managersConsidered: 1,
+      customManagersConsidered: 0,
+    }),
+  });
+  render(<Harness customManagers={[]} />);
+  await act(async () => {
+    seen.ensure();
+  });
+  const [[treeRequest]] = loadRepoTree.mock.calls as [[{ signal: AbortSignal }]];
+  expect(loadRepoFile).toHaveBeenCalledWith(
+    {
+      platform: "github",
+      repo: "acme/app",
+      path: "package.json",
+      ref: "main",
+      signal: treeRequest.signal,
+    },
+    { suppressTokens: false },
+  );
+});
+
+it("aborts the walk a newer discovery supersedes", async () => {
+  loadRepoTree.mockReturnValueOnce(new Promise(() => undefined));
+  const view = render(<Harness customManagers={[]} />);
+  await act(async () => {
+    seen.ensure();
+  });
+  const [[first]] = loadRepoTree.mock.calls as [[{ signal: AbortSignal }]];
+  expect(first.signal.aborted).toBe(false);
+  view.rerender(<Harness customManagers={[{ customType: "regex" }]} />);
+  await act(async () => {
+    seen.ensure();
+  });
+  expect(first.signal.aborted).toBe(true);
+  expect(seen.view.status).toBe("ready");
+});

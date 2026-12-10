@@ -37,6 +37,6 @@ export const github: ListingRepoPlatform = {
         }
       }
     }
-    return { paths, truncated: body.truncated === true };
+    return { paths, truncated: body.truncated === true, ...(ref ? { ref } : {}) };
   },
 };

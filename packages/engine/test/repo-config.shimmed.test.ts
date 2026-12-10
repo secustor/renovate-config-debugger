@@ -413,18 +413,28 @@ describe("fetchRepoTree — gitlab", () => {
       if (url.endsWith("/projects/org%2Fapp")) {
         return Promise.resolve(ok(JSON.stringify({ default_branch: "main" })));
       }
-      return Promise.resolve(ok(JSON.stringify(!url.includes("page_token=") ? page1 : page2)));
+      if (url.includes("page_token=")) {
+        return Promise.resolve(ok(JSON.stringify(page2)));
+      }
+      const next = `<${url}&page_token=cursor%3D>; rel="next"`;
+      return Promise.resolve(new Response(JSON.stringify(page1), { headers: { link: next } }));
     });
     vi.stubGlobal("fetch", fetchMock);
 
     const result = await fetchRepoTree({ platform: "gitlab", repo: "org/app" });
 
-    expect(result.truncated).toBe(false);
+    expect(result).toMatchObject({ truncated: false, ref: "main" });
     expect(result.paths).toHaveLength(101);
     expect(result.paths.at(-1)).toBe("k8s/deployment.yaml");
     expect(fetchMock).toHaveBeenCalledWith(
-      "https://gitlab.com/api/v4/projects/org%2Fapp/repository/tree?recursive=true&pagination=keyset&per_page=100&ref=main&page_token=sha99",
+      "https://gitlab.com/api/v4/projects/org%2Fapp/repository/tree?recursive=true&pagination=keyset&per_page=100&ref=main&page_token=cursor%3D",
       expect.anything(),
+    );
+  });
+
+  it("refuses a platform without a tree walk", async () => {
+    await expect(fetchRepoTree({ platform: "gitea", repo: "org/app" })).rejects.toThrow(
+      "not implemented for gitea",
     );
   });
 

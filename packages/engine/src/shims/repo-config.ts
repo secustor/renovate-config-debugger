@@ -158,10 +158,13 @@ export interface RepoTreeRequest {
 }
 
 export interface RepoTreeResult {
-  /** Every blob path in the tree, in API order. */
+  /** Every blob path in the tree, in API order, each once. */
   paths: string[];
   /** The listing stopped short of the whole tree (a host or page cap). */
   truncated: boolean;
+  /** The ref the listing read: pass it to {@link fetchRepoFile} so each file
+   *  read skips the default-branch lookup. */
+  ref?: string;
 }
 
 export async function fetchRepoTree(req: RepoTreeRequest): Promise<RepoTreeResult> {

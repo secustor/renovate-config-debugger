@@ -12,10 +12,12 @@ export interface RepoLocation {
 }
 
 export interface RepoFileListing {
-  /** Every blob path in the tree, in API order. */
+  /** Every blob path in the tree, in API order, each once. */
   paths: string[];
   /** The listing stopped before the host said it was complete. */
   truncated: boolean;
+  /** The ref the listing read; file fetches pass it on instead of re-resolving it. */
+  ref?: string;
 }
 
 export interface RepoPlatformModule {

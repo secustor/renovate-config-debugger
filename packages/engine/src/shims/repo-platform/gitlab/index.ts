@@ -4,10 +4,10 @@ import { gitlabFileUrl, gitlabProjectUrl, PLATFORM_ENDPOINTS } from "../../prese
 import type { ListingRepoPlatform, RepoFileListing, RepoLocation } from "../types";
 import { probe } from "../util";
 
-/** Keyset page size, and the page cap (10 000 entries) past which the
- *  listing reports itself truncated. */
+/** Keyset page size, and the page cap (10 000 entries) past which a listing
+ *  that still has a next page reports itself truncated. */
 const TREE_PAGE_SIZE = 100;
-const TREE_MAX_PAGES = 100;
+export const TREE_MAX_PAGES = 100;
 
 async function getDefaultBranch(
   { repo, endpoint }: RepoLocation,
@@ -25,11 +25,21 @@ async function getDefaultBranch(
   return body.default_branch ?? "master";
 }
 
-/** GitLab: `GET /projects/:id/repository/tree?recursive=true`, KEYSET-paged.
- *  Offset paging (`page=N`) answers 404 past the first page of a recursive
- *  listing on real projects. Keyset takes the last entry's `id` as the next
- *  `page_token` — derived from the body, so no response header has to be
- *  CORS-exposed. A short page ends the listing. */
+/** The `page_token` of the `rel="next"` link. GitLab's keyset cursor is opaque
+ *  (`{file_name, tree_oid}`); an entry's own `id` is not one, since ids repeat. */
+export function nextPageToken(link: string | null): string | null {
+  const next = link?.split(",").find((part) => /;\s*rel="?next"?/.test(part));
+  const token = next?.match(/<[^>]*[?&]page_token=([^&>]*)/)?.[1];
+  return token === undefined ? null : decodeURIComponent(token);
+}
+
+/**
+ * `GET /projects/:id/repository/tree?recursive=true`, keyset-paged by the Link
+ * header. Offset paging answers 404 past page 1 of a recursive listing. A page
+ * without a next link ends the walk complete; the page cap with a next link
+ * still pending, a repeated token or a page that adds no new entry ends it
+ * truncated, since what was read is still a valid partial listing.
+ */
 async function listFiles(
   location: RepoLocation,
   ref?: string,
@@ -38,11 +48,13 @@ async function listFiles(
   const { repo, endpoint } = location;
   const branch = ref ?? (await getDefaultBranch(location, signal));
   const base = `${gitlabProjectUrl(endpoint, repo)}/repository/tree?recursive=true&pagination=keyset&per_page=${TREE_PAGE_SIZE}&ref=${encodeURIComponent(branch)}`;
+  const seen = new Set<string>();
+  const tokens = new Set<string>();
   const paths: string[] = [];
-  let pageToken: string | undefined;
-  for (let page = 1; page <= TREE_MAX_PAGES; page += 1) {
-    const url =
-      pageToken === undefined ? base : `${base}&page_token=${encodeURIComponent(pageToken)}`;
+  let token: string | null = null;
+  for (let page = 0; page < TREE_MAX_PAGES; page += 1) {
+    signal?.throwIfAborted();
+    const url = token === null ? base : `${base}&page_token=${encodeURIComponent(token)}`;
     const res = await probe("gitlab", url, endpoint, signal);
     if (!res.ok) {
       throw new ExternalHostError(
@@ -51,19 +63,27 @@ async function listFiles(
       );
     }
     const body: unknown = await res.json();
-    const entries = Array.isArray(body) ? (body as Record<string, unknown>[]) : [];
-    for (const e of entries) {
-      if (e.type === "blob" && isString(e.path)) {
-        paths.push(e.path);
+    let added = 0;
+    for (const entry of Array.isArray(body) ? (body as Record<string, unknown>[]) : []) {
+      if (!isString(entry.path) || seen.has(entry.path)) {
+        continue;
+      }
+      seen.add(entry.path);
+      added += 1;
+      if (entry.type === "blob") {
+        paths.push(entry.path);
       }
     }
-    const lastId = entries.at(-1)?.id;
-    if (entries.length < TREE_PAGE_SIZE || !isString(lastId)) {
-      return { paths, truncated: false };
+    token = nextPageToken(res.headers.get("link"));
+    if (token === null) {
+      return { paths, truncated: false, ref: branch };
     }
-    pageToken = lastId;
+    if (added === 0 || tokens.has(token)) {
+      break;
+    }
+    tokens.add(token);
   }
-  return { paths, truncated: true };
+  return { paths, truncated: true, ref: branch };
 }
 
 export const gitlab: ListingRepoPlatform = {
