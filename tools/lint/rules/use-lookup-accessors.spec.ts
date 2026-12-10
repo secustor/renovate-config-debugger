@@ -241,10 +241,8 @@ const endpoint = PLATFORM_ENDPOINTS[platform];`,
       errors: [{ messageId: "useLookupAccessor" }],
     },
 
-    // ---- the one path exemption, reported here on shape ---------------------
-    // `shims/repo-config.ts:207`/`:245`: a `RepoPlatform` union key on a
-    // `Record<HostPlatform, string>` is total by construction, and the `||` arm
-    // would not typecheck against a `string | undefined`
+    // ---- a union key on a total table is still reported on shape -----------
+    // the shape the former `shims/repo-config.ts` exemption covered
     {
       code: "const endpoint = withTrailingSlash(req.endpoint || PLATFORM_ENDPOINTS[platform]);",
       errors: [{ messageId: "useLookupAccessor" }],

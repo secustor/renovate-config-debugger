@@ -102,6 +102,8 @@ export interface HostRequest {
    */
   shownEndpoint: string;
   headers: Record<string, string>;
+  /** Cancels the request; an abort rethrows its reason instead of the unreachable error. */
+  signal?: AbortSignal;
 }
 
 /**
@@ -125,8 +127,12 @@ export async function hostFetch(request: HostRequest): Promise<Response> {
   for (let attempt = 0; ; attempt++) {
     let res: Response;
     try {
-      res = await fetch(request.url, { headers });
+      res = await fetch(request.url, {
+        headers,
+        ...(request.signal ? { signal: request.signal } : {}),
+      });
     } catch (err) {
+      request.signal?.throwIfAborted();
       throw new ExternalHostError(
         new Error(
           `Could not reach the ${request.label} endpoint ${request.shownEndpoint} from the browser — ` +

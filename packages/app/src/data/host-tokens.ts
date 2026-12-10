@@ -6,6 +6,7 @@
  * run.ts (which must stay engine-chunk-light) imports it too.
  */
 import type { PresetTokenKey, RepoPlatform } from "@renovate-config-debugger/engine";
+import { TREE_LISTING_PLATFORMS } from "@renovate-config-debugger/engine/contracts";
 import { ownValue } from "@renovate-config-debugger/engine/is";
 
 export interface HostTokenDescriptor {
@@ -84,21 +85,18 @@ export function isFetchablePlatform(value: string): value is RepoPlatform {
 }
 
 /**
- * Roadmap 087: the platforms the engine's `fetchRepoTree` can actually LIST —
- * its GitHub-only guard is the deep half of this gate (see
- * engine/src/shims/repo-config.ts). The From-repository picker and the
- * connect panel's suggestion exist only on these; a repo loaded from any
- * other platform keeps the Manual/Paste doors, since offering a walk that
- * can only throw would make the tab a guaranteed dead end. Kept here (not
- * imported from the engine) because this file must stay engine-chunk-light —
- * the engine reaches the app only through the dynamic `loadEngine()` seam.
+ * Roadmap 087: the platforms the engine's `fetchRepoTree` can LIST, from the
+ * engine's import-free contract its platform registry is typed against. The
+ * From-repository picker and the connect panel's suggestion exist only on
+ * these; any other platform keeps the Manual/Paste doors rather than a walk
+ * that can only throw.
  */
-const TREE_LISTING_PLATFORMS: ReadonlySet<RepoPlatform> = new Set<RepoPlatform>(["github"]);
+const TREE_LISTING: ReadonlySet<string> = new Set<string>(TREE_LISTING_PLATFORMS);
 
 /** The membership test above, spelled so the compiler applies it — callers
  *  holding a bare `string` narrow instead of casting. */
 export function isTreeListingPlatform(value: string): value is RepoPlatform {
-  return (TREE_LISTING_PLATFORMS as ReadonlySet<string>).has(value);
+  return TREE_LISTING.has(value);
 }
 
 /** Known public hosts → the platform that serves their repos, from the same

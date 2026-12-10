@@ -218,10 +218,9 @@ export async function loadRepoFile(
   return engine.fetchRepoFile(req);
 }
 
-/** Roadmap 078: one recursive git-tree listing (GitHub only) — the
+/** Roadmap 078: one recursive tree listing (GitHub, GitLab) — the
  *  From-repository dependency picker's file walk. Same auth/`suppressTokens`
- *  seam as the loads above: the walk rides exactly the credentials the repo
- *  load it follows did. */
+ *  seam as the loads above; `req.signal` stops a superseded walk between pages. */
 export async function loadRepoTree(
   req: RepoTreeRequest,
   opts?: RunAuthOptions,

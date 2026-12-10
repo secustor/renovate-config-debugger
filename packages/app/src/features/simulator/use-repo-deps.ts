@@ -179,6 +179,7 @@ async function discover(
   repo: LoadedRepo,
   customManagers: CustomManagerBlocks,
   walkConfig: ManagerWalkConfig,
+  signal: AbortSignal,
 ): Promise<RepoDepsView> {
   const engine = await loadEngine();
   const opts = { suppressTokens: repo.suppressTokens };
@@ -188,7 +189,13 @@ async function discover(
     ...(repo.endpoint === undefined ? {} : { endpoint: repo.endpoint }),
     ...(repo.ref === undefined ? {} : { ref: repo.ref }),
   };
-  const tree = await loadRepoTree(request, opts);
+  const tree = await loadRepoTree({ ...request, signal }, opts);
+  // The ref the walk resolved, so no file read repeats the default-branch lookup.
+  const fileRequest = {
+    ...request,
+    signal,
+    ...(tree.ref === undefined ? {} : { ref: tree.ref }),
+  };
   // One bulk pass over the tree (per-manager, inside the engine) — a
   // per-path scan would rebuild the manager table and its per-pattern debug
   // strings tens of thousands of times on a large tree. It hands back the
@@ -213,7 +220,7 @@ async function discover(
   // sequential below: the engine serializes it (module-level renovate state)
   // against every other engine task.
   const contents = await mapWithLimit(taken, FETCH_CONCURRENCY, (match) =>
-    loadRepoFile({ ...request, path: match.path }, opts),
+    loadRepoFile({ ...fileRequest, path: match.path }, opts),
   );
   const deps: RepoDep[] = [];
   // What each READ file turned into, keyed by path; the files nothing is
@@ -294,8 +301,7 @@ export function useRepoDeps(
   walkConfig: ManagerWalkConfig = {},
 ): RepoDeps {
   // Only a platform the engine can LIST gets a picker at all — for the rest
-  // the tab keeps its connect panel instead of a walk that can only throw
-  // (the deep half of this gate is fetchRepoTree's own GitHub-only guard).
+  // the tab keeps its connect panel instead of a walk that can only throw.
   const listableRepo =
     loadedRepo !== null && isTreeListingPlatform(loadedRepo.platform) ? loadedRepo : null;
   // The report is keyed by the repo it describes: a NEW load doesn't reset
@@ -308,6 +314,8 @@ export function useRepoDeps(
   // idle fallback forever, since `startedFor` already claims the key and the
   // open-tab effect's retry is a no-op.
   const attempt = useRef(0);
+  // The running walk's controller: a new attempt aborts the one it supersedes.
+  const running = useRef<AbortController | null>(null);
   const latestRepo = useLatestRef(listableRepo);
   // Read the same way as the repo: the on-open trigger must walk with the
   // blocks the CURRENT run resolved, never a closure's stale set.
@@ -328,8 +336,11 @@ export function useRepoDeps(
     const key = currentKey;
     startedFor.current = key;
     const token = ++attempt.current;
+    running.current?.abort();
+    const controller = new AbortController();
+    running.current = controller;
     setState({ key, view: { ...EMPTY_REPO_DEPS, status: "loading", repo: repo.repo } });
-    void discover(repo, blocks, latestWalkConfig.current)
+    void discover(repo, blocks, latestWalkConfig.current, controller.signal)
       .then((view) => {
         if (attempt.current === token) {
           setState({ key, view });

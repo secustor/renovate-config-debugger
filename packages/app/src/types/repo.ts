@@ -127,7 +127,7 @@ export interface RepoDepsView {
   customManagersConsidered: number;
   /** The resolved config sets top-level `enabled: false`: the walk claimed nothing. */
   repoDisabled?: boolean;
-  /** GitHub truncates very large trees; the listing says so. */
+  /** The tree listing stopped short (GitHub's own truncation, GitLab's page cap). */
   truncated: boolean;
   error: string | null;
 }

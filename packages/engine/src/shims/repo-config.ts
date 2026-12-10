@@ -5,30 +5,21 @@
  * exists as raw text. Kept free of any app concerns: it only knows platforms,
  * repos, endpoints and refs.
  *
- * The TRANSPORT is shared with the preset fetchers (./presets/host-transport):
- * URL shapes, auth headers and the two ExternalHostError shapes are the same
+ * Host-specific access lives in one module per platform under ./repo-platform,
+ * behind one registry; this file only dispatches. The TRANSPORT is shared with
+ * the preset fetchers (./presets/host-transport): URL shapes, auth headers and the two ExternalHostError shapes are the same
  * facts about the same four hosts. What is deliberately NOT shared is what
  * happens past the response: the preset fetchers wrap Renovate's
  * fetchPreset/parsePreset (file-candidate recursion, JSON parsing, sub-preset
  * lookup), semantics we do NOT want here. We want the file's exact text, one
- * probe per candidate — hence the 404 sentinel below rather than
+ * probe per candidate — hence a 404 reads as null rather than
  * `PRESET_DEP_NOT_FOUND`.
  */
 import { isString } from "../is";
 import { jsonDocument } from "../json";
-import { ExternalHostError } from "./renovate-internals";
-import {
-  authHeadersFor,
-  decodeBase64,
-  giteaContentUrl,
-  githubContentUrl,
-  gitlabFileUrl,
-  gitlabProjectUrl,
-  type HostPlatform,
-  PLATFORM_ENDPOINTS,
-  hostFetch,
-} from "./presets/host-transport";
-import { encodePathSegments } from "./url-path";
+import type { HostPlatform } from "./presets/host-transport";
+import { getRepoPlatform } from "./repo-platform";
+import type { RepoLocation, RepoPlatformModule } from "./repo-platform/types";
 
 /** The exported name for {@link HostPlatform} — what the barrel and the app
  *  have always called it. */
@@ -49,6 +40,7 @@ export interface RepoFileRequest {
   path: string;
   endpoint?: string;
   ref?: string;
+  signal?: AbortSignal;
 }
 
 export interface RepoConfigResult {
@@ -94,105 +86,16 @@ export const CONFIG_FILE_NAMES = [
   "package.json",
 ];
 
-/** A 404-equivalent: this candidate is absent, move on to the next one. */
-const NOT_FOUND = Symbol("repo-config-not-found");
-
-function withTrailingSlash(endpoint: string): string {
-  return endpoint.endsWith("/") ? endpoint : `${endpoint}/`;
-}
-
-/**
- * One probe request. The shared transport already throws on a CORS/network
- * failure and on 401/403/429; here the platform id is also the label the
- * messages use, which is the wording this module has always produced.
- */
-function probe(platform: RepoPlatform, url: string, endpoint: string): Promise<Response> {
-  return hostFetch({
-    platform,
-    url,
-    label: platform,
-    shownEndpoint: endpoint,
-    headers: authHeadersFor(platform, url),
-  });
-}
-
-async function githubRaw(
-  repo: string,
-  path: string,
-  endpoint: string,
-  ref?: string,
-): Promise<string | typeof NOT_FOUND> {
-  const url = githubContentUrl(endpoint, repo, encodePathSegments(path), ref);
-  const res = await probe("github", url, endpoint);
-  return res.ok ? res.text() : NOT_FOUND;
-}
-
-async function gitlabRaw(
-  repo: string,
-  path: string,
-  endpoint: string,
-  ref: string,
-): Promise<string | typeof NOT_FOUND> {
-  const url = gitlabFileUrl(endpoint, repo, encodeURIComponent(path), ref);
-  const res = await probe("gitlab", url, endpoint);
-  return res.ok ? res.text() : NOT_FOUND;
-}
-
-async function gitlabDefaultBranch(repo: string, endpoint: string): Promise<string> {
-  const res = await probe("gitlab", gitlabProjectUrl(endpoint, repo), endpoint);
-  if (!res.ok) {
-    // A missing project aborts (no point probing 14 files under it).
-    throw new ExternalHostError(
-      new Error(`GitLab project ${repo} not found (HTTP ${res.status})`),
-      "gitlab",
-    );
-  }
-  const body = (await res.json()) as { default_branch?: string };
-  return body.default_branch ?? "master";
-}
-
-async function giteaLikeRaw(
-  platform: "gitea" | "forgejo",
-  repo: string,
-  path: string,
-  endpoint: string,
-  ref?: string,
-): Promise<string | typeof NOT_FOUND> {
-  // Encoded whole rather than per segment — the divergence from the preset
-  // fetcher's leg is preserved as-is; see host-transport's builder note.
-  const url = giteaContentUrl(endpoint, repo, encodeURIComponent(path), ref);
-  const res = await probe(platform, url, endpoint);
-  if (!res.ok) {
-    return NOT_FOUND;
-  }
-  const body = (await res.json()) as { type?: string; content?: string };
-  if (body.type && body.type !== "file") {
-    return NOT_FOUND;
-  }
-  return body.content ? decodeBase64(body.content) : "";
-}
-
-/**
- * One exact file through the platform's own content transport. `gitlabRef` must
- * already be resolved (GitLab's raw endpoint requires an explicit ref) — the
- * probe loop below resolves it once for all 14 candidates, and
- * {@link fetchRepoFile} resolves it for its single fetch.
- */
-function fetchRawFile(
-  platform: RepoPlatform,
-  repo: string,
-  path: string,
-  endpoint: string,
-  ref: string | undefined,
-  gitlabRef: string,
-): Promise<string | typeof NOT_FOUND> {
-  if (platform === "github") {
-    return githubRaw(repo, path, endpoint, ref);
-  }
-  if (platform === "gitlab") {
-    return gitlabRaw(repo, path, endpoint, gitlabRef);
-  }
-  return giteaLikeRaw(platform, repo, path, endpoint, ref);
+function locate(req: { platform: string; repo: string; endpoint?: string }): {
+  module: RepoPlatformModule;
+  location: RepoLocation;
+} {
+  const module = getRepoPlatform(req.platform);
+  const endpoint = req.endpoint || module.defaultEndpoint;
+  return {
+    module,
+    location: { repo: req.repo, endpoint: endpoint.endsWith("/") ? endpoint : `${endpoint}/` },
+  };
 }
 
 /**
@@ -203,18 +106,15 @@ function fetchRawFile(
  * once every candidate has been exhausted.
  */
 export async function fetchRepoConfig(req: RepoConfigRequest): Promise<RepoConfigResult> {
-  const { platform, repo } = req;
-  const endpoint = withTrailingSlash(req.endpoint || PLATFORM_ENDPOINTS[platform]);
-  // GitLab's raw endpoint requires an explicit ref; resolve the default branch
-  // once up front rather than per probe.
-  const gitlabRef =
-    platform === "gitlab" ? (req.ref ?? (await gitlabDefaultBranch(repo, endpoint))) : "";
+  const { module, location } = locate(req);
+  // Resolved once up front where the host needs an explicit ref, not per probe.
+  const ref = req.ref ?? (await module.getDefaultBranch?.(location));
 
   const probed: string[] = [];
   for (const fileName of CONFIG_FILE_NAMES) {
     probed.push(fileName);
-    const raw = await fetchRawFile(platform, repo, fileName, endpoint, req.ref, gitlabRef);
-    if (raw === NOT_FOUND) {
+    const raw = await module.getRawFile(location, fileName, ref);
+    if (raw === null) {
       continue;
     }
     if (fileName === "package.json") {
@@ -228,7 +128,7 @@ export async function fetchRepoConfig(req: RepoConfigRequest): Promise<RepoConfi
     return { fileName, content: raw.trim() === "" ? "{}" : raw, probed };
   }
 
-  throw new RepoConfigNotFoundError(repo, probed);
+  throw new RepoConfigNotFoundError(req.repo, probed);
 }
 
 /**
@@ -241,58 +141,38 @@ export async function fetchRepoConfig(req: RepoConfigRequest): Promise<RepoConfi
  * does — "the host refused us" is not "the file does not exist".
  */
 export async function fetchRepoFile(req: RepoFileRequest): Promise<string | null> {
-  const { platform, repo, path } = req;
-  const endpoint = withTrailingSlash(req.endpoint || PLATFORM_ENDPOINTS[platform]);
-  const gitlabRef =
-    platform === "gitlab" ? (req.ref ?? (await gitlabDefaultBranch(repo, endpoint))) : "";
-  const raw = await fetchRawFile(platform, repo, path, endpoint, req.ref, gitlabRef);
-  return raw === NOT_FOUND ? null : raw;
+  const { module, location } = locate(req);
+  return module.getRawFile(location, req.path, req.ref, req.signal);
 }
 
-/** Roadmap 078 — one recursive git-tree listing, for the From-repository
- *  dependency picker. GitHub only, deliberately: the tree API shape is
- *  GitHub's, and the picker feature is scoped to the host the app can sign
- *  into — other platforms keep the paste-a-reference path. */
+/** Roadmap 078 — one recursive tree listing, for the From-repository
+ *  dependency picker. Implemented by the platforms in the engine's
+ *  `TREE_LISTING_PLATFORMS` contract; other platforms keep the paste-a-reference path. */
 export interface RepoTreeRequest {
   platform: RepoPlatform;
   repo: string;
   endpoint?: string;
   ref?: string;
+  /** Stops a superseded walk between pages. */
+  signal?: AbortSignal;
 }
 
 export interface RepoTreeResult {
-  /** Every blob path in the tree, in API order. */
+  /** Every blob path in the tree, in API order, each once. */
   paths: string[];
-  /** GitHub truncates very large trees; the listing is honest about it. */
+  /** The listing stopped short of the whole tree (a host or page cap). */
   truncated: boolean;
+  /** The ref the listing read: pass it to {@link fetchRepoFile} so each file
+   *  read skips the default-branch lookup. */
+  ref?: string;
 }
 
 export async function fetchRepoTree(req: RepoTreeRequest): Promise<RepoTreeResult> {
-  if (req.platform !== "github") {
-    throw new Error("repository file listing is only implemented for GitHub");
+  const { module, location } = locate(req);
+  if (module.listFiles === undefined) {
+    throw new Error(`repository file listing is not implemented for ${req.platform}`);
   }
-  const endpoint = withTrailingSlash(req.endpoint || PLATFORM_ENDPOINTS.github);
-  const url = `${endpoint}repos/${encodePathSegments(req.repo)}/git/trees/${encodeURIComponent(
-    req.ref || "HEAD",
-  )}?recursive=1`;
-  const res = await probe("github", url, endpoint);
-  if (!res.ok) {
-    throw new ExternalHostError(
-      new Error(`GitHub tree listing for ${req.repo} failed (HTTP ${res.status})`),
-      "github",
-    );
-  }
-  const body = (await res.json()) as { tree?: unknown; truncated?: boolean };
-  const paths: string[] = [];
-  if (Array.isArray(body.tree)) {
-    for (const entry of body.tree as unknown[]) {
-      const e = entry as Record<string, unknown>;
-      if (e.type === "blob" && isString(e.path)) {
-        paths.push(e.path);
-      }
-    }
-  }
-  return { paths, truncated: body.truncated === true };
+  return module.listFiles(location, req.ref, req.signal);
 }
 
 /**

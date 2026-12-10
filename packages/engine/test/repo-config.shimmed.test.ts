@@ -10,6 +10,7 @@ import {
   extractPackageJsonConfig,
   fetchRepoConfig,
   fetchRepoFile,
+  fetchRepoTree,
   RepoConfigNotFoundError,
   setPresetAuth,
 } from "../src/index";
@@ -394,5 +395,53 @@ describe("extractPackageJsonConfig", () => {
     expect(extractPackageJsonConfig('{"name":"x"}')).toBeNull();
     expect(extractPackageJsonConfig('{"renovate":5}')).toBeNull();
     expect(extractPackageJsonConfig("not json")).toBeNull();
+  });
+});
+
+describe("fetchRepoTree — gitlab", () => {
+  it("lists blobs across keyset pages, using the default branch", async () => {
+    const page1 = Array.from({ length: 100 }, (_, i) => ({
+      id: `sha${i}`,
+      type: "blob",
+      path: `f${i}.txt`,
+    }));
+    const page2 = [
+      { type: "tree", path: "k8s" },
+      { type: "blob", path: "k8s/deployment.yaml" },
+    ];
+    const fetchMock = vi.fn((url: string) => {
+      if (url.endsWith("/projects/org%2Fapp")) {
+        return Promise.resolve(ok(JSON.stringify({ default_branch: "main" })));
+      }
+      if (url.includes("page_token=")) {
+        return Promise.resolve(ok(JSON.stringify(page2)));
+      }
+      const next = `<${url}&page_token=cursor%3D>; rel="next"`;
+      return Promise.resolve(new Response(JSON.stringify(page1), { headers: { link: next } }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await fetchRepoTree({ platform: "gitlab", repo: "org/app" });
+
+    expect(result).toMatchObject({ truncated: false, ref: "main" });
+    expect(result.paths).toHaveLength(101);
+    expect(result.paths.at(-1)).toBe("k8s/deployment.yaml");
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://gitlab.com/api/v4/projects/org%2Fapp/repository/tree?recursive=true&pagination=keyset&per_page=100&ref=main&page_token=cursor%3D",
+      expect.anything(),
+    );
+  });
+
+  it("refuses a platform without a tree walk", async () => {
+    await expect(fetchRepoTree({ platform: "gitea", repo: "org/app" })).rejects.toThrow(
+      "not implemented for gitea",
+    );
+  });
+
+  it("surfaces a failed listing as a host error", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("nope", { status: 404 })));
+    await expect(
+      fetchRepoTree({ platform: "gitlab", repo: "org/app", ref: "main" }),
+    ).rejects.toThrow("external-host-error");
   });
 });
