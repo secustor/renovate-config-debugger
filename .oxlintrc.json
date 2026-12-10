@@ -326,7 +326,9 @@
                   "githubContentUrl",
                   "gitlabFileUrl",
                   "gitlabProjectUrl",
-                  "giteaContentUrl"
+                  "giteaContentUrl",
+                  "giteaRepoUrl",
+                  "giteaTreeUrl"
                 ],
                 "message": "Host-specific requests belong in that platform's module under shims/repo-platform/ (or its preset client) — dispatch through getRepoPlatform instead."
               }

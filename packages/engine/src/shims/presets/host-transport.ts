@@ -233,6 +233,22 @@ export function giteaContentUrl(
   return `${endpoint}api/v1/repos/${encodePathSegments(repo)}/contents/${encodedPath}${refQuery(ref)}`;
 }
 
+/** The repository itself — read for its `default_branch`. */
+export function giteaRepoUrl(endpoint: string, repo: string): string {
+  return `${endpoint}api/v1/repos/${encodePathSegments(repo)}`;
+}
+
+/** One page of the recursive tree; the API accepts a branch name for `{sha}`. */
+export function giteaTreeUrl(
+  endpoint: string,
+  repo: string,
+  ref: string,
+  page: number,
+  perPage: number,
+): string {
+  return `${giteaRepoUrl(endpoint, repo)}/git/trees/${encodeURIComponent(ref)}?recursive=true&page=${page}&per_page=${perPage}`;
+}
+
 /** Decode base64 → UTF-8 with browser-native primitives (no Node Buffer) —
  *  what the Gitea/Forgejo contents API wraps a file in. */
 export function decodeBase64(input: string): string {
