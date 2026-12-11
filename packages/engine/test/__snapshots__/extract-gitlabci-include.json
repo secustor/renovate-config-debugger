@@ -6,7 +6,9 @@
       "datasource": "gitlab-tags",
       "depName": "my-group/ci-templates",
       "depType": "repository",
-      "currentValue": "v1.2.0"
+      "currentValue": "v1.2.0",
+      "replaceString": "ref: v1.2.0",
+      "autoReplaceStringTemplate": "ref: {{#if newDigest}}{{newDigest}}{{#if newValue}} # {{newValue}}{{/if}}{{else}}{{newValue}}{{/if}}"
     }
   ]
 }
