@@ -106,7 +106,7 @@
   "customDatasources": {},
   "dockerChildPrefix": "renovate_",
   "dockerCliOptions": null,
-  "dockerSidecarImage": "ghcr.io/renovatebot/base-image:14.8.12",
+  "dockerSidecarImage": "ghcr.io/renovatebot/base-image:14.8.14",
   "dockerUser": "12021",
   "composerIgnorePlatformReqs": [],
   "goGetDirs": [
@@ -4525,6 +4525,22 @@
         "https://github.com/mockito/mockito"
       ],
       "groupName": "mockito monorepo",
+      "matchUpdateTypes": [
+        "digest",
+        "patch",
+        "minor",
+        "major"
+      ]
+    },
+    {
+      "description": [
+        "module-federation monorepo",
+        "Group packages from module-federation monorepo together."
+      ],
+      "matchSourceUrls": [
+        "https://github.com/module-federation/core"
+      ],
+      "groupName": "module-federation monorepo",
       "matchUpdateTypes": [
         "digest",
         "patch",
