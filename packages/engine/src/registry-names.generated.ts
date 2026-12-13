@@ -1,7 +1,7 @@
 /**
  * GENERATED FILE — do not hand-edit.
  *
- * Produced by `scripts/generate-registry-names.mjs` from renovate@45.25.3's
+ * Produced by `scripts/generate-registry-names.mjs` from renovate@45.27.0's
  * own datasource/manager registries (`renovate/dist/modules/{datasource,manager}/api.js`).
  * Regenerate with `pnpm --filter @renovate-config-debugger/engine generate:registries`
  * after bumping the `renovate` dependency — see that script's header for why
@@ -194,6 +194,7 @@ export const MANAGER_NAMES: readonly string[] = [
   "puppet",
   "pyenv",
   "quadlet",
+  "rebar",
   "renovate-config",
   "ruby-version",
   "runtime-version",
