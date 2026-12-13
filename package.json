@@ -19,7 +19,7 @@
   "devDependencies": {
     "@oxlint/plugins": "1.96.0",
     "@semantic-release/exec": "7.1.0",
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "knip": "6.55.0",
     "oxfmt": "0.82.0",
     "oxlint": "1.96.0",
