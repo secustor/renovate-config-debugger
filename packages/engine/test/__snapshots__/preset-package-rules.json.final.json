@@ -1088,6 +1088,11 @@
       "/.+\\.volume$/"
     ]
   },
+  "rebar": {
+    "managerFilePatterns": [
+      "/(^|/)rebar\\.config$/"
+    ]
+  },
   "renovate-config": {
     "managerFilePatterns": [
       "renovate.json",

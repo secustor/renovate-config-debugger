@@ -2503,6 +2503,22 @@
     },
     {
       "description": [
+        "drizzle-orm monorepo",
+        "Group packages from drizzle-orm monorepo together."
+      ],
+      "matchSourceUrls": [
+        "https://github.com/drizzle-team/drizzle-orm"
+      ],
+      "groupName": "drizzle-orm monorepo",
+      "matchUpdateTypes": [
+        "digest",
+        "patch",
+        "minor",
+        "major"
+      ]
+    },
+    {
+      "description": [
         "dropwizard monorepo",
         "Group packages from dropwizard monorepo together."
       ],
@@ -7421,6 +7437,22 @@
     },
     {
       "description": [
+        "varlock monorepo",
+        "Group packages from varlock monorepo together."
+      ],
+      "matchSourceUrls": [
+        "https://github.com/dmno-dev/varlock"
+      ],
+      "groupName": "varlock monorepo",
+      "matchUpdateTypes": [
+        "digest",
+        "patch",
+        "minor",
+        "major"
+      ]
+    },
+    {
+      "description": [
         "visx monorepo",
         "Group packages from visx monorepo together."
       ],
@@ -9703,6 +9735,17 @@
         "framer-motion"
       ],
       "replacementName": "motion"
+    },
+    {
+      "matchCurrentVersion": ">=4.0.0",
+      "matchDatasources": [
+        "npm"
+      ],
+      "matchPackageNames": [
+        "@frsource/cypress-plugin-visual-regression-diff"
+      ],
+      "replacementName": "@pixsame/cypress-plugin-visual-regression-diff",
+      "replacementVersion": "1.0.0"
     },
     {
       "matchCurrentVersion": ">=3.0.0",
@@ -12155,6 +12198,11 @@
       "/.+\\.container$/",
       "/.+\\.image$/",
       "/.+\\.volume$/"
+    ]
+  },
+  "rebar": {
+    "managerFilePatterns": [
+      "/(^|/)rebar\\.config$/"
     ]
   },
   "renovate-config": {
