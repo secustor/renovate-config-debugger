@@ -202,15 +202,11 @@ export const PresetTree = memo(function PresetTree({
     expandAll(additions);
   }, [selectedId, stats, expandAll]);
 
-  // …then scroll the selected row into view once it is in the flattened list.
-  // The scroll itself is `useWindow`'s: the container is the element IT owns,
-  // and a caller writing to a value a hook handed back is what
-  // `react/immutability` forbids. `win.el` stays in the list as the signal it
-  // always was — the container (re)mounting is what makes a scroll that had no
-  // element to act on happen after all.
-  const { scrollRowIntoView } = win;
+  // …then scroll the selected row into view once it is in the flattened list
+  // and the container (owned by `useWindow`) has mounted; its mount re-runs this.
+  const { el: container, scrollRowIntoView } = win;
   useEffect(() => {
-    if (!selectedId || view !== "tree") {
+    if (!selectedId || view !== "tree" || !container) {
       return;
     }
     const idx = flatRows.findIndex((r) => r.node.id === selectedId);
@@ -218,8 +214,7 @@ export const PresetTree = memo(function PresetTree({
       return;
     }
     scrollRowIntoView(idx);
-    // `win.el` is a trigger, not an input: a scroll before the container mounts is a no-op, so re-run once it exists.
-  }, [selectedId, flatRows, view, win.el, scrollRowIntoView]);
+  }, [selectedId, flatRows, view, container, scrollRowIntoView]);
 
   if (!root || root.children.length === 0 || !stats) {
     return null;
