@@ -706,6 +706,11 @@
       "/(^|/)\\.drone\\.yml$/"
     ]
   },
+  "elm": {
+    "managerFilePatterns": [
+      "/(^|/)elm\\.json$/"
+    ]
+  },
   "fleet": {
     "managerFilePatterns": [
       "/(^|/)fleet\\.ya?ml/"
