@@ -62,8 +62,8 @@ const parserOpts = {
 };
 
 export default {
-  // Releases are cut from main only. The workflow is `workflow_dispatch`, so
-  // this is a guard against dispatching from a feature branch, not a trigger.
+  // Releases are cut from main only; this also guards a manual dispatch from a
+  // feature branch.
   branches: ["main"],
   tagFormat: "v${version}",
   plugins: [

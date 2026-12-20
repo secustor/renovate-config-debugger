@@ -4,10 +4,9 @@ name: Release
 # commits since the last `v*` tag, decides the version, stamps it into every
 # public package, publishes them to npm, and writes the GitHub release.
 #
-# Manual only. Nothing here runs on a push, so a merge can never publish; the
-# decision to release stays a decision, while *which version* stops being one.
-# Run it with `dry-run` ticked (the default) to see the version and the notes
-# without touching the registry, the tags or main.
+# Runs on every push to main: a merge carrying a `fix:` or `feat:` commit
+# publishes, anything else (`chore:`, `docs:`, `test:`) is a no-op. Dispatch it
+# manually with `dry-run` ticked (the default) to preview the version and notes.
 #
 # The docker images are released here too (roadmap 096), but not rebuilt:
 # after semantic-release publishes, the manifest lists CI built, attested and
@@ -30,6 +29,8 @@ name: Release
 #     npm cannot configure a trusted publisher for a package that does not
 #     exist yet: https://github.com/npm/cli/issues/8544).
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       dry-run:
@@ -40,7 +41,8 @@ on:
 permissions:
   contents: read
 
-# A second release racing the first would tag the same commit twice.
+# A second release racing the first would tag the same commit twice. A queued
+# run is replaced by a newer push, which releases the older commits too.
 concurrency:
   group: release
   cancel-in-progress: false

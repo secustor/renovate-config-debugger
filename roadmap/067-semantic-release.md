@@ -26,7 +26,8 @@ where step four is the one that goes wrong.
 ## Scope
 
 - `release.config.mjs` at the root, `.github/workflows/release.yml` on
-  `workflow_dispatch` only (dry run by default).
+  `workflow_dispatch` only (dry run by default). Since superseded: it also runs
+  on every push to main, so each `fix:`/`feat:` merge releases.
 - `tools/release/` — the version stamp, the publish loop and the preflight
   guards, all driven off `pnpm list` rather than a hardcoded package list.
 - `packages/cli/scripts/stamp-compat.ts` — 059's compat row, written by the
