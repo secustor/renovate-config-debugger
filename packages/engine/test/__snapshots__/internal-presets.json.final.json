@@ -106,7 +106,7 @@
   "customDatasources": {},
   "dockerChildPrefix": "renovate_",
   "dockerCliOptions": null,
-  "dockerSidecarImage": "ghcr.io/renovatebot/base-image:14.12.3",
+  "dockerSidecarImage": "ghcr.io/renovatebot/base-image:14.15.1",
   "dockerUser": "12021",
   "composerIgnorePlatformReqs": [],
   "goGetDirs": [
@@ -141,6 +141,7 @@
     "autoclose": false,
     "title": "Dependency Dashboard",
     "header": "This issue lists Renovate updates and detected dependencies. Read the [Dependency Dashboard](https://docs.renovatebot.com/key-concepts/dashboard/) docs to learn more.",
+    "groupByBaseBranch": false,
     "osvVulnerabilitySummary": "none",
     "reportAbandonment": true,
     "pinned": false,
