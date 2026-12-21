@@ -14,7 +14,7 @@
     {
       "description": ["Regnerate shims and snapshots"],
       "matchPackageNames": ["renovate"],
-      "semanticCommitType": "fix",
+      "semanticCommitType": "feat",
       "postUpgradeTasks": {
         "commands": [
           "pnpm install --frozen-lockfile",
