@@ -53,7 +53,7 @@
     "@renovate-config-debugger/engine": "workspace:*",
     "@types/node": "26.6.12",
     "commander": "15.1.0",
-    "typescript": "7.0.2",
+    "typescript": "7.1.2",
     "vite": "8.4.4",
     "vitest": "5.1.2",
     "zod": "4.6.7"
