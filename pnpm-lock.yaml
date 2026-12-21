@@ -192,8 +192,8 @@ importers:
         specifier: 1.98.0
         version: 1.98.0
       '@semantic-release/exec':
-        specifier: 8.0.0
-        version: 8.0.0(@semantic-release/core@1.0.0(supports-color@10.2.2))(supports-color@10.2.2)
+        specifier: 8.0.1
+        version: 8.0.1(@semantic-release/core@1.0.0(supports-color@10.2.2))(supports-color@10.2.2)
       '@types/node':
         specifier: 26.6.12
         version: 26.6.12
@@ -2127,8 +2127,8 @@ packages:
     resolution: {integrity: sha512-mgdxrHTLOjOddRVYIYDo0fR3/v61GNN1YGkfbrjuIKg/uMgCd+Qzo3UAXJ+woLQQpos4pl5Esuw5A7AoNlzjUQ==}
     engines: {node: '>=18'}
 
-  '@semantic-release/exec@8.0.0':
-    resolution: {integrity: sha512-fMBc8aV47oQNM2flKekvOKDPPQD5VGA2I9BTNISVtgQKxtFdqt1rlCbK2Pyx5/uRKlm4vNgQ0j+NjihUMMX45A==}
+  '@semantic-release/exec@8.0.1':
+    resolution: {integrity: sha512-XeEM3E3TzA6XQIm0hKu/ihwzt4od2A3yEMsMTsEyqa3tBkSoFB8UckeBGBdXLLEPy6dQSXgfekNylRLYgfxlHw==}
     engines: {node: '>=26.13'}
     peerDependencies:
       '@semantic-release/core': '>=1.0.0'
@@ -3343,10 +3343,6 @@ packages:
   execa@8.0.1:
     resolution: {integrity: sha512-VyhnebXciFV2DESc+p6B+y0LjSm0krU4OgJN44qFAhBY0TJ+1V61tYD2+wHusZ6F9n5K+vl8k0sTy7PEfV4qpg==}
     engines: {node: '>=16.17'}
-
-  execa@9.6.1:
-    resolution: {integrity: sha512-9Be3ZoN4LmYR90tUoVu2te2BsbzHfhJyfEiAVfz7N5/zv+jduIfLrV2xdQXOHbaD6KgpGdO9PRPM1Y4Q9QkPkA==}
-    engines: {node: ^18.19.0 || >=20.5.0}
 
   expect-type@1.4.0:
     resolution: {integrity: sha512-KfYbmpRm0VbLjEvVa9yGwCi9GI34xvi7A/HXYWQO65CSD2u3MczUJSuwXKFIxlGsgBQizV9q5J9NHj4VG0n+pA==}
@@ -7683,13 +7679,13 @@ snapshots:
 
   '@semantic-release/error@4.0.0': {}
 
-  '@semantic-release/exec@8.0.0(@semantic-release/core@1.0.0(supports-color@10.2.2))(supports-color@10.2.2)':
+  '@semantic-release/exec@8.0.1(@semantic-release/core@1.0.0(supports-color@10.2.2))(supports-color@10.2.2)':
     dependencies:
       '@semantic-release/core': 1.0.0(supports-color@10.2.2)
       '@semantic-release/error': 4.0.0
       aggregate-error: 3.1.0
       debug: 4.4.3(supports-color@10.2.2)
-      execa: 9.6.1
+      execa: 10.2.1
       lodash-es: 4.18.1
       parse-json: 8.3.0
     transitivePeerDependencies:
@@ -9004,21 +9000,6 @@ snapshots:
       onetime: 6.0.0
       signal-exit: 4.1.0
       strip-final-newline: 3.0.0
-
-  execa@9.6.1:
-    dependencies:
-      '@sindresorhus/merge-streams': 4.0.0
-      cross-spawn: 7.1.2
-      figures: 6.1.0
-      get-stream: 9.0.1
-      human-signals: 8.0.1
-      is-plain-obj: 4.1.0
-      is-stream: 4.0.1
-      npm-run-path: 6.0.0
-      pretty-ms: 9.3.1
-      signal-exit: 4.1.0
-      strip-final-newline: 4.0.0
-      yoctocolors: 2.2.0
 
   expect-type@1.4.0: {}
 
