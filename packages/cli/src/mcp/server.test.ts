@@ -1046,17 +1046,17 @@ describe("simulate and compare", () => {
    * for it; it is not the shape to spend a call on by accident.
    */
   test('detail: "full" asks for the merge trace, and pays for it', async () => {
-    const runId = await runConfig(GROUPED);
+    const runId = await runConfig(RECOMMENDED);
     const dep = { depName: "react", packageName: "react" };
     const full = (await call("simulate", { runId, dep, detail: "full" })) as {
       truncated?: boolean;
-      omittedKeys?: string[];
+      mergeSteps?: unknown;
       notes?: string[];
     };
     expect(full.notes?.join(" ") ?? "").not.toContain('detail: "full"');
     expect(full.truncated).toBe(true);
-    expect(full.omittedKeys).toContain("mergeSteps");
-    // The default answer for the same question never got that big.
+    expect(full.mergeSteps).toBeDefined();
+    // The default answer for the same question leaves it out and fits.
     const verdict = (await call("simulate", { runId, dep })) as { truncated?: boolean };
     expect(verdict.truncated).toBeUndefined();
   });
@@ -1086,14 +1086,9 @@ describe("simulate and compare", () => {
     expect(sim.flattened.appliedBlock).toMatchObject({ key: "minor", authored: true });
     expect(sim.flattened.note).toBe("the `minor` block merged up and set: `automerge`");
 
-    // `full` asks for the merge trace and a merge step is a whole config
-    // snapshot, so this answer is elided — and the sentence is exactly what
-    // has to outlive that.
     const full = (await call("simulate", { runId, dep, detail: "full" })) as {
       verdict: { text: string };
-      omittedKeys?: string[];
     };
-    expect(full.omittedKeys).toContain("mergeSteps");
     expect(full.verdict.text).toBe(sim.verdict.text);
   });
 

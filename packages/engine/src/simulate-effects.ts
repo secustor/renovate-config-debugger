@@ -1,4 +1,4 @@
-import { isPlainObject, isString } from "./is";
+import { isString } from "./is";
 import { jsonEqual } from "./json";
 import { BUMP_VERSION_MANAGERS, UPDATE_LOCKED_DEPENDENCY_MANAGERS } from "./manager-capabilities";
 import { getDefaultConfig, getOptions, managerRangeStrategies } from "./renovate-adapter";
@@ -33,17 +33,13 @@ function lockfileOnly(strategy: string): string {
 export function effectiveRangeStrategy(
   config: Config,
   dep: DependencyDescriptor,
-  steps: readonly MergeStep[],
 ): EffectiveRangeStrategy | undefined {
   const { manager } = dep;
   // A custom manager has no strategy of its own upstream.
   if (manager === undefined || manager === "regex" || manager === "jsonata") {
     return undefined;
   }
-  // A value no rule set can come from the manager's own block (nuget: `bump`).
-  const block = config[manager];
-  const own = isPlainObject(block) && !writtenKeys(steps).has("rangeStrategy") ? block : {};
-  const configured = own.rangeStrategy ?? config.rangeStrategy;
+  const configured = config.rangeStrategy;
   if (!isString(configured)) {
     return undefined;
   }

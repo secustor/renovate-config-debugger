@@ -4,10 +4,12 @@
  * still here rather than beside a source module: `oracleUpdate` deep-imports
  * `renovate/dist`, and the lint fence confines that to two files under `src/`.
  */
+import { applyDatasourceDefaultConfig, getManagerConfig } from "renovate/dist/config/index.js";
 import { mergeChildConfig } from "renovate/dist/config/utils.js";
 import { applyPackageRules } from "renovate/dist/util/package-rules/index.js";
 import type { DependencyDescriptor, ExtractOutcome } from "../src/index";
 import { UPDATE_TYPE_KEYS } from "../src/index";
+import { DATASOURCE_DEFAULT_VERSIONINGS } from "../src/registry-names.generated";
 
 /**
  * Roadmap 041: `typescript/no-non-null-assertion` is an error everywhere, so
@@ -61,19 +63,29 @@ export const npmDep: DependencyDescriptor = {
 };
 
 /** The input of the first `applyPackageRules`, the way upstream's
- *  `flattenUpdates` builds it: one flat bag, `is<UpdateType>` set, `force` on top. */
+ *  `flattenUpdates` builds it: the manager's config, the dependency's fields with
+ *  `is<UpdateType>` set, `force`, the datasource's defaults. */
 export function oracleInput(
   config: Record<string, unknown>,
   dep: DependencyDescriptor,
 ): Record<string, unknown> {
-  const { updateType } = dep;
-  return {
-    ...config,
+  const { updateType, datasource, packageFile } = dep;
+  const directories = packageFile?.split("/").slice(0, -1);
+  const managerConfig = dep.manager ? getManagerConfig(config, dep.manager) : config;
+  const input = mergeChildConfig(managerConfig, {
+    ...(directories
+      ? { parentDir: directories.at(-1) ?? "", packageFileDir: directories.join("/") }
+      : {}),
     ...dep,
     depName: dep.depName ?? dep.packageName,
     ...(updateType ? { [`is${updateType[0]?.toUpperCase()}${updateType.slice(1)}`]: true } : {}),
-    ...(config.force as Record<string, unknown> | undefined),
-  };
+  }) as Record<string, unknown>;
+  if (updateType === "lockFileMaintenance") {
+    return input;
+  }
+  // The lookup writes this one onto the dependency; `flattenUpdates` expects it there.
+  const versioning = input.versioning ?? DATASOURCE_DEFAULT_VERSIONINGS[datasource ?? ""];
+  return applyDatasourceDefaultConfig({ ...input, ...(versioning ? { versioning } : {}) });
 }
 
 /** Merges `config[updateType]` up with Renovate's own merge. */
@@ -105,6 +117,21 @@ export async function oracleUpdate(
   dep: DependencyDescriptor,
 ): Promise<Record<string, unknown>> {
   const input = oracleInput(config, dep);
+  return withManagerScope(await oraclePasses(input, dep), input);
+}
+
+/** Upstream `applyManagerScopedOptions`. */
+function withManagerScope(
+  update: Record<string, unknown>,
+  { minimumReleaseAgePackageManager, minimumReleaseAgePackageManagerSync }: Record<string, unknown>,
+): Record<string, unknown> {
+  return { ...update, minimumReleaseAgePackageManager, minimumReleaseAgePackageManagerSync };
+}
+
+async function oraclePasses(
+  input: Record<string, unknown>,
+  dep: DependencyDescriptor,
+): Promise<Record<string, unknown>> {
   if (dep.updateType === "lockFileMaintenance") {
     const first = await applyPackageRules({ ...oracleMergeBlock(input) });
     return oracleDropBlocks(await applyPackageRules(oracleMergeBlock(first)));

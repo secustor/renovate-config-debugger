@@ -207,6 +207,25 @@ describe("buildVerdictSegments", () => {
     );
   });
 
+  test("names what the manager block set", () => {
+    const layers: SimulationResult["layers"] = [
+      {
+        source: "manager",
+        name: "npm",
+        merged: [{ key: "rangeStrategy" }, { key: "prBodyDefinitions" }],
+        authored: ["rangeStrategy"],
+      },
+    ];
+    const config = { rangeStrategy: "bump", prBodyDefinitions: {} };
+    expect(sentence(simFixture(config, { layers }))).toBe(
+      "Your `npm` block sets rangeStrategy for this minor update.",
+    );
+    const mergeSteps = [step("rule", ["reviewers"])];
+    expect(sentence(simFixture({ ...config, reviewers: ["a"] }, { layers, mergeSteps }))).toBe(
+      "Your config sets rangeStrategy, reviewers for this minor update.",
+    );
+  });
+
   test("nothing special renders the defaults sentence", () => {
     expect(verdictText(buildVerdictSegments(simFixture({}), "patch", [], null))).toBe(
       "This patch update gets no special handling from your matched rules — the defaults apply.",
