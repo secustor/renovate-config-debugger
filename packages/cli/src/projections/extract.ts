@@ -1,0 +1,280 @@
+import {
+  type CustomExtractionReport,
+  type CustomManagerInput,
+  type DependencyDescriptor,
+  type ExtractedDependency,
+  type ExtractedPackageFile,
+  type ExtractionPlan,
+  type ExtractOutcome,
+  findRe2Incompatibilities,
+  getManagerCategories,
+  isManagerOffByDefault,
+  listManagerNames,
+  type ManagerClaim,
+  type NotRunReason,
+  renovateVersion,
+} from "@renovate-config-debugger/engine";
+import { plural } from "@renovate-config-debugger/app/headless";
+import { isNonEmptyString, isNullOrUndefined, isTruthy } from "@renovate-config-debugger/engine/is";
+
+/** What an extraction result means for a real run, in words the row data does not carry. */
+
+/** A row, plus the part of it the simulator takes. */
+export type ReportedDep = ExtractedDependency & {
+  /** Pass this to `simulate`, which rejects the row's other fields. Absent on a
+   *  row with a `skipReason`: Renovate looks for no update to it. */
+  dep?: DependencyDescriptor;
+};
+
+interface NotSelected {
+  ok: false;
+  /** The config keeps Renovate from running any manager on the file. */
+  reason: "not-selected";
+  matchedManagers: string[];
+  message: string;
+}
+
+type Failure = Extract<ExtractOutcome, { ok: false }> | NotSelected;
+type Success = { ok: true; file: Omit<ExtractedPackageFile, "deps"> & { deps: ReportedDep[] } };
+
+/** One manager's (or custom-manager block's) answer for the file. */
+export type ExtractSection = (Failure | Success) & {
+  /** Which manager this section is about; absent when none claims the file. */
+  manager?: string | undefined;
+  /** Which block: its index in the config's `customManagers`, or the one passed in. */
+  customManager?: number | "inline" | undefined;
+  /** For a custom manager: what each matchString did. */
+  explanation?: CustomExtractionReport;
+  /** The manager whose result Renovate keeps for this file in place of this one. */
+  supersededBy?: string;
+  notes?: string[];
+};
+
+/** On every answer, so that a clean extraction is not read as a working update. */
+export const EXTRACTION_LIMITS =
+  "This shows extraction only. It does not prove that Renovate finds a new version, or that it " +
+  "can write one back to the file.";
+
+function descriptorOf(
+  file: ExtractedPackageFile,
+  row: ExtractedDependency,
+): DependencyDescriptor | undefined {
+  if (row.skipReason) {
+    return undefined;
+  }
+  const categories = getManagerCategories(file.manager.replace(/^custom\./, ""));
+  const registryUrls = (row.registryUrls ?? []).filter(isNonEmptyString);
+  const fields: Record<string, unknown> = {
+    manager: file.manager,
+    packageFile: file.fileName,
+    depName: row.depName,
+    packageName: row.packageName ?? row.depName,
+    datasource: row.datasource ?? file.datasource,
+    depType: row.depType,
+    currentValue: row.currentValue,
+    currentVersion: row.currentVersion,
+    lockedVersion: row.lockedVersion,
+    versioning: row.versioning,
+    registryUrls: registryUrls.length > 0 ? registryUrls : undefined,
+    lockFiles: file.lockFiles,
+    categories,
+  };
+  return Object.fromEntries(
+    Object.entries(fields).filter(([, value]) => !isNullOrUndefined(value)),
+  );
+}
+
+function reportedFile(file: ExtractedPackageFile): Success["file"] {
+  return {
+    ...file,
+    deps: file.deps.map((row) => {
+      const dep = descriptorOf(file, row);
+      return dep === undefined ? row : { ...row, dep };
+    }),
+  };
+}
+
+export function sectionOf(outcome: ExtractOutcome): ExtractSection {
+  return outcome.ok ? { ...outcome, file: reportedFile(outcome.file) } : outcome;
+}
+
+/** Lock files that make pep621 win over poetry, read off upstream's pep621 processors. */
+const PEP621_LOCK_FILES = "pdm.lock, uv.lock or pixi.lock";
+
+export function supersededNote(manager: string, by: string): string {
+  return (
+    `Renovate drops these ${manager} rows for this file and keeps ${by}'s. A dependency listed ` +
+    `only here is not updated, and \`matchManagers: ["${manager}"]\` matches nothing in it.` +
+    (manager === "pep621"
+      ? ` Exception: when the repository has a ${PEP621_LOCK_FILES} for this file, pep621's ` +
+        `rows win and ${by}'s are dropped. This tool does not see lock files.`
+      : "")
+  );
+}
+
+export function supersedingNote(manager: string, over: string): string {
+  return (
+    `Renovate keeps these rows and drops ${over}'s for this file` +
+    (over === "pep621"
+      ? `, unless the repository has a ${PEP621_LOCK_FILES} for it: then ${over}'s rows win and ` +
+        `these ${manager} rows are dropped.`
+      : ".")
+  );
+}
+
+/** When bun or deno, which this tool cannot run, takes a package.json from npm. */
+export function packageJsonTakeoverNote(takers: readonly string[]): string {
+  const cases: Record<string, string> = {
+    bun: "bun, when a bun.lock or bun.lockb sits next to it or in the workspace root that lists it",
+    deno: "deno, when it belongs to a deno workspace or a deno.lock sits next to it",
+  };
+  return (
+    `Another manager can take this file over from npm: ${takers.map((name) => cases[name]).join("; ")}. ` +
+    'Renovate then drops these npm rows and `matchManagers: ["npm"]` matches nothing in the ' +
+    "file. This tool runs neither and does not see lock files."
+  );
+}
+
+/** Where each manager also looks for registries, besides the file itself. */
+const REGISTRY_FILES: Readonly<Record<string, string>> = {
+  cargo: ".cargo/config.toml",
+  maven: "settings.xml",
+  npm: ".npmrc, .yarnrc, .yarnrc.yml and pnpm-workspace.yaml",
+  nuget: "NuGet.config",
+};
+
+/** Without this, "no registry" reads as "Renovate ignores the private one". */
+export function noRegistryNote(file: ExtractedPackageFile): string | undefined {
+  // npm's other files take registries from elsewhere: only a package.json reads those above.
+  const others =
+    file.manager === "npm" && !file.fileName.endsWith("package.json")
+      ? undefined
+      : REGISTRY_FILES[file.manager];
+  const found =
+    file.npmrc !== undefined ||
+    file.registryUrls !== undefined ||
+    file.additionalRegistryUrls !== undefined ||
+    file.deps.some((dep) => (dep.registryUrls ?? []).length > 0);
+  return others === undefined || found
+    ? undefined
+    : `No registry found in this file. ${others} can set one for Renovate too, but this tool did ` +
+        "not read them.";
+}
+
+/** A manager Renovate runs only after the repository switches it on. */
+export function offByDefaultNote(manager: string): string | undefined {
+  return isManagerOffByDefault(manager)
+    ? `${manager} is disabled by default: Renovate runs it only with ` +
+        `\`{"${manager}": {"enabled": true}}\` in the config.`
+    : undefined;
+}
+
+/** Facts that replace a guess about a manager this tool cannot run. */
+const UNRUNNABLE_HINTS: Readonly<Record<string, string>> = {
+  terraform:
+    "For a module from a registry, depName is the whole `source`, its host included " +
+    "(`gitlab.com/group/name/provider`), and registryUrls is `https://<host>`. Modules from git " +
+    "and providers are named differently.",
+};
+
+/** What to do about a manager that claims the file, or was asked for, but cannot run here. */
+export function unrunnableNotes(manager: string): string[] {
+  if (manager === "regex" || manager === "jsonata" || manager.startsWith("custom.")) {
+    return [
+      "A custom manager runs only with its `customManagers` block: pass the config that has it " +
+        "(`runId` over MCP, `--config` for `rcd extract`) or the block itself (`customManager`, " +
+        "MCP only).",
+    ];
+  }
+  if (!listManagerNames().includes(manager)) {
+    return [`Renovate ${renovateVersion} has no manager named "${manager}".`];
+  }
+  return [
+    `This tool cannot run ${manager}; Renovate can. depName, packageName and registryUrls are ` +
+      "unknown here, so do not write a name matcher from a guess. On a clone, this lists them: " +
+      "`LOG_LEVEL=debug renovate --platform=local --dry-run=extract`. If the user runs an older " +
+      `version than ${renovateVersion}, a newer release may already have fixed the problem.`,
+    ...[UNRUNNABLE_HINTS[manager], offByDefaultNote(manager)].filter(isTruthy),
+  ];
+}
+
+const NOT_RUN: Readonly<Record<NotRunReason, string>> = {
+  "repository-disabled": "the config sets `enabled: false` for the whole repository",
+  "manager-disabled": "the manager is disabled",
+  "not-in-enabledManagers": "`enabledManagers` does not list the manager",
+  "path-filtered": "ignorePaths or includePaths keeps the file out",
+  "no-pattern-match": "its managerFilePatterns do not match the file name",
+  "unknown-customType": "Renovate has no such customType",
+};
+
+function reasonsText(claim: ManagerClaim): string {
+  return claim.notRunBecause.map((reason) => NOT_RUN[reason]).join("; ");
+}
+
+/** For a manager the caller forced although the config would not run it. */
+export function notRunNote(claim: ManagerClaim): string | undefined {
+  return claim.notRunBecause.length === 0
+    ? undefined
+    : `With this config Renovate does not run ${claim.manager} on this file: ${reasonsText(claim)}.`;
+}
+
+function claimName({ manager, customManager }: ManagerClaim): string {
+  return customManager === undefined ? manager : `${manager} (customManagers[${customManager}])`;
+}
+
+/** Why the config runs no manager, or no block of type `only`, on the file. */
+export function notRunMessage(fileName: string, plan: ExtractionPlan, only?: string): string {
+  const { selected, ignoredBy } = plan.fileSelection;
+  const start = `With this config Renovate extracts nothing from ${fileName}`;
+  const claims = plan.claims.filter(({ manager }) => only === undefined || manager === only);
+  const matching = claims.filter((claim) => claim.matchedPatterns.length > 0);
+  if (!selected) {
+    return ignoredBy.length > 0
+      ? `${start}: ignorePaths excludes it (${ignoredBy.join(", ")})`
+      : `${start}: no includePaths entry matches it`;
+  }
+  if (matching.length > 0) {
+    const reasons = matching.map((claim) => `${claimName(claim)}: ${reasonsText(claim)}`);
+    return `${start}. ${reasons.join(". ")}`;
+  }
+  const blocks = claims.filter((claim) => claim.customManager !== undefined).length;
+  const custom =
+    blocks > 0
+      ? ` (${plural(blocks, "customManagers block")} checked)`
+      : only === undefined
+        ? ""
+        : ", and the config has no such block";
+  return `${start}: no ${only ?? "manager"}'s file patterns match it${custom}`;
+}
+
+/** A warning per pattern that works here and that Renovate would refuse. */
+export function re2Note(config: Record<string, unknown>): string[] {
+  return findRe2Incompatibilities(config).map(
+    ({ path, syntax }) =>
+      `${path} uses ${syntax.join(" and ")}. Renovate compiles patterns with RE2, which does not ` +
+      "support that, and refuses the pattern. This tool uses JavaScript's RegExp, which accepts " +
+      "it, so a match shown here will not happen in Renovate.",
+  );
+}
+
+/** What a custom manager's section means. */
+export function customSectionNotes(section: ExtractSection, block: CustomManagerInput): string[] {
+  const { matchStrings = [], problems = [] } = section.explanation ?? {};
+  const failed = !section.ok && section.reason === "extract-error";
+  return [
+    ...(!section.ok && section.reason === "no-deps"
+      ? ["The block runs on this file, but its matchStrings extract nothing from it."]
+      : []),
+    ...matchStrings.flatMap(({ index, problem }) =>
+      problem === undefined ? [] : [`matchStrings[${index}] ${problem}`],
+    ),
+    ...problems,
+    ...re2Note(block),
+    ...(failed && block.customType === "regex"
+      ? [
+          "This tool compiles patterns with JavaScript's RegExp. Syntax only RE2 has, such as (?i) " +
+            "or (?P<name>…), fails here and works in Renovate.",
+        ]
+      : []),
+  ];
+}

@@ -7,13 +7,21 @@
  */
 import { describe, expect, it } from "vitest";
 import { EXTRACTABLE_MANAGERS, extractDeps, matchExtractableManagers } from "../src/index";
-import { EXTRACT_CASES, extractFixture, extractSnapshotPath } from "./extract-cases";
+import {
+  EXTRACT_CASES,
+  extractFixture,
+  extractSnapshotPath,
+  NPM_FILE_FAILURES,
+  REGISTRY_CASES,
+} from "./extract-cases";
 import { must, mustExtract } from "./helpers";
 import { WALK_CASES } from "./walk-cases";
 
 describe("extractDeps (shimmed)", () => {
   it("covers every mapped manager with a fixture", () => {
-    expect(EXTRACT_CASES.map((c) => c.manager).toSorted()).toEqual(EXTRACTABLE_MANAGERS.toSorted());
+    expect([...new Set(EXTRACT_CASES.map((c) => c.manager))].toSorted()).toEqual(
+      EXTRACTABLE_MANAGERS.toSorted(),
+    );
   });
 
   for (const c of EXTRACT_CASES) {
@@ -28,10 +36,48 @@ describe("extractDeps (shimmed)", () => {
         }),
       );
       await expect(JSON.stringify(outcome.file, null, 2)).toMatchFileSnapshot(
-        extractSnapshotPath(c.manager),
+        extractSnapshotPath(c),
       );
     });
   }
+
+  for (const { name, fileName, content, ...expected } of NPM_FILE_FAILURES) {
+    it(`reports ${name}`, async () => {
+      expect(await extractDeps({ fileName, content, manager: "npm" })).toMatchObject({
+        ok: false,
+        ...expected,
+        message: expect.stringContaining(expected.message) as string,
+      });
+    });
+  }
+
+  for (const { manager, fileName, content, file, rows } of REGISTRY_CASES) {
+    it(`reports the registries of ${manager} without their credentials`, async () => {
+      const outcome = mustExtract(await extractDeps({ fileName, content, manager }));
+      expect(outcome.file).toMatchObject(file);
+      expect(
+        Object.fromEntries(
+          outcome.file.deps.map(({ depName = "", registryUrls, registryUrlsFrom }) => [
+            depName,
+            { registryUrls, ...(registryUrlsFrom && { registryUrlsFrom }) },
+          ]),
+        ),
+      ).toEqual(rows);
+      expect(JSON.stringify(outcome)).not.toContain("s3cret");
+    });
+  }
+
+  it("says that npm settings apply without returning them", async () => {
+    const outcome = mustExtract(
+      await extractDeps({
+        fileName: "package.json",
+        content: extractFixture("package.json"),
+        supportFiles: [{ fileName: ".npmrc", content: "//r.example.com/:_authToken=s3cret\n" }],
+      }),
+    );
+    expect(outcome.file.npmrc).toBe("present");
+    expect(JSON.stringify(outcome)).not.toContain("s3cret");
+  });
 
   for (const c of WALK_CASES) {
     it(`walk: ${c.name}`, () => {

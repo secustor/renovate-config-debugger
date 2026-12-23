@@ -273,12 +273,20 @@ declare module "renovate/dist/modules/manager/types.js" {
     deps: PackageDependency[];
     packageFileVersion?: string;
     datasource?: string;
+    registryUrls?: string[];
+    additionalRegistryUrls?: string[];
+    extractedConstraints?: Record<string, string>;
+    constraintsVersioning?: Record<string, string>;
+    lockFiles?: string[];
+    skipInstalls?: boolean | null;
+    npmrc?: string;
   }
   /** Almost entirely optional upstream; `{}` suffices for the mapped managers. */
   export interface ExtractConfig {
     registryAliases?: Record<string, string>;
     npmrc?: string;
     repository?: string;
+    skipInstalls?: boolean | null;
   }
 }
 
@@ -308,6 +316,20 @@ declare module "renovate/dist/workers/repository/extract/file-match.js" {
     config: { manager: string; managerFilePatterns: string[] },
     allFiles: string[],
   ): string[];
+  export function getIncludedFiles(fileList: string[], includePaths?: string[]): string[];
+  export function filterIgnoredFiles(fileList: string[], ignorePaths?: string[]): string[];
+}
+
+declare module "renovate/dist/config/index.js" {
+  export function getManagerConfig(config: RenovateConfig, manager: string): RenovateConfig;
+}
+
+declare module "renovate/dist/config/modules-data.js" {
+  export function getManagerCategories(manager: string): string[] | undefined;
+}
+
+declare module "renovate/dist/modules/manager/custom/regex/utils.js" {
+  export function regexMatchAll(regex: RegExp, content: string): RegExpExecArray[];
 }
 
 declare module "renovate/dist/util/fs/index.js" {
@@ -398,6 +420,49 @@ declare module "renovate/dist/modules/manager/npm/extract/index.js" {
     packageFile: string,
     config: ExtractConfig,
   ): Promise<PackageFileContent | null>;
+}
+
+declare module "renovate/dist/modules/manager/npm/schema.js" {
+  interface NpmSchema<T> {
+    safeParse(content: string): NpmSchemaResult<T>;
+    safeParseAsync(content: string): Promise<NpmSchemaResult<T>>;
+  }
+  type NpmSchemaResult<T> =
+    | { success: true; data: T }
+    | { success: false; error: { issues: { path: PropertyKey[]; message: string }[] } };
+  export interface CatalogFile {
+    catalog?: Record<string, string>;
+    catalogs?: Record<string, Record<string, string>>;
+  }
+  export const PnpmWorkspaceFile: NpmSchema<CatalogFile>;
+  export const YarnConfig: NpmSchema<CatalogFile>;
+}
+
+declare module "renovate/dist/modules/manager/npm/extract/pnpm.js" {
+  import type { CatalogFile } from "renovate/dist/modules/manager/npm/schema.js";
+  import type { PackageFileContent } from "renovate/dist/modules/manager/types.js";
+  export function extractPnpmWorkspaceFile(
+    workspaceFile: CatalogFile,
+    packageFile: string,
+  ): Promise<PackageFileContent>;
+}
+
+declare module "renovate/dist/modules/manager/npm/extract/yarn.js" {
+  import type { CatalogFile } from "renovate/dist/modules/manager/npm/schema.js";
+  import type { PackageFileContent } from "renovate/dist/modules/manager/types.js";
+  export function extractYarnCatalogs(
+    catalogs: CatalogFile,
+    packageFile: string,
+    hasPackageManager: boolean,
+  ): Promise<PackageFileContent>;
+}
+
+declare module "renovate/dist/modules/manager/npm/extract/common/package-file.js" {
+  export function hasPackageManager(packageJsonDir: string): Promise<boolean>;
+}
+
+declare module "renovate/dist/util/yaml.js" {
+  export function parseSingleYaml(content: string): unknown;
 }
 
 declare module "renovate/package.json" {

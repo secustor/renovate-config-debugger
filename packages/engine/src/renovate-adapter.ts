@@ -57,11 +57,20 @@ export { classifyRelease } from "renovate/dist/workers/repository/process/lookup
 // already in the bundle transitively (loadManagerOptions), and getMatchingFiles
 // is upstream's own path-only matching step — browser-safe (minimatch + regex).
 export { managerDefaultConfigs } from "renovate/dist/manager-default-configs.generated.js";
-export { getMatchingFiles } from "renovate/dist/workers/repository/extract/file-match.js";
+export {
+  filterIgnoredFiles,
+  getIncludedFiles,
+  getMatchingFiles,
+} from "renovate/dist/workers/repository/extract/file-match.js";
+export { getManagerConfig } from "renovate/dist/config/index.js";
+export { getManagerCategories } from "renovate/dist/config/modules-data.js";
+export { regEx } from "renovate/dist/util/regex.js";
+export { regexMatchAll } from "renovate/dist/modules/manager/custom/regex/utils.js";
 // extract.ts seeds the file store through upstream's own fs module, so the
 // golden project (real fs under GlobalConfig.localDir) and the shimmed one
 // (the in-memory shims/fs.ts) run identical engine code.
 export { writeLocalFile } from "renovate/dist/util/fs/index.js";
+export { withoutUrlCredentials } from "renovate/dist/util/url.js";
 export type {
   ExtractConfig,
   PackageDependency,
@@ -339,6 +348,28 @@ export const managerExtractors: Record<string, () => Promise<ManagerExtractFn>> 
     const { extractPackage } = await import("renovate/dist/modules/manager/maven/extract.js");
     return (content, packageFile, config) => extractPackage(content, packageFile, config) ?? null;
   },
+  // Reads package.json only; extract-npm.ts picks the parser for npm's other files.
   npm: async () =>
     (await import("renovate/dist/modules/manager/npm/extract/index.js")).extractPackageFile,
 };
+
+/** The parsers behind upstream's npm `extractAllPackageFiles`, all in npm's lazy chunk. */
+export async function loadNpmFileParsers() {
+  const [index, pnpm, yarn, packageFile, schema, yaml] = await Promise.all([
+    import("renovate/dist/modules/manager/npm/extract/index.js"),
+    import("renovate/dist/modules/manager/npm/extract/pnpm.js"),
+    import("renovate/dist/modules/manager/npm/extract/yarn.js"),
+    import("renovate/dist/modules/manager/npm/extract/common/package-file.js"),
+    import("renovate/dist/modules/manager/npm/schema.js"),
+    import("renovate/dist/util/yaml.js"),
+  ]);
+  return {
+    extractPackageFile: index.extractPackageFile,
+    extractPnpmWorkspaceFile: pnpm.extractPnpmWorkspaceFile,
+    extractYarnCatalogs: yarn.extractYarnCatalogs,
+    hasPackageManager: packageFile.hasPackageManager,
+    PnpmWorkspaceFile: schema.PnpmWorkspaceFile,
+    YarnConfig: schema.YarnConfig,
+    parseSingleYaml: yaml.parseSingleYaml,
+  };
+}
