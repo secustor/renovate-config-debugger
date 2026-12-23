@@ -132,13 +132,16 @@ membership is by `groupName` as the rules resolved it: branch splitting
 (`separateMajorMinor`, custom `branchName` templates) is not modeled. For
 per-update rule evidence, go back to `simulate`, one dep at a time.
 
-`extract_deps` is the one tool besides `get_option_docs` that takes no `runId`:
-pass a manifest's filename and its contents and it returns the rows Renovate's
-own managers extract (`depName`, `currentValue`, `datasource`, `depType`),
-`simulate`-shaped, so they feed straight into `simulate` or `simulate_group`.
-The filename is what drives manager matching, and several managers can claim one
-name (`pyproject.toml`) — with no `manager` every claimant runs; `manager`
-forces one.
+`extract_deps` takes a manifest's filename and its contents and returns the rows
+Renovate's own managers extract. The filename drives manager matching, and
+several managers can claim one name (`pyproject.toml`); read `supersededBy`,
+because Renovate drops the rows of a superseded section. Pass a row's `dep`
+object to `simulate` or `simulate_group`. `runId` is optional: with it, the
+config of that run decides which managers read the file (`enabledManagers`,
+`managerFilePatterns`, `ignorePaths`, `customManagers`), and `claims` says why a
+manager did not run. Use it to prove a custom manager or a changed file pattern;
+`customManager` tries one inline block without a run. Every answer covers
+extraction only, not the lookup or the write-back to the file.
 
 `explain_message` says so plainly when it has no translation for a message —
 `translationKnown: false` plus a note — instead of quietly echoing the raw
@@ -167,11 +170,9 @@ stage fails:
   version.
 - **The row is clean.** `simulate` it, then suspect the lookup (next section).
 
-If the tool answers `unsupported-manager`, call the cause unverified; an empty
-or refused result is not evidence. For `pnpm-workspace.yaml` and `.yarnrc.yml`,
-`no-deps` can mean that this tool did not read the file. When poetry and pep621
-both claim a `pyproject.toml`, Renovate keeps the poetry rows and drops the
-pep621 ones, unless pep621 has its own lock file.
+If the tool answers `unsupported-manager`, call the cause unverified; a refused
+result is not evidence. `unreadKeys` names the top-level keys of a file that
+Renovate does not read at all.
 
 ### When a newer release exists but no update, or the new value is wrong
 
@@ -262,7 +263,8 @@ Renovate ships no per-option version history at all — neither `docs` nor
 `get_option_docs` can tell you when an option appeared or last changed.
 `docs <substring> --search` lists the options whose name matches, for when you
 have the concept and not the spelling. `extract` is `extract_deps`'s answer:
-point it at a manifest and it prints the rows Renovate's managers extract.
+point it at a manifest and it prints the rows Renovate's managers extract; add
+`--config renovate.json` to run that config's own managers.
 
 `validate` exits **2** when Renovate would refuse the config and **1** on an
 infrastructure error, so it works as a check in CI or a hook without a wrapper.
