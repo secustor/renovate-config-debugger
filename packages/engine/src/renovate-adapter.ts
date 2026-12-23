@@ -59,7 +59,9 @@ export { classifyRelease } from "renovate/dist/workers/repository/process/lookup
 // The lookup's steps after the registry answered (check-versions.ts). Leaf modules:
 // `lookup/index.js` itself would pull in every datasource and manager.
 export { getManagerConfig } from "renovate/dist/config/index.js";
-export { applyPackageRules } from "renovate/dist/util/package-rules/index.js";
+/** Lazy, so that the slugify it imports stays out of the app's engine chunk. */
+export const loadApplyPackageRules = async () =>
+  (await import("renovate/dist/util/package-rules/index.js")).applyPackageRules;
 export { regEx } from "renovate/dist/util/regex.js";
 export { getRegexPredicate } from "renovate/dist/util/string-match.js";
 export { getBucket } from "renovate/dist/workers/repository/process/lookup/bucket.js";

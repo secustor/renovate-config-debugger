@@ -118,6 +118,11 @@ describe("checkVersions (shimmed)", () => {
     expect(result.candidates).toEqual([]);
   });
 
+  it("says which candidate it took as the current version of a range", async () => {
+    const { notes } = await check({}, { ...NPM, currentValue: "^1.0.0" }, "1.2.0", "2.0.0");
+    expect(notes).toEqual([expect.stringContaining("takes 1.2.0 as the current one")]);
+  });
+
   it("resolves a range from the currentVersion the caller names", async () => {
     const dep = { ...NPM, currentValue: "^1.0.0", currentVersion: "1.0.0" };
     const result = await check({}, dep, "2.0.0");

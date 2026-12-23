@@ -23,6 +23,7 @@
         ],
         "executionMode": "update",
         "fileFilters": [
+          "packages/engine/src/datasource-versioning.generated.ts",
           "packages/engine/src/registry-names.generated.ts",
           "packages/engine/test/__snapshots__/**"
         ]

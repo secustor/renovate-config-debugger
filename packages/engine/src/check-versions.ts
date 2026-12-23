@@ -286,6 +286,17 @@ class Lookup {
         `the current version "${found}" is not a version for the ${this.options.versioning} versioning (skipReason: invalid-version)`,
       );
     }
+    if (
+      lockedVersion === undefined &&
+      compareValue !== undefined &&
+      !api.isVersion(compareValue) &&
+      releases.some(({ version, supplied }) => version === found && supplied !== undefined)
+    ) {
+      this.notes.push(
+        `"${compareValue}" is a range, and of the versions known here Renovate takes ${found} as the current one. ` +
+          "With other releases in the range, or a lockedVersion, it can be another version",
+      );
+    }
     return found;
   }
 

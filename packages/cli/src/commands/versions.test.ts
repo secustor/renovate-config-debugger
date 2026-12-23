@@ -38,8 +38,10 @@ describe("versions", () => {
   });
 
   test("says why there was no lookup", async () => {
-    const run = await runCli([...COMMAND, "--candidates", "18.0.0"]);
-    expect(run.stdout).toContain('The lookup stops: no known version satisfies "17.*"');
+    const dep = '{"depName":"a","manager":"npm","datasource":"npm","currentValue":"^17.0.0"}';
+    const args = ["versions", fixture("clean.json"), "--dep", dep, "--candidates", "18.0.0"];
+    const run = await runCli(args);
+    expect(run.stdout).toContain('The lookup stops: no known version satisfies "^17.0.0"');
   });
 
   test("needs candidates", async () => {

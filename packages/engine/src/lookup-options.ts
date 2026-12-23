@@ -2,7 +2,7 @@ import { DATASOURCE_VERSIONING } from "./datasource-versioning.generated";
 import { isNonEmptyString, isNullOrUndefined, isPlainObject, isString, ownValue } from "./is";
 import { jsonEqual, jsonText } from "./json";
 import { listDatasourceNames, listManagerNames } from "./registries";
-import { applyPackageRules, getManagerConfig, mergeChildConfig } from "./renovate-adapter";
+import { getManagerConfig, loadApplyPackageRules, mergeChildConfig } from "./renovate-adapter";
 import type { DependencyDescriptor } from "./simulate-package-rules";
 
 /**
@@ -58,6 +58,11 @@ export interface LookupOptions {
   versioning: string;
   versioningSource: VersioningSource;
   notes: string[];
+}
+
+async function applyPackageRules(config: LookupConfig, stage: string): Promise<LookupConfig> {
+  const apply = await loadApplyPackageRules();
+  return apply(config, stage);
 }
 
 function rulesOf(config: LookupConfig): LookupConfig[] {

@@ -2,11 +2,11 @@ import { ruleTester } from "../rule-tester.ts";
 import rule from "./complete-enumeration-restatement.ts";
 
 // The registries are scraped from the real tree, so these cases spell the real
-// members: twelve `rcd` commands, seven results-tab ids. A member added to
+// members: thirteen `rcd` commands, seven results-tab ids. A member added to
 // either enumeration turns the "complete" cases below into the very drift the
 // rule reports, which is the intended way for this spec to fail.
 const ALL_COMMANDS =
-  '["compare", "digest", "docs", "extract", "group", "mcp", "provenance", "resolved", "run", "simulate", "tree", "validate"]';
+  '["compare", "digest", "docs", "extract", "group", "mcp", "provenance", "resolved", "run", "simulate", "tree", "validate", "versions"]';
 const ALL_TABS = '["overview", "tests", "pipeline", "presets", "effective", "deps", "problems"]';
 
 ruleTester.run("complete-enumeration-restatement", rule, {
@@ -63,7 +63,7 @@ ruleTester.run("complete-enumeration-restatement", rule, {
     // a single missing member is the whole defect — the drift is always one id
     // at a time, and the rule fires on the first one
     {
-      code: 'const commands = ["compare", "digest", "docs", "extract", "group", "mcp", "provenance", "resolved", "run", "simulate", "tree"];',
+      code: 'const commands = ["compare", "digest", "docs", "extract", "group", "mcp", "provenance", "resolved", "run", "simulate", "tree", "validate"];',
       errors: [{ messageId: "iterateTheEnumeration" }],
     },
     // the smallest restatement the rule sees at all
