@@ -242,8 +242,10 @@ Never hand over a config change on the strength of reading it. The oracle:
 
 1. `run_config` the current config → `runIdBefore`.
 2. Write the edit with your own file-editing tools.
-3. `run_config` the edited config → `runIdAfter`. If `accepted` is false, the
-   edit is wrong; fix it before going further.
+3. Read the file back and `run_config` exactly that text → `runIdAfter`. If
+   `accepted` is false, the edit is wrong; fix it before going further. After
+   any later edit, read and run it again: a lost space in a template or regex
+   is still valid config, so nothing else reports it.
 4. `compare_simulations({runId: runIdBefore, runIdB: runIdAfter, dep})` with a
    dependency that represents the case you care about.
 
