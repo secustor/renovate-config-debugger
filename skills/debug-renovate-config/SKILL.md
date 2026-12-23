@@ -1,6 +1,6 @@
 ---
 name: debug-renovate-config
-description: Answers questions about a Renovate configuration by resolving it with Renovate's own code — what `extends` expanded into, which layer set an option, whether Renovate would accept the config, and whether a proposed edit changes which packageRules fire. Use when reading, writing, reviewing or troubleshooting renovate.json / .renovaterc / a `renovate` block, when a Renovate PR grouped or ignored something unexpectedly, or before proposing a config change.
+description: Answers questions about a Renovate configuration by resolving it with Renovate's own code — what `extends` expanded into, which layer set an option, whether Renovate would accept the config, and whether a proposed edit changes which packageRules fire. Use when reading, writing, reviewing or troubleshooting renovate.json / .renovaterc / a `renovate` block, when a Renovate PR grouped or ignored something unexpectedly, or before proposing a config change. Also use when the user pastes a Renovate debug log, a failed lock file or artifact update, or a Dependency Dashboard warning ("Failed to look up … no-result", "external-host-error", a 429 or 403 from a registry), or asks why release notes are missing or why no update is offered for an outdated package.
 ---
 
 # Debugging a Renovate config
@@ -13,6 +13,44 @@ config and read the answer.
 
 The tools below (MCP server `rcd`) run **Renovate's own config code** against a
 pinned Renovate version, so what they report is what the bot would do.
+
+## Before the loop: what can these tools answer?
+
+1. **Classify the question.**
+   - _Which rule, preset or value applies?_ → `run_config`, `get_provenance`,
+     `simulate`.
+   - _Is the file or dependency found at all?_ → `extract_deps` on the real
+     file first.
+   - _Lookup results, `lockedVersion`, release notes, lock file or artifact
+     errors, branch or PR creation, platform behaviour?_ → these tools run none
+     of it. Use `run_config` once to rule out config causes (`enabled`,
+     `schedule`, limits, `recreateWhen`, `rangeStrategy`, `versioning`,
+     `constraints`, `registryUrls`), then reason from the user's log, lock file
+     and `get_option_docs`.
+2. **Compare versions.** `run_config` returns `renovateVersion`. If the user's
+   version is older and an error, warning or extraction result does not
+   reproduce here, it was probably fixed later: say so first, recommend the
+   upgrade, keep the config, and label it an inference. This does not hold for
+   the third class above, which never reproduces here. If it worked before a
+   Renovate update, call it a likely regression; pinning the last working
+   version is the temporary alternative. Do not swap a rejected value for one
+   that means something else.
+3. **Do not use what the user's version may lack.** Do not extend a preset or
+   set an option that you know only from this version. Copy the preset's rule
+   body (`get_preset_node`) into `packageRules`, name the preset that replaces
+   it after an upgrade, and state the risk in the first paragraph. Never say
+   when something was added without evidence.
+4. **"This is not your config" is a valid answer.** So are: no option exists;
+   this looks like a Renovate or platform defect; a newer version fixes it; only
+   the operator of the runner (Mend, for the hosted app) can change it, because
+   the option is `globalOnly`. Say it in the first sentence. Then still look for
+   a config workaround (a scoped rule, a custom manager, another datasource) and
+   name its side effect. Never invent an option.
+5. **Name a cause.** Give the most specific cause the user's files support,
+   marked as an inference. Do not stop at "I could not determine this".
+6. **Do not search the disk for Renovate's source.** It is not installed with
+   this plugin; look only if the workspace has `node_modules/renovate`. Mark
+   runtime claims you cannot support as unverified.
 
 ## The loop
 
@@ -109,6 +147,55 @@ answer. When it does know a message, including warnings like the
 `group:`-preset one, it increasingly ships a concrete fix alongside the
 explanation, not just prose.
 
+### When Renovate never proposes a dependency
+
+Run `extract_deps` on the real file before looking at rules, then say which
+stage fails:
+
+- **No manager matches the path, or the manager is off.** azure-pipelines,
+  git-submodules, nix and pre-commit are disabled by default: set
+  `enabled: true` in that manager's block. argocd, cdnurl, crossplane,
+  glasskube, helmsman, kubernetes, ocb, pep723, pip-compile, sveltos and tekton
+  match no file until you set `managerFilePatterns` (appended to the defaults).
+- **The manager reads the file but the entry is missing.** That is a manager
+  gap. `packageRules`, `rangeStrategy`, `constraints` and `ignoreDeps` act
+  after extraction and cannot create a dependency. Start with "Renovate's
+  <manager> manager does not extract <X>; no config option enables it", then
+  offer a workaround with its cost.
+- **The row has a `skipReason`.** Name it. `unknown-registry` can be fixed with
+  `registryUrls` or `registryAliases`, `unversioned-reference` by adding a
+  version.
+- **The row is clean.** `simulate` it, then suspect the lookup (next section).
+
+If the tool answers `unsupported-manager`, call the cause unverified; an empty
+or refused result is not evidence. For `pnpm-workspace.yaml` and `.yarnrc.yml`,
+`no-deps` can mean that this tool did not read the file. When poetry and pep621
+both claim a `pyproject.toml`, Renovate keeps the poetry rows and drops the
+pep621 ones, unless pep621 has its own lock file.
+
+### When a newer release exists but no update, or the new value is wrong
+
+These tools do not run the lookup, so walk the candidate version through it:
+
+1. Get `versioning`, `versionCompatibility`, `extractVersion`,
+   `allowedVersions`, `ignoreUnstable` and `rangeStrategy` from `extract_deps`
+   plus `simulate`.
+2. Renovate drops a release at the first of these that fails: `extractVersion`
+   matches; the `versionCompatibility` part is equal; the versioning accepts
+   the version; `constraintsFiltering`, if `strict`; newer than the current
+   version; not deprecated (`ignoreDeprecated`); within `maxMajorIncrement`
+   (500); inside `allowedVersions`; not above the registry's `latest` tag
+   (`respectLatest`); stable (`ignoreUnstable`); compatible per the versioning
+   itself. `minimumReleaseAge` can then still hold it back.
+3. In a log, `updates: []` next to a `currentVersion` means the lookup worked,
+   but every release was filtered or the new value equals the current one. A
+   right `newVersion` with a wrong `newValue` comes from the versioning module,
+   as does "Unexpected downgrade detected: skipping".
+4. If the options are sensible and the module still misreads or miswrites the
+   version, say first: "This is a Renovate defect in the <name> versioning, not
+   a mistake in your config." Then offer a scoped workaround and name what it
+   gives up. Known cases: [versioning-defects.md](reference/versioning-defects.md).
+
 ### 4. Proposing an edit: prove it
 
 Never hand over a config change on the strength of reading it. The oracle:
@@ -127,6 +214,19 @@ plain-language net-effect summary — quote that one-liner rather than
 paraphrasing the arrays yourself; when you need to go further,
 `behaviorOnlyInA` / `behaviorOnlyInB` and `configDelta` are the evidence
 underneath it.
+
+**A changed value does not prove that Renovate uses the option.** The comparison
+shows that a value is set, nothing more. Before writing the edit:
+
+- If the option's `supportedManagers` does not list the manager, do not assume
+  that it works. The list can be incomplete, so read the docs text and look for
+  a sibling option (`search: true` matches names only; also try the plural and
+  related words). If the manager is listed, still check that the option does
+  this for it.
+- If the config already uses an option for this purpose, extend it. Do not
+  replace it with `postUpgradeTasks`, or anything else that needs self-hosted
+  config, unless nothing else works.
+- If no option is known to work, say so instead of writing a speculative edit.
 
 For `simulate` and `compare_simulations`, set the dependency fields the rules
 actually match on (`depName`, `packageName`, `datasource`, `manager`,
