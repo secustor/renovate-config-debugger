@@ -564,6 +564,8 @@ protocol to stdout, so point any MCP-capable client at it as a stdio server.
 `extract` is `extract_deps` there: the one tool besides `get_option_docs` that
 takes no `runId` — a filename plus the file's contents in, the dependencies
 Renovate would extract out, shaped to feed straight into `simulate`.
+`explain_message` has no subcommand: it explains a validator message, or a known
+line from Renovate's runtime log.
 It speaks the 2026-07-28 protocol and the legacy 2025-era `initialize`
 handshake, chosen per connection.
 

@@ -1652,6 +1652,15 @@ describe("explain_message and get_option_docs", () => {
     ).rejects.toThrow(/carries the run's own topic/);
   });
 
+  test("a runtime log line is explained as one, an unknown line as neither", async () => {
+    const known = await call("explain_message", {
+      message: "External host error causing abort - skipping",
+    });
+    expect(known).toMatchObject({ topic: "Runtime log", configCanFix: "sometimes" });
+    const unknown = await call("explain_message", { message: "Something nobody wrote" });
+    expect(unknown).toMatchObject({ topic: null, translationKnown: false });
+  });
+
   test("option docs are for the pinned Renovate, and misses point at search", async () => {
     const doc = (await call("get_option_docs", { name: "packageRules" })) as {
       name: string;
