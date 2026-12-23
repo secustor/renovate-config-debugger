@@ -41,6 +41,7 @@ import { COMPARE_DETAIL, SIMULATE_DETAIL, simulationPayload } from "../projectio
 import { entryView, indexView } from "../projections/provenance";
 import { RULE_DIGEST_PLANS } from "../projections/rule-provenance";
 import { askCompare } from "../questions/compare";
+import { askDatasourceFacts } from "../questions/datasource-facts";
 import { datasourceNameNotes } from "../questions/datasource-names";
 import { finishDescriptor } from "../questions/dependency";
 import { askExtraction } from "../questions/extract";
@@ -1242,6 +1243,30 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
         placement: collapseManagers(doc.placement),
       };
     }, HINTS.optionDocs),
+  );
+
+  server.registerTool(
+    "get_datasource_facts",
+    {
+      title: "What can this datasource deliver?",
+      description:
+        `Facts about one Renovate datasource, read from the pinned version's code (${renovateVersion}): ` +
+        "whether releases carry timestamps (`minimumReleaseAge` needs them), whether OSV or " +
+        "GitHub vulnerability alerts can cover it (`osvEcosystem`, `githubAlertEcosystem`; null " +
+        "means no), whether it returns a `sourceUrl`, its default registries and " +
+        "`registryStrategy`, whether `registryUrls` works (`customRegistryUrls`), its default " +
+        "versioning, and `digests`. `depends` comes with a note that says on what. It states " +
+        "what the code supports, not what a given registry really returns. An unknown name is " +
+        "an error that lists the closest or all names.",
+      annotations: HELD_RUN_ANNOTATIONS,
+      inputSchema: z.strictObject({
+        datasource: z.string().describe("For example `docker`, `java-version` or `custom.mine`."),
+      }),
+    },
+    answer(async ({ datasource }) => ({
+      renovateVersion,
+      ...(await askDatasourceFacts(datasource)),
+    })),
   );
 
   server.registerTool(

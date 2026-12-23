@@ -1,9 +1,12 @@
 import { optionsSourceUrl, renovateVersion } from "@renovate-config-debugger/engine";
+import { isString } from "@renovate-config-debugger/engine/is";
 import { boolOption, outputFormat } from "../args";
 import type { Command } from "../command";
 import { CliError, EXIT_OK } from "../io";
+import { jsonLiteral } from "@renovate-config-debugger/engine/json";
 import { emitJson, emitLines } from "../output";
 import { optionDocLines } from "../projections/option-doc";
+import { askDatasourceFacts } from "../questions/datasource-facts";
 import { askOptionDocs } from "../questions/option-docs";
 import { rejectExtraPositionals } from "../run-input";
 
@@ -14,7 +17,7 @@ import { rejectExtraPositionals } from "../run-input";
 export const docsCommand: Command = {
   name: "docs",
   summary: "what does this Renovate option mean? (for the pinned version)",
-  usage: ["docs <option> [--full]", "docs <substring> --search"],
+  usage: ["docs <option> [--full]", "docs <text> --search", "docs <name> --datasource"],
   details: [
     `Every answer is Renovate ${renovateVersion}'s own option table: type, default, allowed`,
     'values, where the option may appear (including "anywhere"), glob/regex and templating',
@@ -25,13 +28,28 @@ export const docsCommand: Command = {
     "Renovate ships no per-option version history, so this cannot tell you when an option was",
     "added, changed or last worked differently — only what it means in the pinned version.",
   ],
-  options: ["search", "full", "format"],
+  options: ["search", "full", "datasource", "format"],
   async run(args, io) {
     const format = outputFormat(args);
     rejectExtraPositionals(args, "docs", 0);
     const query = args.positionals[0];
     if (!query) {
       throw new CliError("name an option, e.g. `rcd docs packageRules`");
+    }
+    if (boolOption(args, "datasource")) {
+      const facts = await askDatasourceFacts(query);
+      if (format === "json") {
+        emitJson(io, { renovateVersion, ...facts });
+      } else {
+        emitLines(io, [
+          `${query} (datasource) — Renovate ${renovateVersion}`,
+          "",
+          ...Object.entries(facts)
+            .filter(([key]) => key !== "datasource")
+            .map(([key, value]) => `${key}: ${isString(value) ? value : jsonLiteral(value)}`),
+        ]);
+      }
+      return EXIT_OK;
     }
     const answer = await askOptionDocs({
       name: query,

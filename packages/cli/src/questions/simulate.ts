@@ -5,6 +5,7 @@ import {
 } from "@renovate-config-debugger/engine";
 import { CliError } from "../io";
 import type { RunTransport } from "../run-input";
+import { datasourceLimitNotes } from "./datasource-facts";
 import { dependencyDatasourceNotes } from "./datasource-names";
 
 /**
@@ -42,8 +43,17 @@ export interface SimulationQuestion {
 export async function askSimulation(question: SimulationQuestion): Promise<SimulationResult> {
   const config = requireFinalConfig(question.finalConfig, question.transport);
   const result = await simulatePackageRules({ config, dep: question.dep }, question.signal);
+  const { finalDependencyConfig } = result;
   return {
     ...result,
-    notes: [...result.notes, ...dependencyDatasourceNotes(question.dep.datasource)],
+    notes: [
+      ...result.notes,
+      ...dependencyDatasourceNotes(question.dep.datasource),
+      // A rule's `overrideDatasource` decides which datasource is looked up.
+      ...(await datasourceLimitNotes(
+        finalDependencyConfig.datasource ?? question.dep.datasource,
+        finalDependencyConfig,
+      )),
+    ],
   };
 }
