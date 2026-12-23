@@ -16,6 +16,7 @@ import {
 } from "@renovate-config-debugger/engine";
 import { isPlainObject, isTruthy } from "@renovate-config-debugger/engine/is";
 import { jsonText } from "@renovate-config-debugger/engine/json";
+import { NODE_MANAGERS } from "@renovate-config-debugger/engine/node-managers";
 import { CliError } from "../io";
 import {
   customSectionNotes,
@@ -202,6 +203,7 @@ async function runBuiltIn(scope: Scope, manager: string): Promise<ExtractSection
       content,
       supportFiles: [...files],
       manager,
+      extraManagers: NODE_MANAGERS,
       ...(config === undefined ? {} : { config: managerExtractConfig(config, manager) }),
     },
     signal,
@@ -254,7 +256,7 @@ async function inOrder(
 }
 
 function isExtractable(manager: string): boolean {
-  return EXTRACTABLE_MANAGERS.includes(manager);
+  return EXTRACTABLE_MANAGERS.includes(manager) || Object.hasOwn(NODE_MANAGERS.file, manager);
 }
 
 /** No config: the default patterns pick the managers. */

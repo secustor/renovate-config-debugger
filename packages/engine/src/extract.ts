@@ -30,6 +30,7 @@ import {
   type CustomManagerType,
   getMatchingFiles,
   managerDefaultConfigs,
+  type ManagerExtractFn,
   managerExtractors,
   memCache,
   type PackageDependency,
@@ -45,6 +46,12 @@ export interface ExtractFile {
   content: string;
 }
 
+/** Managers a caller adds to the browser set; see node-managers.ts. */
+export interface ExtraManagers {
+  /** Upstream's `extractPackageFile`, one file per call. */
+  file: Readonly<Record<string, () => Promise<ManagerExtractFn>>>;
+}
+
 export interface ExtractRequest extends ExtractFile {
   /**
    * Sibling/support files some managers read during extraction. Present if
@@ -57,6 +64,7 @@ export interface ExtractRequest extends ExtractFile {
   /** What the extractor reads its options from (`registryAliases`, `npmrc`, …):
    *  see `managerExtractConfig`. Defaults to Renovate's defaults. */
   config?: Record<string, unknown>;
+  extraManagers?: ExtraManagers;
 }
 
 export type ExtractedDependency = PackageDependency & {
@@ -458,7 +466,12 @@ async function runExtract(request: ExtractRequest): Promise<ExtractOutcome> {
   // `request.manager` success path skips it entirely.
   let matchedCache: string[] | null = null;
   const matched = (): string[] => (matchedCache ??= matchManagersForFile(request.fileName));
-  const manager = request.manager ?? matched().find((m) => m in managerExtractors);
+  const extra = request.extraManagers;
+  // Own-key only: a caller-supplied `constructor`/`__proto__` must report "not
+  // supported" rather than reach a prototype member and throw.
+  const extractorOf = (name: string) =>
+    ownValue(extra?.file ?? {}, name) ?? ownValue(managerExtractors, name);
+  const manager = request.manager ?? matched().find((m) => extractorOf(m) !== undefined);
   if (manager === undefined) {
     return matched().length === 0
       ? {
@@ -476,9 +489,7 @@ async function runExtract(request: ExtractRequest): Promise<ExtractOutcome> {
             "not supported in the browser engine",
         };
   }
-  // Own-key only: a caller-supplied `constructor`/`__proto__` must report "not
-  // supported" rather than reach a prototype member and throw.
-  const loadExtractor = ownValue(managerExtractors, manager);
+  const loadExtractor = extractorOf(manager);
   if (loadExtractor === undefined) {
     return {
       ok: false,

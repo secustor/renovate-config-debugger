@@ -1,0 +1,35 @@
+{
+  "manager": "gleam",
+  "fileName": "gleam.toml",
+  "deps": [
+    {
+      "depName": "gleam_stdlib",
+      "depType": "dependencies",
+      "datasource": "hex",
+      "currentValue": ">= 0.34.0 and < 2.0.0",
+      "lockedVersion": "0.40.0"
+    },
+    {
+      "depName": "lustre",
+      "depType": "dependencies",
+      "datasource": "hex",
+      "currentValue": "~> 4.0"
+    },
+    {
+      "depName": "local",
+      "depType": "dependencies",
+      "datasource": "hex",
+      "skipReason": "path-dependency"
+    },
+    {
+      "depName": "gleeunit",
+      "depType": "devDependencies",
+      "datasource": "hex",
+      "currentValue": ">= 1.0.0 and < 2.0.0",
+      "lockedVersion": "1.2.0"
+    }
+  ],
+  "lockFiles": [
+    "manifest.toml"
+  ]
+}

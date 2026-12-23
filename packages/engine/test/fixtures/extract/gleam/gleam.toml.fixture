@@ -1,0 +1,10 @@
+name = "app"
+version = "1.0.0"
+
+[dependencies]
+gleam_stdlib = ">= 0.34.0 and < 2.0.0"
+lustre = { version = "~> 4.0" }
+local = { path = "../local" }
+
+[dev-dependencies]
+gleeunit = ">= 1.0.0 and < 2.0.0"

@@ -1859,6 +1859,23 @@ describe("extract_deps", () => {
       expect(report.results[0]?.notes?.join()).toContain("Because of package-lock.json");
     });
 
+    test("runs managers the browser set lacks, with their lock file", async () => {
+      const report = (await call("extract_deps", {
+        fileName: "gleam.toml",
+        content: 'name = "app"\n[dependencies]\ngleam_stdlib = "~> 0.34"\n',
+        files: [
+          {
+            fileName: "manifest.toml",
+            content:
+              'packages = [{ name = "gleam_stdlib", version = "0.34.5", requirements = [] }]',
+          },
+        ],
+      })) as { results: { manager: string; file: { deps: { dep: unknown }[] } }[] };
+      expect(report.results).toMatchObject([
+        { manager: "gleam", file: { deps: [{ dep: { lockedVersion: "0.34.5" } }] } },
+      ]);
+    });
+
     test("names a file that nothing looked at, and refuses one passed twice", async () => {
       const file = { fileName: "docs/.npmrc", content: "registry=https://r.example.com/" };
       const args = { fileName: "package.json", content: PACKAGE_JSON };

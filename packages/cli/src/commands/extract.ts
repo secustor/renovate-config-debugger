@@ -121,8 +121,8 @@ export const extractCommand: Command = {
     "(it can decide which manager keeps its rows, and give `lockedVersion`) or one",
     "that sets registries (.npmrc, .cargo/config.toml, NuGet.config).",
     "",
-    "Only the curated manager set the browser engine ships runs here; a matched",
-    "manager outside it reports an honest 'not supported' rather than a guess.",
+    "Not every manager of Renovate runs here; a matched one that does not reports",
+    "an honest 'not supported' rather than a guess.",
   ],
   options: ["file", "config", "manager", "format"],
   async run(args, io) {

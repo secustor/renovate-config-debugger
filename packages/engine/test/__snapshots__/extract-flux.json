@@ -1,0 +1,20 @@
+{
+  "manager": "flux",
+  "fileName": "apps/release.yaml",
+  "deps": [
+    {
+      "depName": "podinfo",
+      "currentValue": "6.5.0",
+      "datasource": "helm",
+      "depType": "HelmChart",
+      "skipReason": "unknown-registry"
+    },
+    {
+      "depName": "tools",
+      "currentValue": "v1.2.3",
+      "datasource": "github-tags",
+      "packageName": "acme/tools",
+      "sourceUrl": "https://github.com/acme/tools"
+    }
+  ]
+}
