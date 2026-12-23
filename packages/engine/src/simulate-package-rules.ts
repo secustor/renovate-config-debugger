@@ -4,6 +4,11 @@ import { jsonEqual, jsonText } from "./json";
 import { snapshot } from "./lib";
 import { enqueueEngineTask } from "./pipeline";
 import {
+  type EffectiveRangeStrategy,
+  effectiveRangeStrategy,
+  effectNotes,
+} from "./simulate-effects";
+import {
   type EvaluationErrorSummary,
   humanFieldList,
   isFailingClause,
@@ -313,6 +318,11 @@ export interface SimulationResult {
    * Empty when no rule matched and nothing was flattened.
    */
   mergeSteps: MergeStep[];
+  /**
+   * What `rangeStrategy` means for this manager: `auto` is `replace` for pep621
+   * and `update-lockfile` for npm. Absent without a built-in manager.
+   */
+  effectiveRangeStrategy?: EffectiveRangeStrategy;
   /** `validateConfig("repo", { packageRules })` output for the rules block. */
   errors: ValidationMessage[];
   warnings: ValidationMessage[];
@@ -1185,6 +1195,9 @@ async function execute(input: SimulationInput): Promise<SimulationResult> {
       );
     }
 
+    notes.push(...effectNotes(finalDependencyConfig, input.dep, trace.steps));
+    const strategy = effectiveRangeStrategy(finalDependencyConfig, input.dep, trace.steps);
+
     return {
       rules,
       // Descriptive, and deliberately computed here rather than per row: the
@@ -1195,6 +1208,7 @@ async function execute(input: SimulationInput): Promise<SimulationResult> {
       finalDependencyConfig,
       flattened,
       mergeSteps: trace.steps,
+      ...(strategy ? { effectiveRangeStrategy: strategy } : {}),
       errors,
       warnings,
       notes,

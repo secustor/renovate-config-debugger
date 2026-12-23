@@ -30,6 +30,7 @@ export {
   type SimulationResult,
   UPDATE_TYPE_KEYS,
 } from "./simulate-package-rules";
+export { notModelledNote } from "./simulate-effects";
 export {
   type EvaluationErrorSummary,
   hasEvaluationError,

@@ -249,6 +249,7 @@ export function simulationPayload(sim: SimulationResult, options: SimulateProjec
     flattened: { ...flattened, merged: collapseDiffs(sim.flattened.merged) },
     finalDependencyConfig: projected.config,
     configView: projected.view,
+    ...(sim.effectiveRangeStrategy ? { effectiveRangeStrategy: sim.effectiveRangeStrategy } : {}),
     // The simulator validates the MERGED array (`validateConfig("repo", {
     // packageRules })`), so a `packageRules[N]` here is a merged index — the
     // link says which rule of the reader's own config that is.

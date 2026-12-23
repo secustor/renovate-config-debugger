@@ -630,3 +630,16 @@ describe("simulate on a rule the tool cannot evaluate", () => {
     expect(run.stdout).toContain("may not reflect a real Renovate run");
   });
 });
+
+test("simulate says which strategy `auto` means and that bun cannot bump the version", async () => {
+  const run = await runCli([
+    "simulate",
+    fixture("later-stages.json"),
+    "--dep",
+    '{"depName":"react","manager":"bun","currentValue":"^17.0.0","newValue":"^18.0.0"}',
+  ]);
+  expect(run.stdout).toContain(
+    "rangeStrategy: `auto` means `update-lockfile` here. bun also reads",
+  );
+  expect(run.stdout).toContain("`bumpVersion` has no effect for bun; use `bumpVersions`");
+});

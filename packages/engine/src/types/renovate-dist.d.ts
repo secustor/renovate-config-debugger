@@ -183,6 +183,59 @@ declare module "renovate/dist/util/template/index.js" {
 declare module "renovate/dist/modules/manager/index.js" {
   export const allManagersList: readonly string[];
   export function get(manager: string, name: string): unknown;
+  export function getRangeStrategy(config: RenovateConfig): string | null;
+}
+
+declare module "renovate/dist/modules/manager/cargo/range.js" {
+  export function getRangeStrategy(config: RenovateConfig): string;
+}
+
+declare module "renovate/dist/modules/manager/circleci/range.js" {
+  export function getRangeStrategy(config: RenovateConfig): string;
+}
+
+declare module "renovate/dist/modules/manager/composer/range.js" {
+  export function getRangeStrategy(config: RenovateConfig): string;
+}
+
+declare module "renovate/dist/modules/manager/conan/range.js" {
+  export function getRangeStrategy(config: RenovateConfig): string;
+}
+
+declare module "renovate/dist/modules/manager/gleam/range.js" {
+  export function getRangeStrategy(config: RenovateConfig): string;
+}
+
+declare module "renovate/dist/modules/manager/julia/range.js" {
+  export function getRangeStrategy(config: RenovateConfig): string;
+}
+
+declare module "renovate/dist/modules/manager/mix/range.js" {
+  export function getRangeStrategy(config: RenovateConfig): string;
+}
+
+declare module "renovate/dist/modules/manager/nix/range.js" {
+  export function getRangeStrategy(config: RenovateConfig): string;
+}
+
+declare module "renovate/dist/modules/manager/npm/range.js" {
+  export function getRangeStrategy(config: RenovateConfig): string;
+}
+
+declare module "renovate/dist/modules/manager/paket/range.js" {
+  export function getRangeStrategy(config: RenovateConfig): string;
+}
+
+declare module "renovate/dist/modules/manager/pep621/range.js" {
+  export function getRangeStrategy(config: RenovateConfig): string;
+}
+
+declare module "renovate/dist/modules/manager/puppet/range.js" {
+  export function getRangeStrategy(config: RenovateConfig): string;
+}
+
+declare module "renovate/dist/modules/manager/swift/range.js" {
+  export function getRangeStrategy(config: RenovateConfig): string;
 }
 
 declare module "renovate/dist/workers/repository/updates/flatten.js" {

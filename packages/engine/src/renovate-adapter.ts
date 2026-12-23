@@ -79,6 +79,44 @@ import {
 } from "renovate/dist/modules/manager/custom/regex/index.js";
 import { extractPackageFile as jsonataExtractPackageFile } from "renovate/dist/modules/manager/custom/jsonata/index.js";
 
+import { getRangeStrategy as cargoRangeStrategy } from "renovate/dist/modules/manager/cargo/range.js";
+import { getRangeStrategy as circleciRangeStrategy } from "renovate/dist/modules/manager/circleci/range.js";
+import { getRangeStrategy as composerRangeStrategy } from "renovate/dist/modules/manager/composer/range.js";
+import { getRangeStrategy as conanRangeStrategy } from "renovate/dist/modules/manager/conan/range.js";
+import { getRangeStrategy as gleamRangeStrategy } from "renovate/dist/modules/manager/gleam/range.js";
+import { getRangeStrategy as juliaRangeStrategy } from "renovate/dist/modules/manager/julia/range.js";
+import { getRangeStrategy as mixRangeStrategy } from "renovate/dist/modules/manager/mix/range.js";
+import { getRangeStrategy as nixRangeStrategy } from "renovate/dist/modules/manager/nix/range.js";
+import { getRangeStrategy as npmRangeStrategy } from "renovate/dist/modules/manager/npm/range.js";
+import { getRangeStrategy as paketRangeStrategy } from "renovate/dist/modules/manager/paket/range.js";
+import { getRangeStrategy as pep621RangeStrategy } from "renovate/dist/modules/manager/pep621/range.js";
+import { getRangeStrategy as puppetRangeStrategy } from "renovate/dist/modules/manager/puppet/range.js";
+import { getRangeStrategy as swiftRangeStrategy } from "renovate/dist/modules/manager/swift/range.js";
+
+type RangeStrategyFn = (config: Record<string, unknown>) => string;
+
+/** Every manager's own `getRangeStrategy`. bun and deno reuse npm's, as
+ *  upstream; haskell-cabal's sits in its index.js, which is not importable. */
+export const managerRangeStrategies: Readonly<Record<string, RangeStrategyFn | undefined>> = {
+  bun: npmRangeStrategy,
+  cargo: cargoRangeStrategy,
+  circleci: circleciRangeStrategy,
+  composer: composerRangeStrategy,
+  conan: conanRangeStrategy,
+  gleam: gleamRangeStrategy,
+  julia: juliaRangeStrategy,
+  mix: mixRangeStrategy,
+  nix: nixRangeStrategy,
+  npm: npmRangeStrategy,
+  paket: paketRangeStrategy,
+  pep621: pep621RangeStrategy,
+  puppet: puppetRangeStrategy,
+  swift: swiftRangeStrategy,
+  deno: npmRangeStrategy,
+  "haskell-cabal": ({ rangeStrategy }) =>
+    rangeStrategy === "auto" ? "widen" : String(rangeStrategy),
+};
+
 type ManagerExtractFn = (
   content: string,
   packageFile: string,
