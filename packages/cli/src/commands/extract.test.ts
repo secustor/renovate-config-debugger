@@ -29,6 +29,22 @@ async function materialize(fixtureName: string, realName: string): Promise<strin
   return path;
 }
 
+/** The first section's notes for a file with throwaway content. */
+async function notesFor(fileName: string, ...flags: string[]): Promise<string> {
+  dir = await mkdtemp(join(tmpdir(), "rcd-extract-"));
+  const path = join(dir, fileName);
+  await writeFile(path, "x", "utf8");
+  const run = await runJson<{ results: { notes?: string[] }[] }>([
+    "extract",
+    path,
+    ...flags,
+    "--format",
+    "json",
+  ]);
+  expect(run.code).toBe(1);
+  return (run.payload.results[0]?.notes ?? []).join("\n");
+}
+
 describe("extract", () => {
   test("auto-matches the manager by filename and reports its deps", async () => {
     const path = await materialize("package.json", "package.json");
@@ -156,6 +172,30 @@ describe("extract", () => {
     expect(run.payload.matchedManagers).toContain("gradle");
     expect(run.payload.results[0]?.ok).toBe(false);
     expect(run.payload.results[0]?.message).toContain("not supported in the browser engine");
+  });
+
+  test("a manager it cannot run says so, and how to get the names instead", async () => {
+    const notes = await notesFor("main.tf");
+    expect(notes).toContain("This tool cannot run terraform; Renovate can.");
+    expect(notes).toContain("LOG_LEVEL=debug renovate --platform=local --dry-run=extract");
+    expect(notes).toContain("gitlab.com/group/name/provider");
+  });
+
+  test.each([
+    ["flake.nix", "nix"],
+    [".gitmodules", "git-submodules"],
+  ])("%s is claimed by a manager that is disabled by default", async (fileName, manager) => {
+    expect(await notesFor(fileName)).toContain(`${manager} is disabled by default`);
+  });
+
+  test("a manager Renovate does not have is not passed off as one it can run", async () => {
+    const notes = await notesFor("main.tf", "--manager", "opentofu");
+    expect(notes).toContain('has no manager named "opentofu"');
+    expect(notes).not.toContain("Renovate can.");
+  });
+
+  test("a custom manager needs its block", async () => {
+    expect(await notesFor("main.tf", "--manager", "regex")).toContain("`customManagers` block");
   });
 
   test("an unreadable file is a clear IO error", async () => {

@@ -514,7 +514,9 @@ with `registryUrlsFrom: "file"`. Credentials are removed from every URL.
 `unreadKeys` lists the file's top-level keys the extractor ignores, such as
 `configDependencies`. A section without rows says why in `reason`: `no-deps`,
 `file-skipped` (malformed, so Renovate goes on without the file),
-`extract-error`, `unsupported-manager` or `no-manager`.
+`extract-error`, `unsupported-manager` or `no-manager`. For a manager that
+cannot run here, such as terraform or gradle, `notes` name the command that lists
+the real dependency names on a clone.
 
 ## Exit codes
 

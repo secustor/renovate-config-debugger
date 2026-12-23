@@ -1221,7 +1221,7 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
         "URL. `manager` forces one: the only door for a " +
         "pattern-less manager (argocd, kubernetes, tekton, pep723, …), and how to pick among " +
         "several claimants. Only the curated manager set the browser engine ships runs here; a " +
-        "matched manager outside it reports an honest 'not supported' rather than a guess, and " +
+        "matched manager outside it reports `unsupported-manager`, with notes on how to get the real names, and " +
         "`matchedManagers` always lists every filename match, extractable or not. The rows are " +
         "`simulate`-shaped: feed one to `simulate` (or several to `simulate_group`) as the " +
         "`dep`s to ask what a run's rules would do with the updates this file implies.",

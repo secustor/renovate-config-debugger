@@ -140,6 +140,11 @@ function customFilePatterns(block: CustomManagerInput): string[] {
   return patterns.filter(isString);
 }
 
+/** Managers a repository has to switch on with `{"<manager>": {"enabled": true}}`. */
+export function isManagerOffByDefault(manager: string): boolean {
+  return ownValue(managerDefaultConfigs, manager)?.defaultConfig.enabled === false;
+}
+
 /**
  * Upstream's cheap path-only step: which managers' `managerFilePatterns`
  * match this path? Iterates the generated default configs (already bundled)
@@ -358,8 +363,7 @@ function stated<T extends object>(fields: T): Partial<T> {
   return Object.fromEntries(
     Object.entries(fields).filter(
       ([, value]) =>
-        !isNullOrUndefined(value) &&
-        (typeof value !== "object" || Object.keys(value).length > 0),
+        !isNullOrUndefined(value) && (typeof value !== "object" || Object.keys(value).length > 0),
     ),
   ) as Partial<T>;
 }

@@ -8,9 +8,11 @@ import { isTruthy } from "@renovate-config-debugger/engine/is";
 import {
   type ExtractSection,
   noRegistryNote,
+  offByDefaultNote,
   packageJsonTakeoverNote,
   supersededNote,
   supersedingNote,
+  unrunnableNotes,
 } from "../projections/extract";
 
 /**
@@ -79,13 +81,14 @@ export async function askExtraction(question: ExtractionQuestion): Promise<Extra
   const run = async (name: string): Promise<ExtractSection> => {
     const outcome = await extractDeps({ fileName, content, manager: name }, signal);
     if (!outcome.ok) {
-      return { manager: name, ...outcome };
+      const why = outcome.reason === "unsupported-manager" ? unrunnableNotes(name) : [];
+      return { manager: name, ...outcome, ...(why.length > 0 ? { notes: why } : {}) };
     }
     const notes = [
       ...(name === "npm" && isPackageJson(fileName)
         ? [packageJsonTakeoverNote(["bun", "deno"])]
         : []),
-      ...[noRegistryNote(outcome.file)].filter(isTruthy),
+      ...[offByDefaultNote(name), noRegistryNote(outcome.file)].filter(isTruthy),
     ];
     return { manager: name, ...outcome, ...(notes.length > 0 ? { notes } : {}) };
   };
@@ -93,10 +96,12 @@ export async function askExtraction(question: ExtractionQuestion): Promise<Extra
   if (manager === undefined && claimants.length === 0) {
     // Nothing matched (`no-manager`) or nothing that did can run
     // (`unsupported-manager`): the engine says which.
+    const outcome = await extractDeps({ fileName, content }, signal);
+    const notes = matchedManagers.flatMap(unrunnableNotes);
     return {
       fileName,
       matchedManagers,
-      results: [await extractDeps({ fileName, content }, signal)],
+      results: [{ ...outcome, ...(notes.length > 0 ? { notes } : {}) }],
     };
   }
   // A forced manager's superseders run too: whether its rows survive depends on them.

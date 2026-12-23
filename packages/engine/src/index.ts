@@ -13,6 +13,7 @@ export {
   type ExtractFile,
   type ExtractOutcome,
   type ExtractRequest,
+  isManagerOffByDefault,
   matchExtractableManagers,
   matchManagersForFile,
   SUPERSEDES_MANAGERS,

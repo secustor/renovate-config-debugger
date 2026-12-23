@@ -1,4 +1,11 @@
-import type { ExtractedPackageFile, ExtractOutcome } from "@renovate-config-debugger/engine";
+import {
+  type ExtractedPackageFile,
+  type ExtractOutcome,
+  isManagerOffByDefault,
+  listManagerNames,
+  renovateVersion,
+} from "@renovate-config-debugger/engine";
+import { isTruthy } from "@renovate-config-debugger/engine/is";
 
 /** What an extraction result means for a real run, in words the row data does not carry. */
 
@@ -72,4 +79,40 @@ export function noRegistryNote(file: ExtractedPackageFile): string | undefined {
     ? undefined
     : `No registry found in this file. ${others} can set one for Renovate too, but this tool did ` +
         "not read them.";
+}
+
+/** A manager Renovate runs only after the repository switches it on. */
+export function offByDefaultNote(manager: string): string | undefined {
+  return isManagerOffByDefault(manager)
+    ? `${manager} is disabled by default: Renovate runs it only with ` +
+        `\`{"${manager}": {"enabled": true}}\` in the config.`
+    : undefined;
+}
+
+/** Facts that replace a guess about a manager this tool cannot run. */
+const UNRUNNABLE_HINTS: Readonly<Record<string, string>> = {
+  terraform:
+    "For a module from a registry, depName is the whole `source`, its host included " +
+    "(`gitlab.com/group/name/provider`), and registryUrls is `https://<host>`. Modules from git " +
+    "and providers are named differently.",
+};
+
+/** What to do about a manager that claims the file, or was asked for, but cannot run here. */
+export function unrunnableNotes(manager: string): string[] {
+  if (manager === "regex" || manager === "jsonata" || manager.startsWith("custom.")) {
+    return [
+      "A custom manager runs only with its `customManagers` block, and this call has no config " +
+        "to take one from.",
+    ];
+  }
+  if (!listManagerNames().includes(manager)) {
+    return [`Renovate ${renovateVersion} has no manager named "${manager}".`];
+  }
+  return [
+    `This tool cannot run ${manager}; Renovate can. depName, packageName and registryUrls are ` +
+      "unknown here, so do not write a name matcher from a guess. On a clone, this lists them: " +
+      "`LOG_LEVEL=debug renovate --platform=local --dry-run=extract`. If the user runs an older " +
+      `version than ${renovateVersion}, a newer release may already have fixed the problem.`,
+    ...[UNRUNNABLE_HINTS[manager], offByDefaultNote(manager)].filter(isTruthy),
+  ];
 }
