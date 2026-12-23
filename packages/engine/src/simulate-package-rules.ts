@@ -617,6 +617,26 @@ export function diffKeys(
   return merged;
 }
 
+type RulesValidation = Awaited<ReturnType<typeof validateConfig>>;
+
+/** Validation dominates a simulation's cost and depends only on the rules, so
+ *  it runs once per array. Callers must not mutate a config they simulate. */
+const rulesValidations = new WeakMap<object, RulesValidation>();
+
+async function validateRules(packageRules: unknown): Promise<RulesValidation> {
+  // A malformed (non-array) value may be a primitive, which a WeakMap rejects.
+  const cacheKey = Array.isArray(packageRules) ? packageRules : undefined;
+  const cached = cacheKey && rulesValidations.get(cacheKey);
+  if (cached) {
+    return cached;
+  }
+  const validation = await validateConfig("repo", { packageRules });
+  if (cacheKey) {
+    rulesValidations.set(cacheKey, validation);
+  }
+  return validation;
+}
+
 async function execute(input: SimulationInput): Promise<SimulationResult> {
   if (MATCHER_TABLE.length !== packageRuleMatchers.length) {
     throw new Error(
@@ -639,9 +659,7 @@ async function execute(input: SimulationInput): Promise<SimulationResult> {
     const errors: ValidationMessage[] = [];
     const warnings: ValidationMessage[] = [];
     if (input.config.packageRules !== undefined) {
-      const validation = await validateConfig("repo", {
-        packageRules: input.config.packageRules,
-      });
+      const validation = await validateRules(input.config.packageRules);
       errors.push(...validation.errors);
       warnings.push(...validation.warnings);
     }

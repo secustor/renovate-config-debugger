@@ -20,6 +20,18 @@ describe("shimmed pipeline matches golden snapshots", () => {
 });
 
 describe("trace shape", () => {
+  it("records raw log events only when asked, and changes nothing else", async () => {
+    const input = { fileName: "legacy-config.json", content: fixture("legacy-config.json") };
+    const quiet = await runPipeline(input);
+    const verbose = await runPipeline({ ...input, traceLogs: true });
+    const kinds = (events: typeof quiet.events) => events.map((e) => e.kind);
+    expect(kinds(quiet.events)).not.toContain("log");
+    expect(kinds(verbose.events)).toContain("log");
+    expect(kinds(verbose.events).filter((kind) => kind !== "log")).toEqual(kinds(quiet.events));
+    expect(quiet.finalConfig).toEqual(verbose.finalConfig);
+    expect(quiet.presetTree).toEqual(verbose.presetTree);
+  });
+
   it("emits migration events for legacy configs", async () => {
     const result = await runPipeline({
       fileName: "legacy-config.json",

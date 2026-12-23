@@ -446,14 +446,21 @@ export interface RunOutcome {
   notes: string[];
 }
 
+export interface RunOptions {
+  /** See `PipelineInput.traceLogs`. */
+  traceLogs?: boolean;
+}
+
 /** Resolves ONE config (from `file`, stdin or `--repo`), runs the pipeline,
  *  and applies `--inject` if asked. */
 export async function runOne(
   args: ParsedArgs,
   io: CliIo,
   file: string | undefined,
+  options: RunOptions = {},
 ): Promise<Omit<RunOutcome, "rest">> {
-  const { input, notes } = await loadPipelineInput(args, io, file);
+  const { input: loaded, notes } = await loadPipelineInput(args, io, file);
+  const input: PipelineInput = options.traceLogs ? { ...loaded, traceLogs: true } : loaded;
   let result = await runPipeline(input);
   const specs = listOption(args, "inject").map(parseInjectionSpec);
   if (specs.length > 0) {
@@ -464,9 +471,13 @@ export async function runOne(
 
 /** {@link runOne} for the config named by the flags, plus the positionals the
  *  subcommand still owns. */
-export async function runFromArgs(args: ParsedArgs, io: CliIo): Promise<RunOutcome> {
+export async function runFromArgs(
+  args: ParsedArgs,
+  io: CliIo,
+  options: RunOptions = {},
+): Promise<RunOutcome> {
   const { file, rest } = takeInputFile(args);
-  return { ...(await runOne(args, io, file)), rest };
+  return { ...(await runOne(args, io, file, options)), rest };
 }
 
 /**

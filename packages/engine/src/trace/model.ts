@@ -193,6 +193,12 @@ export interface PipelineInput {
    * globally (the web app's single-run-at-a-time path).
    */
   presetAuth?: PresetAuth;
+  /**
+   * Record every other Renovate log line as a `log` event. Off by default: a
+   * `config:recommended` run logs ~24,000 of them, and cloning their payloads
+   * costs more than the rest of the run.
+   */
+  traceLogs?: boolean;
 }
 
 /** The platform + endpoint a run resolved `local>` presets against. */

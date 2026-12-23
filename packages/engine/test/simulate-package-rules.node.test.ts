@@ -12,6 +12,32 @@ import { DESCRIPTOR_KEY_SET, MATCHER_TABLE } from "../src/simulate-package-rules
 import { must, npmDep, oracleFlatten, oracleInput } from "./helpers";
 
 describe("simulatePackageRules (golden)", () => {
+  it("validates one rules array once, and still reports its messages every time", async () => {
+    let reads = 0;
+    // Never matches, so only validation and the closing config snapshot read it.
+    const rule = {
+      matchPackageNames: ["nothing-matches-this"],
+      automerge: "yes",
+      get description() {
+        reads += 1;
+        return "counted";
+      },
+    };
+    const config = { packageRules: [rule] };
+    const first = await simulatePackageRules({ config, dep: npmDep });
+    const readsAfterFirst = reads;
+    const second = await simulatePackageRules({ config, dep: npmDep });
+    // Without the cache both calls would read it equally often.
+    expect(reads - readsAfterFirst).toBeLessThan(readsAfterFirst);
+    expect(first.errors.length).toBeGreaterThan(0);
+    expect(second.errors).toEqual(first.errors);
+    const fresh = await simulatePackageRules({
+      config: { packageRules: [{ matchPackageNames: ["nothing-matches-this"] }] },
+      dep: npmDep,
+    });
+    expect(fresh.errors).toEqual([]);
+  });
+
   it("matches Renovate's real applyPackageRules output (oracle parity)", async () => {
     const config = {
       groupSlug: "pre-existing",

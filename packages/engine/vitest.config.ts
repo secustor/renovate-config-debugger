@@ -15,6 +15,9 @@ export default defineConfig({
       {
         test: {
           name: "golden",
+          // resolving config:recommended twice (reference + engine) takes ~4s on a
+          // busy machine — too close to the 5s default
+          testTimeout: 30_000,
           // `test/*.node.test.ts` are the suites that need the untouched
           // renovate modules as their reference; `src/**/*.test.ts` are the
           // colocated suites of modules that need no shims at all (roadmap
