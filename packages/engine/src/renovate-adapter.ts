@@ -51,6 +51,10 @@ export {
   compile as compileTemplate,
   exposedConfigOptions as templateConfigOptions,
 } from "renovate/dist/util/template/index.js";
+// Renovate's own branch name code. It is imported from here because the module
+// that calls it upstream, `updates/flatten.js`, imports every manager.
+export { generateBranchName } from "renovate/dist/workers/repository/updates/branch-name.js";
+export { parseUrl, withoutUrlCredentials } from "renovate/dist/util/url.js";
 export * as memCache from "renovate/dist/util/cache/memory/index.js";
 // The simulator's updateType derivation (roadmap 015) needs a versioning
 // scheme's compare functions plus upstream's own major/minor/patch bucketing

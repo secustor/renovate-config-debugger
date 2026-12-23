@@ -9,7 +9,9 @@
 import { describe, expect, it } from "vitest";
 import type { DependencyDescriptor } from "../src/index";
 import { simulatePackageRules, UPDATE_TYPE_KEYS } from "../src/index";
+import { getDefaultConfig, mergeChildConfig } from "../src/renovate-adapter";
 import { npmDep, oracleInput, oracleUpdate } from "./helpers";
+import { BRANCH_CASES } from "./branch-cases";
 import { SIMULATE_CASES } from "./simulate-cases";
 
 /** Strip a raw config to the display config exactly as the simulator does. */
@@ -688,5 +690,13 @@ describe("Renovate's evaluation order (oracle parity)", () => {
     for (const [key, value] of Object.entries(expected)) {
       expect({ [key]: raw[key] }).toEqual({ [key]: value });
     }
+  });
+});
+
+describe("branch names", () => {
+  it.each(BRANCH_CASES)("$name", async ({ config: authored, dep, branchName, groupName }) => {
+    const config = { ...mergeChildConfig(getDefaultConfig(), authored) };
+    const { branch } = await simulatePackageRules({ config, dep });
+    expect(branch).toMatchObject({ branchName, ...(groupName ? { groupName } : {}), missing: [] });
   });
 });

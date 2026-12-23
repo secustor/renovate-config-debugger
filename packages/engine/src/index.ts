@@ -30,6 +30,7 @@ export {
   type SimulationResult,
   UPDATE_TYPE_KEYS,
 } from "./simulate-package-rules";
+export type { SimulatedBranch } from "./simulate-branch";
 export type { ConfigLayer } from "./simulate-base";
 export { notModelledNote } from "./simulate-effects";
 export {

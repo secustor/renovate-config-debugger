@@ -27,6 +27,7 @@ import {
   templateFields,
   validateConfig,
 } from "./renovate-adapter";
+import { type SimulatedBranch, simulateBranch } from "./simulate-branch";
 import { baseConfig, type ConfigLayer, MANAGER_SCOPED_OPTIONS } from "./simulate-base";
 import { UPDATE_DEPENDENCY_MANAGERS } from "./manager-capabilities";
 import { templateVariables } from "./template-variables";
@@ -87,6 +88,14 @@ export interface DependencyDescriptor {
   currentVersion?: string;
   lockedVersion?: string;
   newValue?: string;
+  /** The version `newValue` stands for, when that is a range. */
+  newVersion?: string;
+  /** Read by branch names. Derived from newVersion or newValue when omitted. */
+  newMajor?: number;
+  newMinor?: number;
+  /** The property several dependencies take their version from (maven, gradle,
+   *  ant). Renovate groups them by it. */
+  sharedVariableName?: string;
   updateType?: string;
   /** In-range "bump" updates match `matchUpdateTypes: ["bump"]`. */
   isBump?: boolean;
@@ -122,6 +131,10 @@ export const DESCRIPTOR_KEY_SET = {
   currentVersion: true,
   lockedVersion: true,
   newValue: true,
+  newVersion: true,
+  newMajor: true,
+  newMinor: true,
+  sharedVariableName: true,
   updateType: true,
   isBump: true,
   isBreaking: true,
@@ -328,6 +341,8 @@ export interface SimulationResult {
    * and `update-lockfile` for npm. Absent without a built-in manager.
    */
   effectiveRangeStrategy?: EffectiveRangeStrategy;
+  /** The branch the update lands in. Absent when Renovate would not raise it. */
+  branch?: SimulatedBranch;
   /** `validateConfig("repo", { packageRules })` output for the rules block. */
   errors: ValidationMessage[];
   warnings: ValidationMessage[];
@@ -466,6 +481,55 @@ function buildDepFields(dep: DependencyDescriptor): {
     );
   }
   return { fields, notes };
+}
+
+/** Lock file maintenance updates no dependency, so Renovate gives the rules none
+ *  of these fields and a rule that matches names cannot select it. */
+const DEPENDENCY_FIELDS = [
+  "depName",
+  "packageName",
+  "datasource",
+  "depType",
+  "depTypes",
+  "currentValue",
+  "currentVersion",
+  "lockedVersion",
+  "newValue",
+  "newVersion",
+  "newMajor",
+  "newMinor",
+  "sharedVariableName",
+  "isBreaking",
+  "sourceUrl",
+  "currentVersionTimestamp",
+] as const satisfies readonly (keyof DependencyDescriptor)[];
+
+/** Whether a rule failed on a field that lock file maintenance never has, so
+ *  setting it would not help. */
+function readsDependency(rule: RuleEvaluation): boolean {
+  return rule.clauses.some(
+    (clause) =>
+      clause.state === "no-input" &&
+      clause.readFields.every((field) => DEPENDENCY_FIELDS.some((name) => name === field)),
+  );
+}
+
+function maintenanceDescriptor(dep: DependencyDescriptor): {
+  dep: DependencyDescriptor;
+  notes: string[];
+} {
+  const dropped = DEPENDENCY_FIELDS.filter((key) => dep[key] !== undefined);
+  const entries = Object.entries(dep).filter(([key]) => !dropped.some((name) => name === key));
+  return {
+    dep: Object.fromEntries(entries),
+    notes:
+      dropped.length === 0
+        ? []
+        : [
+            `${codeList(dropped)} ignored: lock file maintenance has no dependency, so a rule that ` +
+              "matches one of these fields never applies to it",
+          ],
+  };
 }
 
 const codeList = (keys: readonly string[]): string => keys.map((key) => `\`${key}\``).join(", ");
@@ -1149,6 +1213,27 @@ export function keysSetAfterBlock(flattened: FlattenResult, steps: readonly Merg
   return flattened.merged.map((entry) => entry.key).filter((key) => later.has(key));
 }
 
+/** `shown` decides whether the update is raised, `raw` is what templates read. */
+async function branchOf(
+  shown: Config,
+  raw: Config,
+  rangeStrategy: string | undefined,
+  notes: string[],
+): Promise<SimulatedBranch | undefined> {
+  if (shown.enabled === false || shown.skipReason !== undefined) {
+    return undefined;
+  }
+  const { currentValue, newValue } = raw;
+  const lockfileOnly =
+    rangeStrategy === "update-lockfile" && isString(newValue) && currentValue === newValue;
+  try {
+    return await simulateBranch(raw, lockfileOnly);
+  } catch (err) {
+    notes.push(`no branch name: a real Renovate run would throw here (${errorMessage(err)})`);
+    return undefined;
+  }
+}
+
 async function execute(input: SimulationInput): Promise<SimulationResult> {
   if (MATCHER_TABLE.length !== packageRuleMatchers.length) {
     throw new Error(
@@ -1159,7 +1244,11 @@ async function execute(input: SimulationInput): Promise<SimulationResult> {
     memCache.init();
     GlobalConfig.set({} as Parameters<typeof GlobalConfig.set>[0]);
 
-    const { fields, notes } = buildDepFields(input.dep);
+    const maintenanceOnly =
+      input.dep.updateType === "lockFileMaintenance" ? maintenanceDescriptor(input.dep) : undefined;
+    const dep = maintenanceOnly?.dep ?? input.dep;
+    const { fields, notes } = buildDepFields(dep);
+    notes.push(...(maintenanceOnly?.notes ?? []));
     const updateType = isString(fields.updateType) ? fields.updateType : undefined;
     // `flattenUpdates` sets `isMajor` and the like before the rules run.
     const depFields: Config = updateType
@@ -1241,14 +1330,17 @@ async function execute(input: SimulationInput): Promise<SimulationResult> {
       );
     }
 
-    notes.push(...effectNotes(finalDependencyConfig, input.dep, trace.steps));
-    const strategy = effectiveRangeStrategy(finalDependencyConfig, input.dep);
+    notes.push(...effectNotes(finalDependencyConfig, dep, trace.steps));
+    const strategy = effectiveRangeStrategy(finalDependencyConfig, dep);
+    const branch = await branchOf(finalDependencyConfig, config, strategy?.effective, notes);
 
     return {
       rules,
       // Descriptive, and deliberately computed here rather than per row: the
       // views that would show it are the views that filter those rows away.
-      missingInputs: summarizeMissingInputs(rules),
+      missingInputs: summarizeMissingInputs(
+        isMaintenance ? rules.filter((rule) => !readsDependency(rule)) : rules,
+      ),
       evaluationErrors: summarizeEvaluationErrors(rules),
       rawFinalConfig: config,
       finalDependencyConfig,
@@ -1256,6 +1348,7 @@ async function execute(input: SimulationInput): Promise<SimulationResult> {
       layers: base.layers,
       mergeSteps: trace.steps,
       ...(strategy ? { effectiveRangeStrategy: strategy } : {}),
+      ...(branch ? { branch } : {}),
       errors,
       warnings,
       notes,

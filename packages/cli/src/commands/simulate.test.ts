@@ -643,3 +643,19 @@ test("simulate says which strategy `auto` means and that bun cannot bump the ver
   );
   expect(run.stdout).toContain("`bumpVersion` has no effect for bun; use `bumpVersions`");
 });
+
+test("names the branch, and what the update lacks for it", async () => {
+  const file = fixture("group-everything.json");
+  const full = await runCli([
+    "simulate",
+    file,
+    "--dep",
+    '{"depName":"react","updateType":"major","newValue":"19.0.0"}',
+  ]);
+  expect(full.stdout).toContain("Branch: renovate/major-all.");
+  const unset = '{"depName":"react","updateType":"major"}';
+  const ungrouped = await runCli(["simulate", fixture("clean.json"), "--dep", unset]);
+  expect(ungrouped.stdout).toContain(
+    "Branch: renovate/react-{newMajor}.x (this update leaves newMajor unset).",
+  );
+});

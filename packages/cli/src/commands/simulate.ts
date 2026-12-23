@@ -76,6 +76,15 @@ function rangeStrategyLines({ effectiveRangeStrategy: strategy }: SimulationResu
   ];
 }
 
+function branchLines({ branch }: SimulationResult): string[] {
+  if (!branch) {
+    return [];
+  }
+  const { branchName, missing } = branch;
+  const unset = missing.length > 0 ? ` (this update leaves ${missing.join(", ")} unset)` : "";
+  return [`Branch: ${branchName}${unset}.`];
+}
+
 interface SimulateFlags {
   selection: RuleFilterSelection;
   detail: SimulateDetail;
@@ -218,6 +227,7 @@ export const simulateCommand = defineRunCommand<SimulateFlags>({
         // there was a block at all.
         `Update-type flattening: ${flattened.note}.`,
         ...rangeStrategyLines(sim),
+        ...branchLines(sim),
         "",
         "`--format json` adds the clause-level evidence and the full per-dependency config.",
         ...(sim.notes.length > 0 ? ["", "Notes:", ...sim.notes.map((n) => `  ${n}`)] : []),

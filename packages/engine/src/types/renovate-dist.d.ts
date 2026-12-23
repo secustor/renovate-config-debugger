@@ -251,7 +251,18 @@ declare module "renovate/dist/modules/manager/swift/range.js" {
   export function getRangeStrategy(config: RenovateConfig): string;
 }
 
+declare module "renovate/dist/util/url.js" {
+  export function parseUrl(url: string | undefined | null): URL | null;
+  export function withoutUrlCredentials(text: string): string;
+}
+
+declare module "renovate/dist/workers/repository/updates/branch-name.js" {
+  /** Writes `branchName`, `groupName` and `groupSlug` onto its argument. */
+  export function generateBranchName(update: Record<string, unknown>): void;
+}
+
 declare module "renovate/dist/workers/repository/updates/flatten.js" {
+  export function sanitizeDepName(depName: string): string;
   export function flattenUpdates(
     config: RenovateConfig,
     packageFiles: Record<string, Record<string, unknown>[]>,

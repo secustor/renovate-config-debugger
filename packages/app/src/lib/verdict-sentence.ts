@@ -224,7 +224,10 @@ export function buildVerdictSegments(
     covered.add("autoApprove");
     positives.push("get auto-approval");
   }
-  if (isNonEmptyString(c.groupName)) {
+  if (isNonEmptyString(c.groupName) && sim.flattened.updateType === "replacement") {
+    covered.add("groupName");
+    negatives.push(`be grouped as "${c.groupName}" (Renovate ignores groupName for a replacement)`);
+  } else if (isNonEmptyString(c.groupName)) {
     covered.add("groupName");
     positives.push(`be grouped as "${c.groupName}"`);
   }

@@ -8,11 +8,11 @@ import type { RunTransport } from "../run-input";
  */
 
 /** One simulated pending update: the union of the slices the answer needs —
- *  the tally's `finalDependencyConfig`, the gap notes' `missingInputs`, and the
+ *  the tally's `finalDependencyConfig` and `branch`, the gap notes' `missingInputs`, and the
  *  simulation's own input notes. */
 export interface GroupUpdate {
   dep: DependencyDescriptor;
-  sim: Pick<SimulationResult, "finalDependencyConfig" | "missingInputs" | "notes">;
+  sim: Pick<SimulationResult, "finalDependencyConfig" | "branch" | "missingInputs" | "notes">;
 }
 
 export interface GroupAnswer {

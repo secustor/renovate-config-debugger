@@ -224,3 +224,34 @@ describe("simulate keeps its one-dep contract", () => {
     expect(run.stderr).toContain("rcd group");
   });
 });
+
+describe("group counts branches", () => {
+  test("one groupName over a major, a minor and a replacement is three PRs", async () => {
+    const run = await runJson<{
+      verdict: string;
+      groups: { branchName: string; size: number }[];
+      splits: { groupName: string; branches: string[] }[];
+      ungrouped: { branchName: string }[];
+    }>([
+      "group",
+      fixture("group-everything.json"),
+      "--dep",
+      '{"depName":"a","currentValue":"1.0.0","newValue":"2.0.0"}',
+      "--dep",
+      '{"depName":"b","currentValue":"1.0.0","newValue":"1.1.0"}',
+      "--dep",
+      '{"depName":"c","updateType":"replacement"}',
+      "--format",
+      "json",
+    ]);
+    expect(run.code).toBe(0);
+    expect(run.payload.verdict).toContain('"all" gives 3 branches, so 3 PRs, not one');
+    expect(run.payload.splits[0]?.branches).toEqual([
+      "renovate/major-all",
+      "renovate/all",
+      "renovate/c-replacement",
+    ]);
+    expect(run.payload.groups.map(({ size }) => size)).toEqual([1, 1]);
+    expect(run.payload.ungrouped).toMatchObject([{ branchName: "renovate/c-replacement" }]);
+  });
+});

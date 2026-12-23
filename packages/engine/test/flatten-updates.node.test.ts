@@ -1,12 +1,17 @@
 /** Checks the simulator, and the oracle the other suites use, against
  *  Renovate's whole `flattenUpdates` with its default config in place. */
-import { flattenUpdates } from "renovate/dist/workers/repository/updates/flatten.js";
+import {
+  flattenUpdates,
+  sanitizeDepName,
+} from "renovate/dist/workers/repository/updates/flatten.js";
 import { getConfig } from "renovate/dist/config/defaults.js";
 import { mergeChildConfig } from "renovate/dist/config/utils.js";
 import { describe, expect, it } from "vitest";
 import type { DependencyDescriptor } from "../src/index";
 import { simulatePackageRules } from "../src/index";
 import { must, oracleUpdate } from "./helpers";
+import { sanitizeDepName as ourSanitizeDepName } from "../src/simulate-branch";
+import { BRANCH_CASES } from "./branch-cases";
 import { SIMULATE_CASES } from "./simulate-cases";
 
 function withDefaults(config: Record<string, unknown>): Record<string, unknown> {
@@ -23,14 +28,20 @@ async function flattenOne(
 ): Promise<Record<string, unknown> | undefined> {
   // `auto` would read the repository's git history.
   const run = { ...config, semanticCommits: "disabled" };
-  const { manager, updateType, newValue, packageFile, ...rest } = dep;
+  const { manager, updateType, newValue, newMajor, newMinor, packageFile, ...rest } = dep;
   const isMaintenance = updateType === "lockFileMaintenance";
   const file = {
     packageFile: packageFile ?? "package.json",
     lockFiles: ["package-lock.json"],
     deps: isMaintenance
       ? []
-      : [{ ...rest, depName: dep.packageName, updates: [{ updateType, newValue }] }],
+      : [
+          {
+            ...rest,
+            depName: dep.packageName,
+            updates: [{ updateType, newValue, newMajor, newMinor }],
+          },
+        ],
   };
   const updates = await flattenUpdates(run, { [must(manager, "a manager")]: [file] });
   return updates.find((update) => update.updateType === updateType);
@@ -50,6 +61,31 @@ describe("Renovate's flattenUpdates (golden)", () => {
     expect(pick(update)).toEqual(pick(expected));
     expect(pick(oracle)).toEqual(pick(expected));
   });
+
+  it.each(BRANCH_CASES)(
+    "branch name: $name",
+    async ({ config: authored, dep, branchName, groupName }) => {
+      const config = withDefaults(authored);
+      const update = await flattenOne(config, dep);
+      const { branch } = await simulatePackageRules({ config, dep });
+      expect(branch?.branchName).toBe(update?.branchName);
+      expect(branch).toMatchObject({
+        branchName,
+        ...(groupName ? { groupName } : {}),
+        missing: [],
+      });
+      // Upstream leaves the ignored name on a replacement; ours moves it.
+      const upstreamName = update?.groupName ?? undefined;
+      expect(branch?.groupName ?? branch?.ignoredGroupName).toBe(upstreamName);
+    },
+  );
+
+  it.each(["@types/node", "@Scope/a b", "a//b:c", "${env}/x-{y}", "https://u:p@host/x"])(
+    "sanitizeDepName: %s",
+    (name) => {
+      expect(ourSanitizeDepName(name)).toBe(sanitizeDepName(name));
+    },
+  );
 
   it("never creates lock file maintenance that only a rule enables", async () => {
     const dep: DependencyDescriptor = { manager: "npm", updateType: "lockFileMaintenance" };

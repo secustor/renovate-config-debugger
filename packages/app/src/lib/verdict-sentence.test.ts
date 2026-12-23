@@ -226,6 +226,14 @@ describe("buildVerdictSegments", () => {
     );
   });
 
+  test("a replacement is not grouped, whatever groupName says", () => {
+    const flattened = { updateType: "replacement", merged: [], blocks: {}, authoredBlocks: [] };
+    const sim = simFixture({ groupName: "all" }, { flattened });
+    expect(verdictText(buildVerdictSegments(sim, "replacement", ["groupName"], null))).toBe(
+      'This replacement update WOULD NOT be grouped as "all" (Renovate ignores groupName for a replacement).',
+    );
+  });
+
   test("nothing special renders the defaults sentence", () => {
     expect(verdictText(buildVerdictSegments(simFixture({}), "patch", [], null))).toBe(
       "This patch update gets no special handling from your matched rules — the defaults apply.",
