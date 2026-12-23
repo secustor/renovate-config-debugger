@@ -26,6 +26,8 @@ export interface CaseSpec {
   must: string[];
   must_not?: string[];
   file_checks?: FileCheck[];
+  /** Why a reviewer discarded the case; it stays on disk but is not generated. */
+  rejected?: string;
 }
 
 /** A spec that `requireSplit` accepted. */

@@ -22,6 +22,7 @@ function readSpecs(dir: string): SplitSpec[] {
   return readdirSync(dir, { recursive: true, encoding: "utf8" })
     .filter((file) => file.endsWith(".json"))
     .map((file) => JSON.parse(readFileSync(join(dir, file), "utf8")) as CaseSpec)
+    .filter((spec) => !spec.rejected)
     .map(requireSplit)
     .toSorted((a, b) => a.n - b.n);
 }

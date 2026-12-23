@@ -16,7 +16,7 @@ pnpm typecheck                 # tsc across all packages, plus tools/ (the agent
 pnpm lint                      # oxlint --type-aware + stylelint (zero tolerance: any report fails CI)
 pnpm format                    # oxfmt (format:check to verify)
 pnpm build                     # all packages
-pnpm evals:run <suite> <out>   # `claude plugin eval` on a suite folder (costs tokens; see tools/plugin-evals)
+pnpm evals:run <suite> <out>   # `claude plugin eval` on a suite folder (costs tokens; /evaluate-plugins runs the whole procedure)
 ```
 
 Targeted tests:

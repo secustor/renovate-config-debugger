@@ -8,6 +8,7 @@
  * Env: EVAL_MODEL, EVAL_JUDGE, EVAL_JOBS.
  */
 import { spawnSync } from "node:child_process";
+import { mkdirSync } from "node:fs";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { RCD_TOOL_PREFIX } from "./cases.ts";
 
@@ -17,6 +18,9 @@ const [suite, result, ...flags] = process.argv.slice(2);
 if (!suite || !result || result.startsWith("-")) {
   throw new Error("usage: pnpm evals:run <suite folder> <result.json> [claude plugin eval flags]");
 }
+
+const resultPath = resolve(suite, result);
+mkdirSync(dirname(resultPath), { recursive: true });
 
 const { EVAL_MODEL, EVAL_JUDGE, EVAL_JOBS, PATH } = process.env;
 
@@ -37,7 +41,7 @@ const { status, error } = spawnSync(
     "--concurrency",
     EVAL_JOBS ?? "4",
     "--json",
-    resolve(suite, result),
+    resultPath,
     ...flags,
     // Last, because it takes a list and would swallow whatever follows.
     "--allow-tools",

@@ -2,6 +2,7 @@
 
 interface EvalRun {
   error: string | null;
+  tracePath?: string;
   graders: { passed: boolean; scored: boolean }[];
 }
 
@@ -14,7 +15,12 @@ export type Arm = (typeof ARMS)[number];
 
 type CaseScores = Partial<Record<Arm, number>>;
 
-/** A run passes only if every scored grader passes; a case scores the share of its passing runs. */
+/** A run passes only if every scored grader passes. */
+export function runPassed(run: EvalRun): boolean {
+  return !run.error && run.graders.every((grader) => grader.passed || !grader.scored);
+}
+
+/** A case scores the share of its passing runs. */
 export function scoreCases(result: EvalResult): Map<string, CaseScores> {
   const scores = new Map<string, CaseScores>();
   for (const { name, arms } of result.cases) {
@@ -22,10 +28,7 @@ export function scoreCases(result: EvalResult): Map<string, CaseScores> {
     for (const arm of ARMS) {
       const runs = arms[arm] ?? [];
       if (runs.length > 0) {
-        const passed = runs.filter(
-          (run) => !run.error && run.graders.every((grader) => grader.passed || !grader.scored),
-        );
-        score[arm] = passed.length / runs.length;
+        score[arm] = runs.filter(runPassed).length / runs.length;
       }
     }
     scores.set(name, score);

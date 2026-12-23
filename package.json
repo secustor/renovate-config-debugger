@@ -16,8 +16,10 @@
     "build": "pnpm -r build",
     "evals:build": "node tools/plugin-evals/build-cases.ts",
     "evals:compare": "node tools/plugin-evals/compare.ts",
+    "evals:fetch": "node tools/plugin-evals/fetch.ts",
     "evals:prepare": "node tools/plugin-evals/prepare.ts",
     "evals:run": "node tools/plugin-evals/run.ts",
+    "evals:transcripts": "node tools/plugin-evals/transcripts.ts",
     "release": "semantic-release"
   },
   "devDependencies": {
