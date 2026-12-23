@@ -51,8 +51,10 @@ pinned Renovate version, so what they report is what the bot would do.
    name its side effect. Never invent an option.
 5. **Name a cause.** Give the most specific cause the user's files support,
    marked as an inference. Do not stop at "I could not determine this".
-6. **Search Renovate's source with `search_renovate_source`, not on disk.** Use it
-   for runtime behaviour that no other tool shows, and cite version and file.
+6. **Search Renovate's source last, with `search_renovate_source`, not on disk.**
+   Use it only for runtime behaviour that the symptom table below and the other
+   tools do not answer. Set `context` on the first call, stop when you have the
+   deciding lines, and cite version and file.
    The user's version may differ. Mark claims you cannot support as unverified.
 
 ### Symptoms these tools cannot show
@@ -70,6 +72,7 @@ to prove the config part of the fix.
 | "Value is not updated", then "update failure"   | After the edit the manager reads the value again and finds the old one, for example from a lock file                                                                                                                                                                                                                   | No option fixes the manager. Disable that dependency for it and add a custom manager on the edited file; the lock file then needs its own refresh.                                                                                                                                                                                                                  |
 | A grouped PR opens before all members are ready | A group does not wait by default                                                                                                                                                                                                                                                                                       | `minimumGroupSize` on the group rule                                                                                                                                                                                                                                                                                                                                |
 | A release stays pending forever                 | It has no release timestamp, and `minimumReleaseAgeBehaviour` requires one                                                                                                                                                                                                                                             | `timestamp-optional` for those packages only; they then do not wait at all                                                                                                                                                                                                                                                                                          |
+| Lock file maintenance stays pending             | `minimumReleaseAge` applies to it too, but it has no release timestamp. The exemption in the presets has `matchDatasources` and does not match it.                                                                                                                                                                     | `"lockFileMaintenance": {"minimumReleaseAge": null}`; it then takes releases of any age. To keep an age limit, `minimumReleaseAgePackageManagerSync: true` lets npm, pnpm or Yarn enforce it (experimental, needs a recent package manager and Renovate).                                                                                                           |
 | A security PR ignores the group or schedule     | Each alert adds a rule with `force` after yours                                                                                                                                                                                                                                                                        | Set the option inside `vulnerabilityAlerts`                                                                                                                                                                                                                                                                                                                         |
 
 GitLab, Gitea, Azure DevOps or `platform=local`: see also
@@ -297,7 +300,8 @@ deprecation, where the option may appear, and whether it is mergeable,
 inheritable or templated. It answers only for the version pinned; use
 `validate --target-version <version>` for what another version has.
 `docs <substring> --search` lists the options whose name matches, for when you
-have the concept and not the spelling. `extract` is `extract_deps`'s answer:
+have the concept and not the spelling. `docs <name> --datasource` is
+`get_datasource_facts`. `extract` is `extract_deps`'s answer:
 point it at a manifest and it prints the rows Renovate's managers extract; add
 `--config renovate.json` to run that config's own managers.
 
