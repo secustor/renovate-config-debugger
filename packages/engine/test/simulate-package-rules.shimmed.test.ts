@@ -504,6 +504,16 @@ describe("simulatePackageRules", () => {
     expect(result.finalDependencyConfig).toEqual({ automerge: true, addLabels: ["a"] });
   });
 
+  it("notes a template in an option Renovate never compiles", async () => {
+    const result = await simulatePackageRules({
+      config: { packageRules: [{ replacementName: "x/{{packageName}}", replacementVersion: "2" }] },
+      dep: npmDep,
+    });
+    expect(result.rules[0]?.notes).toEqual([
+      expect.stringContaining("use `replacementNameTemplate` to compile it"),
+    ]);
+  });
+
   it("records an empty flatten step when a second-pass step follows it", async () => {
     const config = {
       minor: {},

@@ -815,10 +815,25 @@ class MergeTrace {
   }
 }
 
+/** Options Renovate never compiles, although a `…Template` twin exists. */
+const LITERAL_FIELDS = ["replacementName", "replacementVersion"];
+
+function noteLiteralTemplates(rule: Config, notes: string[]): void {
+  for (const field of LITERAL_FIELDS) {
+    const value = rule[field];
+    if (isString(value) && value.includes("{{")) {
+      notes.push(
+        `\`${field}\` is a literal value, so Renovate keeps the \`{{…}}\` as text — use \`${field}Template\` to compile it`,
+      );
+    }
+  }
+}
+
 /** Upstream's `applyPackageRules` merge tail for one matching rule. */
 function mergeRule(current: Config, rawRule: Config, notes: string[]): Config {
   const config = { ...current };
   const toApply = removeMatchers(rawRule);
+  noteLiteralTemplates(toApply, notes);
   if (config.groupSlug && rawRule.groupName && !rawRule.groupSlug) {
     if (isString(rawRule.groupName)) {
       toApply.groupSlug = slugifyLite(rawRule.groupName);
