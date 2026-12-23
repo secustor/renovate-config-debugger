@@ -153,7 +153,7 @@ function prepareLayer(rawInput: Record<string, unknown>): {
 
 async function executeRun(input: PipelineInput): Promise<TraceResult> {
   const platformContext = resolvePlatformContext(input);
-  const collector = new TraceCollector(parsePreset, platformContext);
+  const collector = new TraceCollector(parsePreset, platformContext, input.traceLogs);
   setCurrentCollector(collector);
 
   const stageStatus: Record<StageId, StageStatus> = {

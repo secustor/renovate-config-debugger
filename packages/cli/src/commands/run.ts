@@ -76,6 +76,7 @@ export const runCommand = defineRunCommand<RunFlags>({
     keys: parseKeys(stringOption(args, "keys")),
     scope: parseConfigScope(stringOption(args, "config-scope")),
   }),
+  traceLogs: ({ selection }) => selection.includes("events"),
   answer({ io, format, prepared, result }) {
     const { selection, keys, scope } = prepared;
     const projected =

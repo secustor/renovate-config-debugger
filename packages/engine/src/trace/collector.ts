@@ -38,7 +38,11 @@ export class TraceCollector {
   private stage: StageId = "parse";
   private tree: PresetTreeBuilder;
 
-  constructor(parsePreset?: ParsePresetFn, platformContext?: PlatformContext) {
+  constructor(
+    parsePreset?: ParsePresetFn,
+    platformContext?: PlatformContext,
+    private readonly traceLogs = false,
+  ) {
     this.tree = new PresetTreeBuilder((event) => this.emit(event), parsePreset, platformContext);
   }
 
@@ -126,6 +130,9 @@ export class TraceCollector {
         source: { raw: resolving[1] },
         level,
       });
+      return;
+    }
+    if (!this.traceLogs) {
       return;
     }
     this.emit({

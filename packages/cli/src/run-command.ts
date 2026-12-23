@@ -53,6 +53,8 @@ export interface RunCommandSpec<Prepared> {
    * fetches) first, and several commands read a file of their own here.
    */
   prepare?(args: ParsedArgs, io: CliIo): Prepared | Promise<Prepared>;
+  /** Whether the answer prints Renovate's raw log events (default no). */
+  traceLogs?(prepared: Prepared): boolean;
   /** Writes the answer. The exit code is not its business. */
   answer(context: RunCommandContext<Prepared>): void | Promise<void>;
 }
@@ -72,7 +74,9 @@ export function defineRunCommand<Prepared = undefined>(spec: RunCommandSpec<Prep
       // A command with no flags of its own prepares nothing — the cast names
       // that case, which the type parameter's `undefined` default declares.
       const prepared = (await spec.prepare?.(args, io)) as Prepared;
-      const { result, input, rest, notes } = await runFromArgs(args, io);
+      const { result, input, rest, notes } = await runFromArgs(args, io, {
+        traceLogs: spec.traceLogs?.(prepared) ?? false,
+      });
       writeNotes(io, notes);
       await spec.answer({ args, io, format, prepared, result, input, rest });
       return wouldRefuse(result) ? EXIT_REFUSED : EXIT_OK;

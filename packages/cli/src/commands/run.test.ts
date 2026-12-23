@@ -34,6 +34,19 @@ describe("run", () => {
     expect(Object.keys(result)).toEqual(["renovateVersion", "stageStatus"]);
   });
 
+  test("--select events is the one selection that records raw log events", async () => {
+    const run = await runJson<{ events: { kind: string }[] }>([
+      "run",
+      fixture("clean.json"),
+      "--format",
+      "json",
+      "--select",
+      "events",
+    ]);
+    expect(run.code).toBe(0);
+    expect(run.payload.events.some((event) => event.kind === "log")).toBe(true);
+  });
+
   test("an unknown slice is rejected", async () => {
     const run = await runCli(["run", fixture("clean.json"), "--select", "everything"]);
     expect(run.code).toBe(1);
