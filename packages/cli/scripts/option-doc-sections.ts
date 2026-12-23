@@ -23,11 +23,21 @@ function absoluteLinks(markdown: string): string {
     );
 }
 
+/** Repeats, because removing one comment can join the halves of another. */
+function withoutComments(markdown: string): string {
+  let text = markdown;
+  let previous: string;
+  do {
+    previous = text;
+    text = previous.replaceAll(COMMENT, "");
+  } while (text !== previous);
+  return text;
+}
+
 function clean(lines: readonly string[]): string {
-  const text = lines
-    .join("\n")
-    .replaceAll(GENERATED_LIST, "(list left out here, see the docs page)")
-    .replaceAll(COMMENT, "")
+  const text = withoutComments(
+    lines.join("\n").replaceAll(GENERATED_LIST, "(list left out here, see the docs page)"),
+  )
     .replaceAll(/\n{3,}/g, "\n\n")
     .replace(/\n+---\s*$/, "");
   return absoluteLinks(text).trim();
