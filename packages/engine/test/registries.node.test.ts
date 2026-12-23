@@ -14,6 +14,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { listDatasourceNames, listManagerNames } from "../src/index";
+import { DATASOURCE_DEFAULT_VERSIONINGS } from "../src/registry-names.generated";
 
 describe("listDatasourceNames", () => {
   it("returns a non-empty, sorted list of Renovate's built-in datasources", () => {
@@ -44,5 +45,14 @@ describe("listManagerNames", () => {
   it("matches Renovate's real manager registry (generated-file drift guard)", async () => {
     const { default: managers } = await import("renovate/dist/modules/manager/api.js");
     expect(listManagerNames()).toEqual([...managers.keys()].toSorted());
+  });
+});
+
+describe("DATASOURCE_DEFAULT_VERSIONINGS", () => {
+  it("matches Renovate's getDefaultVersioning (generated-file drift guard)", async () => {
+    const { getDefaultVersioning } = await import("renovate/dist/modules/datasource/common.js");
+    expect(DATASOURCE_DEFAULT_VERSIONINGS).toEqual(
+      Object.fromEntries(listDatasourceNames().map((name) => [name, getDefaultVersioning(name)])),
+    );
   });
 });

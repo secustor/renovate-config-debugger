@@ -41,7 +41,7 @@ export default defineConfig({
         logLevel: "error",
         test: {
           name: "cli",
-          include: ["src/**/*.test.ts", "test/*.test.ts"],
+          include: ["src/**/*.test.ts", "scripts/**/*.test.ts", "test/*.test.ts"],
           environment: "node",
           // the first test to resolve a large internal preset pays the lazy
           // transform+import of renovate's preset data modules
@@ -52,7 +52,7 @@ export default defineConfig({
       {
         resolve: {
           alias: [
-            // The three specifiers the engine's shimmed tests reach the engine
+            // The specifiers the engine's shimmed tests reach the engine
             // through. Everything else in those files — the fixtures, the
             // `./helpers` import, the `renovate/dist/**` oracle imports they
             // compare AGAINST — resolves exactly as it does in the engine's
@@ -60,6 +60,7 @@ export default defineConfig({
             { find: /^\.\.\/src\/index$/, replacement: bundledEngine },
             { find: /^\.\.\/src\/version$/, replacement: bundledEngine },
             { find: /^\.\.\/src\/node-managers$/, replacement: bundledEngine },
+            { find: /^\.\.\/src\/check-versions$/, replacement: bundledEngine },
           ],
         },
         plugins: [renovateShims()],

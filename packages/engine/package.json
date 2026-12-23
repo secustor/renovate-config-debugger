@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./check-versions": "./src/check-versions.ts",
     "./contracts": "./src/contracts.ts",
     "./is": "./src/is.ts",
     "./errors": "./src/errors.ts",
@@ -20,7 +21,7 @@
     "test": "pnpm test:golden && pnpm test:shimmed",
     "test:golden": "vitest run --project golden",
     "test:shimmed": "vitest run --project shimmed",
-    "generate:registries": "node scripts/generate-registry-names.mjs"
+    "generate:registries": "node scripts/generate-registry-names.mjs && node scripts/generate-datasource-facts.mjs && node ../cli/scripts/generate-option-docs.ts"
   },
   "dependencies": {
     "fast-json-patch": "3.2.0",

@@ -1,23 +1,37 @@
 import { errorMessage } from "./errors";
-import { isPlainObject, isString } from "./is";
-import { jsonEqual } from "./json";
+import { isNullOrUndefined, isPlainObject, isString } from "./is";
+import { jsonEqual, jsonText } from "./json";
 import { snapshot } from "./lib";
 import { enqueueEngineTask } from "./pipeline";
 import {
+  type EffectiveRangeStrategy,
+  effectiveRangeStrategy,
+  effectNotes,
+} from "./simulate-effects";
+import {
   type EvaluationErrorSummary,
   humanFieldList,
+  isFailingClause,
   type MissingInputSummary,
   summarizeEvaluationErrors,
   summarizeMissingInputs,
 } from "./simulate-missing-inputs";
 import {
   GlobalConfig,
+  compileTemplate,
   getDefaultConfig,
   memCache,
   mergeChildConfig,
   packageRuleMatchers,
+  templateConfigOptions,
+  templateFields,
   validateConfig,
 } from "./renovate-adapter";
+import { alertRule, type SimulatedVulnerability } from "./simulate-vulnerability";
+import { type SimulatedBranch, simulateBranch } from "./simulate-branch";
+import { baseConfig, type ConfigLayer, MANAGER_SCOPED_OPTIONS, ruleCount } from "./simulate-base";
+import { UPDATE_DEPENDENCY_MANAGERS } from "./manager-capabilities";
+import { templateVariables } from "./template-variables";
 import { countNoun } from "./text";
 import type { ValidationMessage } from "./trace/model";
 
@@ -30,17 +44,16 @@ import type { ValidationMessage } from "./trace/model";
  * (removeMatchers + mergeChildConfig, cumulative and in order) so the final
  * per-dependency config matches what Renovate would compute.
  *
- * Roadmap 012: after the merge tail, the simulator also replicates Renovate's
- * update-type flattening (upstream `flattenUpdates`:
- * `mergeChildConfig(config, config[updateType])` followed by deleting every
- * update-type block) so that e.g. `minor: { automerge: true }` resolves to
- * `automerge: true` for a minor update. What the flattening changed, and which
- * update-type blocks were present, is recorded on `result.flattened`.
+ * The sequence is upstream `flattenUpdates`'s: the manager block and the
+ * datasource defaults (`./simulate-base`), the rules, then
+ * `mergeChildConfig(config, config[updateType])` and the removal of every
+ * update-type block (roadmap 012), then ALL rules again against the merged
+ * config. A rule can therefore win over the user's own `major` block. Lock file
+ * maintenance runs block, rules, block, rules. What the block changed is
+ * recorded on `result.flattened`.
  *
- * Roadmap 044: both of those merge phases also record a full before/after
- * config snapshot per merge (`result.mergeSteps`), so the app can step through
- * HOW the final config accumulated. Recording only — no match/merge semantics
- * change, and the 006 oracle-parity fields are untouched.
+ * Roadmap 044: every merge also records a full before/after config snapshot
+ * (`result.mergeSteps`), so the app can show HOW the final config accumulated.
  *
  * The one deliberate gap: `matchConfidence` needs a Merge Confidence API
  * token and upstream THROWS without one, so rules containing it are reported
@@ -49,10 +62,10 @@ import type { ValidationMessage } from "./trace/model";
  *
  * A rule carrying a NESTED `packageRules` array (what `extends: ["group:…"]`
  * inside a rule resolves to) is treated exactly as `applyPackageRules` treats
- * it: the nested array is inert — it is neither descended into for matching nor
- * hoisted into the outer rule — and a rule with no top-level `match*` clause
- * matches every dependency, because upstream `matchesRule` skips every matcher
- * that returns null and then returns true. The hoisting a resolved config
+ * it: the first pass does not descend into the nested array and appends it to
+ * the rule list, so the second pass evaluates its rules on their own. A rule
+ * with no top-level `match*` clause matches every dependency, because upstream
+ * `matchesRule` skips every matcher that returns null and then returns true. The hoisting a resolved config
  * usually shows is Renovate's OWN, applied earlier: `migrateConfig`'s flatten
  * block, which `pipeline.ts` runs on the resolved config in the same position
  * upstream `mergeRenovateConfig` does. Do not replicate it here — that would
@@ -76,9 +89,23 @@ export interface DependencyDescriptor {
   currentVersion?: string;
   lockedVersion?: string;
   newValue?: string;
+  /** The version `newValue` stands for, when that is a range. */
+  newVersion?: string;
+  /** Read by branch names. Derived from newVersion or newValue when omitted. */
+  newMajor?: number;
+  newMinor?: number;
+  /** The property several dependencies take their version from (maven, gradle,
+   *  ant). Renovate groups them by it. */
+  sharedVariableName?: string;
   updateType?: string;
   /** In-range "bump" updates match `matchUpdateTypes: ["bump"]`. */
   isBump?: boolean;
+  /** Held back by `minimumReleaseAge` or `minimumConfidence`. Decides whether the
+   *  branch opens; no rule reads it. */
+  pending?: boolean;
+  /** Simulates the update as a security update: adds the rule Renovate builds
+   *  from the alert. */
+  vulnerability?: SimulatedVulnerability;
   /** Whether the update is breaking per its versioning (matchIsBreaking). */
   isBreaking?: boolean;
   versioning?: string;
@@ -111,9 +138,15 @@ export const DESCRIPTOR_KEY_SET = {
   currentVersion: true,
   lockedVersion: true,
   newValue: true,
+  newVersion: true,
+  newMajor: true,
+  newMinor: true,
+  sharedVariableName: true,
   updateType: true,
   isBump: true,
   isBreaking: true,
+  pending: true,
+  vulnerability: true,
   versioning: true,
   sourceUrl: true,
   registryUrls: true,
@@ -213,12 +246,17 @@ export interface FlattenResult {
 export interface RuleEvaluation {
   /** Position in `packageRules`. */
   index: number;
+  /** `matched` when the rule matched in either pass; a note says when only one did. */
   verdict: RuleVerdict;
   /** Every `match*` clause present on the rule, in matcher-registry order. */
   clauses: ClauseEvaluation[];
-  /** Keys this rule set/changed when it merged (matched rules only). */
+  /** Keys this rule set/changed over both passes: the first `before`, the last
+   *  `after` (matched rules only). */
   merged?: MergedKey[];
-  /** Rule-level caveats (ignored selectors, uncompiled templates, …). */
+  /** Set on the rule Renovate builds from a vulnerability alert. It is not in
+   *  the config's `packageRules`. */
+  synthetic?: true;
+  /** Rule-level caveats (ignored selectors, broken templates, …). */
   notes: string[];
 }
 
@@ -237,11 +275,17 @@ export interface RuleEvaluation {
 export interface MergeStep {
   /**
    * `rule` — a MATCHING packageRule's merge (upstream `mergeChildConfig` in the
-   * `applyPackageRules` tail). `flatten` — the synthetic final step for
-   * upstream's update-type flattening (`flattenUpdates`), present only when the
-   * flattening actually merged something up.
+   * `applyPackageRules` tail). `flatten` — upstream's update-type flattening
+   * (`flattenUpdates`), present when it merged something up or when a
+   * second-pass step follows it.
    */
   kind: "rule" | "flatten";
+  /**
+   * Which of Renovate's two passes over the rules this merge belongs to. A
+   * second-pass rule step exists only where the rule changed something again.
+   * Set on a flatten step only for lock file maintenance, which has two.
+   */
+  pass?: 1 | 2;
   /** `kind: "rule"` only — the rule's position in `packageRules`, i.e. the
    *  `RuleEvaluation.index` whose identity/provenance names this step. */
   ruleIndex?: number;
@@ -252,8 +296,8 @@ export interface MergeStep {
   /** The cumulative config after this merge. */
   after: Record<string, unknown>;
   /**
-   * The keys this merge set/changed — the same array as
-   * `RuleEvaluation.merged` / `FlattenResult.merged`. For the flatten step this
+   * The keys this merge set/changed. Entries a second pass only appends again
+   * (`addLabels`, `description`) are left out. For the flatten step this
    * names what the update-type block merged UP; the step's before/after
    * additionally shows the update-type blocks being dropped, because that is
    * the other half of what `flattenUpdates` does.
@@ -283,22 +327,34 @@ export interface SimulationResult {
    * sampleRuleIndexes: [] }` when every clause was evaluated.
    */
   evaluationErrors: EvaluationErrorSummary;
-  /** Exactly what `applyPackageRules` would return (dep fields included). */
+  /** Exactly what the second `applyPackageRules` returns (dep fields included).
+   *  Appending options hold the entries of both passes, as in Renovate. */
   rawFinalConfig: Record<string, unknown>;
   /**
-   * `rawFinalConfig` after update-type flattening, without `packageRules` and
-   * without synthetic descriptor fields that no rule changed — the
-   * per-dependency config for display.
+   * `rawFinalConfig` without `packageRules`, update-type blocks, list entries
+   * the second pass repeated, and synthetic descriptor fields that no rule
+   * changed — the per-dependency config for display.
    */
   finalDependencyConfig: Record<string, unknown>;
   /** What Renovate's update-type flattening changed (roadmap 012). */
   flattened: FlattenResult;
+  /** What the manager block and the datasource's own defaults changed before the
+   *  first rule ran, in that order. Empty when neither changed anything. */
+  layers: ConfigLayer[];
   /**
    * Roadmap 044: the merge sequence that produced the config above, one entry
-   * per MATCHING rule (in order) plus the synthetic update-type flattening step
-   * when it merged something. Empty when no rule matched.
+   * per MATCHING rule (in order), the update-type flattening step when it merged
+   * something, and the rules that changed something again in the second pass.
+   * Empty when no rule matched and nothing was flattened.
    */
   mergeSteps: MergeStep[];
+  /**
+   * What `rangeStrategy` means for this manager: `auto` is `replace` for pep621
+   * and `update-lockfile` for npm. Absent without a built-in manager.
+   */
+  effectiveRangeStrategy?: EffectiveRangeStrategy;
+  /** The branch the update lands in. Absent when Renovate would not raise it. */
+  branch?: SimulatedBranch;
   /** `validateConfig("repo", { packageRules })` output for the rules block. */
   errors: ValidationMessage[];
   warnings: ValidationMessage[];
@@ -364,6 +420,8 @@ export const UPDATE_TYPE_KEYS = [
   "replacement",
 ] as const;
 
+type Config = Record<string, unknown>;
+
 const NOT_SIMULATED_NOTE =
   "not simulated — matchConfidence requires a Merge Confidence API token; " +
   "a real Renovate run without one throws instead of evaluating the rule";
@@ -397,7 +455,11 @@ function buildDepFields(dep: DependencyDescriptor): {
   fields: Record<string, unknown>;
   notes: string[];
 } {
-  const withDefaults: DependencyDescriptor = { ...dep };
+  const {
+    pending: _pending,
+    vulnerability: _vulnerability,
+    ...withDefaults
+  }: DependencyDescriptor = dep;
   const notes: string[] = [];
   if (withDefaults.depName === undefined && withDefaults.packageName !== undefined) {
     withDefaults.depName = withDefaults.packageName;
@@ -437,6 +499,58 @@ function buildDepFields(dep: DependencyDescriptor): {
   return { fields, notes };
 }
 
+/** Lock file maintenance updates no dependency, so Renovate gives the rules none
+ *  of these fields and a rule that matches names cannot select it. */
+const DEPENDENCY_FIELDS = [
+  "depName",
+  "packageName",
+  "datasource",
+  "depType",
+  "depTypes",
+  "currentValue",
+  "currentVersion",
+  "lockedVersion",
+  "newValue",
+  "newVersion",
+  "newMajor",
+  "newMinor",
+  "sharedVariableName",
+  "vulnerability",
+  "isBreaking",
+  "sourceUrl",
+  "currentVersionTimestamp",
+] as const satisfies readonly (keyof DependencyDescriptor)[];
+
+/** Whether a rule failed on a field that lock file maintenance never has, so
+ *  setting it would not help. */
+function readsDependency(rule: RuleEvaluation): boolean {
+  return rule.clauses.some(
+    (clause) =>
+      clause.state === "no-input" &&
+      clause.readFields.every((field) => DEPENDENCY_FIELDS.some((name) => name === field)),
+  );
+}
+
+function maintenanceDescriptor(dep: DependencyDescriptor): {
+  dep: DependencyDescriptor;
+  notes: string[];
+} {
+  const dropped = DEPENDENCY_FIELDS.filter((key) => dep[key] !== undefined);
+  const entries = Object.entries(dep).filter(([key]) => !dropped.some((name) => name === key));
+  return {
+    dep: Object.fromEntries(entries),
+    notes:
+      dropped.length === 0
+        ? []
+        : [
+            `${codeList(dropped)} ignored: lock file maintenance has no dependency, so a rule that ` +
+              "matches one of these fields never applies to it",
+          ],
+  };
+}
+
+const codeList = (keys: readonly string[]): string => keys.map((key) => `\`${key}\``).join(", ");
+
 /** Upstream removeMatchers: strip every key starting with match/exclude. */
 function removeMatchers(rule: Record<string, unknown>): Record<string, unknown> {
   const out = { ...rule };
@@ -462,17 +576,32 @@ function slugifyLite(input: string): string {
     .toLowerCase();
 }
 
-/**
- * Upstream compiles Handlebars templates in override/sourceUrl values; the
- * simulator applies them verbatim and notes when a template was present.
- */
-function applyTemplate(value: string, field: string, notes: string[]): string {
-  if (value.includes("{{")) {
+const TEMPLATE_VARIABLES: ReadonlySet<string> = new Set([
+  ...Object.keys(templateFields),
+  ...templateConfigOptions,
+]);
+
+/** Compiles an override/sourceUrl value against the config so far, as upstream
+ *  does. A template that does not compile stays as text. */
+function applyTemplate(value: string, field: string, config: Config, notes: string[]): string {
+  if (!value.includes("{{")) {
+    return value;
+  }
+  const unknown = templateVariables(value).filter((name) => !TEMPLATE_VARIABLES.has(name));
+  if (unknown.length > 0) {
     notes.push(
-      `${field} contains a Handlebars template — the simulator does not compile templates and applied it verbatim`,
+      `${field} reads ${codeList(unknown)}, which Renovate does not offer to templates — it renders as empty text`,
     );
   }
-  return value;
+  try {
+    return compileTemplate(value, config);
+  } catch (err) {
+    notes.push(
+      `${field} is not a valid template (${errorMessage(err)}) — a real Renovate run would throw here; ` +
+        "the simulator kept the text",
+    );
+    return value;
+  }
 }
 
 async function evaluateRule(
@@ -637,24 +766,581 @@ async function validateRules(packageRules: unknown): Promise<RulesValidation> {
   return validation;
 }
 
+const UPDATE_TYPE_KEY_SET: ReadonlySet<string> = new Set(UPDATE_TYPE_KEYS);
+
+/** `value` with repeated array entries dropped, at every depth. */
+function withoutRepeats(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    const seen = new Set<string>();
+    return value.filter((item) => {
+      const text = jsonText(item);
+      return seen.has(text) ? false : seen.add(text);
+    });
+  }
+  if (isPlainObject(value)) {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [key, withoutRepeats(item)]),
+    );
+  }
+  return value;
+}
+
+/** Two merges of the same keys as one: the first `before`, the last `after`. */
+function combineMerged(first: MergedKey[], second: MergedKey[]): MergedKey[] {
+  const byKey = new Map(first.map((entry) => [entry.key, entry]));
+  for (const entry of second) {
+    const earlier = byKey.get(entry.key);
+    byKey.set(entry.key, {
+      key: entry.key,
+      ...(earlier ? ("before" in earlier ? { before: earlier.before } : {}) : entry),
+      ...("after" in entry ? { after: entry.after } : {}),
+    });
+  }
+  return [...byKey.values()];
+}
+
+/** Keys a merge step never reports: the rule list itself, and the options
+ *  Renovate resets to the manager's own values after the last rule. */
+const UNTRACED_KEYS: ReadonlySet<string> = new Set(["packageRules", ...MANAGER_SCOPED_OPTIONS]);
+
+type StepHead = Omit<MergeStep, "before" | "after" | "merged">;
+
+/** Applies recorded changes to a config. */
+function withChanges(config: Config, merged: readonly MergedKey[]): Config {
+  const out = { ...config };
+  for (const entry of merged) {
+    if ("after" in entry) {
+      out[entry.key] = entry.after;
+    } else {
+      delete out[entry.key];
+    }
+  }
+  return out;
+}
+
+/**
+ * Records the merge sequence as a reader should see it. The second pass repeats
+ * most of the first: it appends the same `addLabels`/`description` entries again
+ * and lets two rules overwrite each other with the same result. The raw config
+ * keeps all of that; here only keys the pass changed in the end are recorded.
+ */
+class MergeTrace {
+  readonly steps: MergeStep[] = [];
+  /** The config after the last recorded step, without `packageRules`. */
+  shown: Config;
+  private readonly rules: Config;
+  /** Second pass only: its steps, held back until {@link finish} knows the
+   *  outcome, and the config they have led to so far. */
+  private readonly again: { ruleIndex: number; merged: MergedKey[]; always: boolean }[] = [];
+  private live: Config | undefined;
+  private readonly repeated = new Set<string>();
+  private emptyFlatten: MergeStep | undefined;
+
+  constructor(config: Config) {
+    const { packageRules, ...rest } = config;
+    this.shown = rest;
+    this.rules = "packageRules" in config ? { packageRules: snapshot(packageRules) } : {};
+  }
+
+  /** A first-pass rule: always a step, so "matched and changed nothing" shows. */
+  rule(ruleIndex: number, after: Config): MergedKey[] {
+    const merged = diffKeys(this.shown, after).filter((entry) => !UNTRACED_KEYS.has(entry.key));
+    this.push({ kind: "rule", ruleIndex, pass: 1 }, merged);
+    return merged;
+  }
+
+  /** The merge of the update-type block. Every flattening but the first of lock
+   *  file maintenance (`pass` 1) is followed by the second pass. */
+  flatten(updateType: string | undefined, after: Config, pass?: 1 | 2): MergedKey[] {
+    const head: StepHead = {
+      kind: "flatten",
+      ...(updateType === undefined ? {} : { updateType }),
+      ...(pass ? { pass } : {}),
+    };
+    const merged = (
+      pass === 2 ? this.changes(this.shown, after) : diffKeys(this.shown, after)
+    ).filter((entry) => !UNTRACED_KEYS.has(entry.key) && !UPDATE_TYPE_KEY_SET.has(entry.key));
+    const before = this.shown;
+    const next = withChanges(before, merged);
+    if (pass !== 1) {
+      dropBlocks(next);
+      this.live = next;
+    }
+    const step = merged.length > 0 || pass !== 1 ? this.build(head, next, merged) : undefined;
+    if (merged.length > 0 && step) {
+      this.steps.push(step);
+    } else if (UPDATE_TYPE_KEYS.some((key) => key in before)) {
+      this.emptyFlatten = step;
+    }
+    this.shown = next;
+    return merged;
+  }
+
+  /** A second-pass rule. `always`: the rule has no first-pass step. */
+  ruleAgain(ruleIndex: number, after: Config, always: boolean): void {
+    const live = this.live ?? this.shown;
+    const merged = this.changes(live, after);
+    this.again.push({ ruleIndex, merged, always });
+    this.live = withChanges(live, merged);
+  }
+
+  /** Records the second pass; returns what each of its rules changed. */
+  finish(): Map<number, MergedKey[]> {
+    const changed = new Set(
+      diffKeys(this.shown, this.live ?? this.shown).map((entry) => entry.key),
+    );
+    const byRule = new Map<number, MergedKey[]>();
+    for (const { ruleIndex, merged, always } of this.again) {
+      const kept = merged.filter((entry) => changed.has(entry.key));
+      byRule.set(ruleIndex, kept);
+      if (kept.length === 0 && !always) {
+        continue;
+      }
+      if (this.emptyFlatten) {
+        this.steps.push(this.emptyFlatten);
+        this.emptyFlatten = undefined;
+      }
+      this.push({ kind: "rule", ruleIndex, pass: 2 }, kept);
+    }
+    return byRule;
+  }
+
+  /** `diffKeys` without the entries a second merge only repeats. */
+  private changes(before: Config, after: Config): MergedKey[] {
+    return diffKeys(before, after).flatMap((entry) => {
+      if (UNTRACED_KEYS.has(entry.key) || UPDATE_TYPE_KEY_SET.has(entry.key)) {
+        return [];
+      }
+      if (jsonEqual(withoutRepeats(entry.before), withoutRepeats(entry.after))) {
+        this.repeated.add(entry.key);
+        return [];
+      }
+      return "after" in entry && this.repeated.has(entry.key)
+        ? [{ ...entry, after: withoutRepeats(entry.after) }]
+        : [entry];
+    });
+  }
+
+  private build(head: StepHead, after: Config, merged: MergedKey[]): MergeStep {
+    return {
+      ...head,
+      before: { ...snapshot(this.shown), ...this.rules },
+      after: { ...snapshot(after), ...this.rules },
+      merged,
+    };
+  }
+
+  private push(head: StepHead, merged: MergedKey[]): void {
+    const next = withChanges(this.shown, merged);
+    this.steps.push(this.build(head, next, merged));
+    this.shown = next;
+  }
+}
+
+/** Options Renovate never compiles, although a `…Template` twin exists. */
+const LITERAL_FIELDS = ["replacementName", "replacementVersion"];
+
+function noteLiteralTemplates(rule: Config, notes: string[]): void {
+  for (const field of LITERAL_FIELDS) {
+    const value = rule[field];
+    if (isString(value) && value.includes("{{")) {
+      notes.push(
+        `\`${field}\` is a literal value, so Renovate keeps the \`{{…}}\` as text — use \`${field}Template\` to compile it`,
+      );
+    }
+  }
+}
+
+/** The keys of a rule or an update-type block that Renovate discards. */
+function discardedKeys(block: Config): string[] {
+  const force = isPlainObject(block.force) ? block.force : {};
+  return MANAGER_SCOPED_OPTIONS.filter((key) => key in block || key in force);
+}
+
+function discardedNote(block: Config, where: string): string[] {
+  const keys = discardedKeys(block);
+  return keys.length === 0
+    ? []
+    : [
+        `Renovate ignores ${codeList(keys)} in ${where}, because it applies to the whole lock file — ` +
+          "set it at the top level or in the manager's block",
+      ];
+}
+
+/** Auto-replace extracts the file again and gives up on another depName. */
+function noteAutoReplace(before: Config, after: Config, notes: string[]): void {
+  const { manager } = after;
+  if (
+    isString(manager) &&
+    before.depName !== after.depName &&
+    !UPDATE_DEPENDENCY_MANAGERS.includes(manager)
+  ) {
+    notes.push(
+      `overrideDepName changes the name to \`${String(after.depName)}\`, but the ${manager} manager writes updates ` +
+        "with auto-replace, which compares it with the name in the file and fails. Use overridePackageName to " +
+        "change only what is looked up",
+    );
+  }
+}
+
+/** Upstream's `applyPackageRules` merge tail for one matching rule. */
+function mergeRule(current: Config, rawRule: Config, notes: string[]): Config {
+  const config = { ...current };
+  const toApply = removeMatchers(rawRule);
+  noteLiteralTemplates(toApply, notes);
+  notes.push(...discardedNote(toApply, "packageRules"));
+  if (config.groupSlug && rawRule.groupName && !rawRule.groupSlug) {
+    if (isString(rawRule.groupName)) {
+      toApply.groupSlug = slugifyLite(rawRule.groupName);
+      notes.push(
+        "groupSlug derived from groupName with a simplified slugify (ASCII-equivalent to Renovate's)",
+      );
+    } else {
+      // Upstream hands groupName straight to `slugify`, which throws on a
+      // non-string; leave groupSlug alone instead of minting a wrong slug.
+      notes.push(
+        "groupName is not a string — no groupSlug derived (a real run's slugify would throw on it; validation flags the type)",
+      );
+    }
+  }
+  const force = isPlainObject(toApply.force) ? toApply.force : undefined;
+  const configForce = isPlainObject(config.force) ? config.force : undefined;
+  if (force?.enabled === false || (toApply.enabled === false && configForce?.enabled !== true)) {
+    config.skipReason = "package-rules";
+  }
+  if ((force?.enabled || toApply.enabled) && config.skipReason !== "unknown-registry") {
+    delete config.skipReason;
+    delete config.skipStage;
+  }
+  if (isString(toApply.overrideDatasource) && toApply.overrideDatasource !== config.datasource) {
+    config.datasource = toApply.overrideDatasource;
+  }
+  if (isString(toApply.overrideDepName) && toApply.overrideDepName !== config.depName) {
+    config.depName = applyTemplate(toApply.overrideDepName, "overrideDepName", config, notes);
+    noteAutoReplace(current, config, notes);
+  }
+  if (isString(toApply.overridePackageName) && toApply.overridePackageName !== config.packageName) {
+    config.packageName = applyTemplate(
+      toApply.overridePackageName,
+      "overridePackageName",
+      config,
+      notes,
+    );
+  }
+  if (isString(toApply.sourceUrl)) {
+    toApply.sourceUrl = applyTemplate(toApply.sourceUrl, "sourceUrl", config, notes);
+  }
+  delete toApply.overrideDatasource;
+  delete toApply.overrideDepName;
+  delete toApply.overridePackageName;
+  return mergeChildConfig(config, toApply) as Config;
+}
+
+function hasEntries(value: unknown): boolean {
+  return Array.isArray(value) && value.length > 0;
+}
+
+/** One pass of upstream's `applyPackageRules`: each rule is matched against the
+ *  config as the rules before it left it. */
+async function runPass(
+  input: Config,
+  trace: MergeTrace,
+  /** The first pass's rows, when this is the second one. */
+  earlier?: readonly RuleEvaluation[],
+): Promise<{ config: Config; rules: RuleEvaluation[] }> {
+  const { packageRules, ...rest } = input;
+  let config: Config = rest;
+  const packageRuleList: unknown[] = Array.isArray(packageRules) ? packageRules : [];
+  const rules: RuleEvaluation[] = [];
+  for (const [index, rawRule] of packageRuleList.entries()) {
+    if (!isPlainObject(rawRule)) {
+      rules.push({
+        index,
+        verdict: "no-match",
+        clauses: [],
+        notes: ["not an object — ignored by the simulator (validation flags it)"],
+      });
+      continue;
+    }
+    const evaluation = await evaluateRule(index, config, rawRule);
+    rules.push(evaluation);
+    if (evaluation.verdict !== "matched") {
+      continue;
+    }
+    config = mergeRule(config, rawRule, evaluation.notes);
+    if (earlier) {
+      trace.ruleAgain(index, config, earlier[index]?.verdict !== "matched");
+    } else {
+      evaluation.merged = trace.rule(index, config);
+    }
+  }
+  if (
+    config.skipReason === "unknown-registry" &&
+    (hasEntries(config.registryUrls) || hasEntries(config.defaultRegistryUrls))
+  ) {
+    delete config.skipReason;
+    delete config.skipStage;
+  }
+  if (config.packageRules) {
+    config.packageRules = packageRuleList.concat(config.packageRules);
+  } else if ("packageRules" in input) {
+    config.packageRules = packageRules;
+  }
+  return { config, rules };
+}
+
+/** One row per rule out of its two evaluations. */
+function combinePasses(first: RuleEvaluation | undefined, second: RuleEvaluation): RuleEvaluation {
+  if (!first) {
+    return {
+      ...second,
+      notes: [
+        "nested `packageRules` entry — Renovate appends it to the rule list and evaluates it in the second pass only",
+        ...second.notes,
+      ],
+    };
+  }
+  const row = first.verdict === "matched" ? first : second;
+  const notes = [...new Set([...first.notes, ...second.notes])];
+  if (first.verdict === "matched" && second.verdict !== "matched") {
+    const failing = second.clauses.filter(isFailingClause).map((clause) => `\`${clause.key}\``);
+    notes.push(
+      `matched only in the first of Renovate's two passes over the rules; ${failing.join(", ")} ` +
+        "no longer matches in the second one. What the rule set in the first pass stays",
+    );
+  } else if (first.verdict !== "matched" && second.verdict === "matched") {
+    notes.push(
+      "matched only in the second of Renovate's two passes over the rules, against the config the first pass produced",
+    );
+  } else if (second.merged && second.merged.length > 0) {
+    notes.push(
+      `set ${second.merged.map((entry) => `\`${entry.key}\``).join(", ")} again in the second pass: ` +
+        "Renovate evaluates all rules once more after it merges the update-type block",
+    );
+  }
+  return {
+    ...row,
+    notes,
+    ...(first.merged || second.merged
+      ? { merged: combineMerged(first.merged ?? [], second.merged ?? []) }
+      : {}),
+  };
+}
+
+function combineRules(
+  first: readonly RuleEvaluation[],
+  second: readonly RuleEvaluation[],
+  mergedAgain: ReadonlyMap<number, MergedKey[]>,
+): RuleEvaluation[] {
+  return second.map((evaluation, index) => {
+    const merged = mergedAgain.get(index);
+    return combinePasses(first[index], merged ? { ...evaluation, merged } : evaluation);
+  });
+}
+
+/** The update-type blocks on `config`, and which of them differ from Renovate's
+ *  own defaults — see {@link FlattenResult.authoredBlocks}. */
+function collectBlocks(
+  config: Config,
+  defaults: Config,
+): Pick<FlattenResult, "blocks" | "authoredBlocks"> {
+  const blocks: Record<string, Config> = {};
+  const authoredBlocks: string[] = [];
+  for (const key of UPDATE_TYPE_KEYS) {
+    const block = config[key];
+    if (!isPlainObject(block)) {
+      continue;
+    }
+    blocks[key] = block;
+    // A key the defaults do not define is authored as soon as it has content.
+    if (!jsonEqual(block, isPlainObject(defaults[key]) ? defaults[key] : {})) {
+      authoredBlocks.push(key);
+    }
+  }
+  return { blocks, authoredBlocks };
+}
+
+function mergeBlock(config: Config, updateType: string | undefined): Config {
+  const block = updateType === undefined ? undefined : config[updateType];
+  return isPlainObject(block) ? (mergeChildConfig(config, block) as Config) : { ...config };
+}
+
+function dropBlocks(config: Config): void {
+  for (const key of UPDATE_TYPE_KEYS) {
+    delete config[key];
+  }
+}
+
+interface Sequence {
+  config: Config;
+  /** What the first pass produced. */
+  first: Config;
+  rules: RuleEvaluation[];
+  flattened: FlattenResult;
+}
+
+/** Upstream `flattenUpdates` for one update: rules, block, rules. */
+async function runUpdate(input: Config, defaults: Config, trace: MergeTrace): Promise<Sequence> {
+  const first = await runPass(input, trace);
+  // Read after the rules, as upstream does: a rule may change the update type.
+  const updateType = isString(first.config.updateType) ? first.config.updateType : undefined;
+  const collected = collectBlocks(first.config, defaults);
+  const flattened = mergeBlock(first.config, updateType);
+  dropBlocks(flattened);
+  const merged = trace.flatten(updateType, flattened);
+  const second = await runPass(flattened, trace, first.rules);
+  return {
+    config: second.config,
+    first: first.config,
+    rules: combineRules(first.rules, second.rules, trace.finish()),
+    flattened: { updateType, merged, ...collected },
+  };
+}
+
+/** Upstream `flattenUpdates` for lock file maintenance: block, rules, block, rules. */
+async function runLockFileMaintenance(
+  input: Config,
+  defaults: Config,
+  trace: MergeTrace,
+): Promise<Sequence> {
+  const updateType = "lockFileMaintenance";
+  const base = { ...mergeBlock(input, updateType), updateType };
+  const mergedFirst = trace.flatten(updateType, base, 1);
+  const first = await runPass(base, trace);
+  const collected = collectBlocks(first.config, defaults);
+  const again = mergeBlock(first.config, updateType);
+  const mergedSecond = trace.flatten(updateType, again, 2);
+  const second = await runPass(again, trace, first.rules);
+  dropBlocks(second.config);
+  return {
+    config: second.config,
+    first: first.config,
+    rules: combineRules(first.rules, second.rules, trace.finish()),
+    flattened: { updateType, merged: combineMerged(mergedFirst, mergedSecond), ...collected },
+  };
+}
+
+/** Keys a rule wrote after the update-type block had set them. */
+export function keysSetAfterBlock(flattened: FlattenResult, steps: readonly MergeStep[]): string[] {
+  const later = new Set(
+    steps
+      .slice(steps.findLastIndex((step) => step.kind === "flatten") + 1)
+      .flatMap((step) => step.merged.map((entry) => entry.key)),
+  );
+  return flattened.merged.map((entry) => entry.key).filter((key) => later.has(key));
+}
+
+/** `shown` decides whether the update is raised, `raw` is what templates read. */
+async function branchOf(
+  shown: Config,
+  raw: Config,
+  rangeStrategy: string | undefined,
+  notes: string[],
+): Promise<SimulatedBranch | undefined> {
+  if (shown.enabled === false || shown.skipReason !== undefined) {
+    return undefined;
+  }
+  const { currentValue, newValue } = raw;
+  const lockfileOnly =
+    rangeStrategy === "update-lockfile" && isString(newValue) && currentValue === newValue;
+  try {
+    return await simulateBranch(raw, lockfileOnly);
+  } catch (err) {
+    notes.push(`no branch name: a real Renovate run would throw here (${errorMessage(err)})`);
+    return undefined;
+  }
+}
+
+/** The options of the config that the alert's `force` replaced. */
+function replacedOptions(
+  ordinary: Config,
+  { config, force, defaults }: { config: Config; force: Config; defaults: Config },
+): string[] {
+  return Object.keys(force).filter(
+    (key) =>
+      !isNullOrUndefined(ordinary[key]) &&
+      !jsonEqual(ordinary[key], defaults[key]) &&
+      !jsonEqual(ordinary[key], config[key]),
+  );
+}
+
+/** Upstream `applyVulnerabilityConcurrentLimits`. */
+function applyAlertLimits(config: Config, shown: Config): void {
+  const alerts = config.vulnerabilityAlerts;
+  if (config.isVulnerabilityAlert !== true || !isPlainObject(alerts)) {
+    return;
+  }
+  for (const key of ["prConcurrentLimit", "branchConcurrentLimit"]) {
+    if (alerts[key] !== undefined) {
+      config[key] = alerts[key];
+      shown[key] = alerts[key];
+    }
+  }
+}
+
+function withRule(config: Config, rule: Config): Config {
+  const rules: unknown[] = Array.isArray(config.packageRules) ? config.packageRules : [];
+  return { ...config, packageRules: [...rules, rule] };
+}
+
+/** Names the synthetic rule and says what it did to the user's options. */
+function describeAlert(row: RuleEvaluation | undefined, replaced: readonly string[]): string[] {
+  if (!row) {
+    return [];
+  }
+  row.synthetic = true;
+  row.notes.push(
+    "not in your config: Renovate builds this rule from the vulnerability alert, and its `force` holds `vulnerabilityAlerts`",
+  );
+  if (row.verdict !== "matched") {
+    return [
+      `the rule Renovate builds from the alert (packageRules[${row.index}]) does not match this update, ` +
+        "so it stays an ordinary update",
+    ];
+  }
+  return [
+    `simulated as a security update: packageRules[${row.index}] is the rule Renovate builds from the alert, not one of yours. ` +
+      (replaced.length > 0
+        ? `Its \`force\`, which is \`vulnerabilityAlerts\`, replaced ${codeList(replaced)}; to change them for ` +
+          "security updates, set them in `vulnerabilityAlerts`"
+        : "It replaced none of the options your config sets"),
+    "which version Renovate would select for the fix was not simulated; the update is taken as given",
+  ];
+}
+
 async function execute(input: SimulationInput): Promise<SimulationResult> {
   if (MATCHER_TABLE.length !== packageRuleMatchers.length) {
     throw new Error(
       `Renovate ships ${packageRuleMatchers.length} package-rule matchers but the simulator knows ${MATCHER_TABLE.length}`,
     );
   }
+  const { vulnerability, ...ordinaryDep } = input.dep;
+  const ordinary =
+    vulnerability && input.dep.updateType !== "lockFileMaintenance"
+      ? await execute({ config: input.config, dep: ordinaryDep })
+      : undefined;
   try {
     memCache.init();
     GlobalConfig.set({} as Parameters<typeof GlobalConfig.set>[0]);
 
-    const { fields: depFields, notes: depNotes } = buildDepFields(input.dep);
-    // Upstream builds PackageRuleInputConfig by layering the update's fields
-    // over the effective config, so rules (e.g. matchJsonata) can reference
-    // config-level values too.
-    const inputConfig: Record<string, unknown> = { ...input.config, ...depFields };
-
-    const rawRules = Array.isArray(input.config.packageRules) ? input.config.packageRules : [];
-    const notes: string[] = [...depNotes];
+    const maintenanceOnly =
+      input.dep.updateType === "lockFileMaintenance" ? maintenanceDescriptor(input.dep) : undefined;
+    const dep = maintenanceOnly?.dep ?? input.dep;
+    const { fields, notes } = buildDepFields(dep);
+    notes.push(...(maintenanceOnly?.notes ?? []));
+    const updateType = isString(fields.updateType) ? fields.updateType : undefined;
+    // `flattenUpdates` sets `isMajor` and the like before the rules run.
+    const depFields: Config = updateType
+      ? { ...fields, [`is${updateType.charAt(0).toUpperCase()}${updateType.slice(1)}`]: true }
+      : fields;
+    const alert =
+      vulnerability && ordinary ? alertRule(input.config, depFields, vulnerability) : undefined;
+    notes.push(...(alert?.notes ?? []));
+    const authored = alert?.rule ? withRule(input.config, alert.rule) : input.config;
+    const base = baseConfig(authored, depFields);
+    const inputConfig = base.config;
+    const defaults = baseConfig(getDefaultConfig() as Config, depFields).config;
+    notes.push(...base.notes);
 
     const errors: ValidationMessage[] = [];
     const warnings: ValidationMessage[] = [];
@@ -664,208 +1350,108 @@ async function execute(input: SimulationInput): Promise<SimulationResult> {
       warnings.push(...validation.warnings);
     }
 
-    const rules: RuleEvaluation[] = [];
-    // Roadmap 044: full before/after snapshots of every merge, so the UI can
-    // step through the accumulation. Configs here are small (one resolved
-    // config), so the clone per matching rule is negligible.
-    const mergeSteps: MergeStep[] = [];
-    let config: Record<string, unknown> = { ...inputConfig };
-    let anyNotSimulated = false;
+    const trace = new MergeTrace(inputConfig);
+    const isMaintenance = updateType === "lockFileMaintenance";
+    const { config, first, rules, flattened } = await (isMaintenance
+      ? runLockFileMaintenance(inputConfig, defaults, trace)
+      : runUpdate(inputConfig, defaults, trace));
 
-    for (const [index, rawRule] of rawRules.entries()) {
-      if (!isPlainObject(rawRule)) {
-        rules.push({
-          index,
-          verdict: "no-match",
-          clauses: [],
-          notes: ["not an object — ignored by the simulator (validation flags it)"],
-        });
-        continue;
-      }
-      const evaluation = await evaluateRule(index, inputConfig, rawRule);
-      rules.push(evaluation);
-      if (evaluation.verdict === "not-simulated") {
-        anyNotSimulated = true;
-        continue;
-      }
-      if (evaluation.verdict !== "matched") {
-        continue;
-      }
-
-      // ---- upstream applyPackageRules merge tail, replicated ----
-      const before = config;
-      // Roadmap 044: taken BEFORE the merge runs — `before` and `config` share
-      // their nested objects, so a snapshot taken afterwards could no longer be
-      // trusted to show the pre-merge state.
-      const beforeSnapshot = snapshot(before);
-      config = { ...config };
-      const toApply = removeMatchers(rawRule);
-      if (config.groupSlug && rawRule.groupName && !rawRule.groupSlug) {
-        if (isString(rawRule.groupName)) {
-          toApply.groupSlug = slugifyLite(rawRule.groupName);
-          evaluation.notes.push(
-            "groupSlug derived from groupName with a simplified slugify (ASCII-equivalent to Renovate's)",
-          );
-        } else {
-          // Upstream hands groupName straight to `slugify`, which throws on a
-          // non-string. Stringifying it here would mint an `objectobject`
-          // slug that no real run can produce, so leave groupSlug untouched —
-          // the same outcome as a rule with no groupName at all.
-          evaluation.notes.push(
-            "groupName is not a string — no groupSlug derived (a real run's slugify would throw on it; validation flags the type)",
-          );
-        }
-      }
-      const force = isPlainObject(toApply.force) ? toApply.force : undefined;
-      if (force?.enabled === false || (toApply.enabled === false && config.enabled !== false)) {
-        config.skipReason = "package-rules";
-      }
-      if (force?.enabled || toApply.enabled) {
-        delete config.skipReason;
-        delete config.skipStage;
-      }
-      if (
-        isString(toApply.overrideDatasource) &&
-        toApply.overrideDatasource !== config.datasource
-      ) {
-        config.datasource = toApply.overrideDatasource;
-      }
-      if (isString(toApply.overrideDepName) && toApply.overrideDepName !== config.depName) {
-        config.depName = applyTemplate(
-          toApply.overrideDepName,
-          "overrideDepName",
-          evaluation.notes,
-        );
-      }
-      if (
-        isString(toApply.overridePackageName) &&
-        toApply.overridePackageName !== config.packageName
-      ) {
-        config.packageName = applyTemplate(
-          toApply.overridePackageName,
-          "overridePackageName",
-          evaluation.notes,
-        );
-      }
-      if (isString(toApply.sourceUrl)) {
-        toApply.sourceUrl = applyTemplate(toApply.sourceUrl, "sourceUrl", evaluation.notes);
-      }
-      delete toApply.overrideDatasource;
-      delete toApply.overrideDepName;
-      delete toApply.overridePackageName;
-      config = mergeChildConfig(config, toApply) as Record<string, unknown>;
-      evaluation.merged = diffKeys(before, config);
-      // Roadmap 044: recorded for EVERY matching rule, `merged` empty or not —
-      // "this rule matched and changed nothing" is an answer the stepper has to
-      // be able to give, and it keeps the step count equal to the matched-rule
-      // count the verdict block reports.
-      mergeSteps.push({
-        kind: "rule",
-        ruleIndex: index,
-        before: beforeSnapshot,
-        after: snapshot(config),
-        merged: evaluation.merged,
-      });
-    }
-
-    if (anyNotSimulated) {
+    if (rules.some((rule) => rule.verdict === "not-simulated")) {
       notes.push(
         "a real Renovate run would abort with MISSING_API_CREDENTIALS on the first matchConfidence rule — " +
           "such rules are reported as not simulated and never merge here",
       );
     }
-
-    // ---- upstream flattenUpdates update-type flattening, replicated ----
-    // After the packageRules merge, Renovate merges `config[updateType]` up
-    // into the config (so `minor: { automerge: true }` becomes
-    // `automerge: true` for a minor update) and then drops every update-type
-    // block. `rawFinalConfig` keeps the pre-flatten value (006 oracle parity);
-    // the display config below reflects the flattening.
-    const updateType = isString(config.updateType) ? config.updateType : undefined;
-    const blocks: Record<string, Record<string, unknown>> = {};
-    for (const key of UPDATE_TYPE_KEYS) {
-      if (isPlainObject(config[key])) {
-        blocks[key] = config[key] as Record<string, unknown>;
-      }
-    }
-    // Roadmap 047: a block only counts as "authored" if its content differs
-    // from Renovate's own pinned defaults for that key — see FlattenResult's
-    // `authoredBlocks` doc for why (defaults declare all seven blocks on
-    // every config, so mere presence is nearly always true).
-    const defaultConfig = getDefaultConfig() as Record<string, unknown>;
-    const authoredBlocks: string[] = [];
-    for (const key of UPDATE_TYPE_KEYS) {
-      const block = blocks[key];
-      if (!block) {
-        continue;
-      }
-      const defaultBlock = isPlainObject(defaultConfig[key])
-        ? (defaultConfig[key] as Record<string, unknown>)
-        : undefined;
-      if (defaultBlock === undefined) {
-        // Defaults don't define this key at all — any non-empty content is
-        // necessarily user-authored.
-        if (Object.keys(block).length > 0) {
-          authoredBlocks.push(key);
-        }
-      } else if (!jsonEqual(block, defaultBlock)) {
-        authoredBlocks.push(key);
-      }
-    }
-    const preFlatten: Record<string, unknown> = { ...config };
-    for (const key of UPDATE_TYPE_KEYS) {
-      delete preFlatten[key];
-    }
-    // Roadmap 044: the flatten step's `before` is the config as the rules left
-    // it — update-type blocks INCLUDED — so consecutive steps stay contiguous
-    // (`step[i].after === step[i + 1].before`) and the step's own diff shows
-    // both halves of what `flattenUpdates` does: the block merged up, and every
-    // update-type block then dropped.
-    const preFlattenSnapshot = snapshot(config);
-    let flattenedConfig: Record<string, unknown> = { ...config };
-    const updateBlock = updateType !== undefined ? config[updateType] : undefined;
-    if (isPlainObject(updateBlock)) {
-      flattenedConfig = mergeChildConfig(flattenedConfig, updateBlock) as Record<string, unknown>;
-    }
-    for (const key of UPDATE_TYPE_KEYS) {
-      delete flattenedConfig[key];
-    }
-    const flattenMerged = diffKeys(preFlatten, flattenedConfig);
-    if (flattenMerged.length > 0 && updateType) {
+    if (flattened.merged.length > 0 && flattened.updateType) {
+      const overwritten = keysSetAfterBlock(flattened, trace.steps);
       notes.push(
-        `update-type flattening merged the \`${updateType}\` block up into the config: ` +
-          flattenMerged.map((m) => `\`${m.key}\``).join(", "),
+        `update-type flattening merged the \`${flattened.updateType}\` block up into the config: ` +
+          codeList(flattened.merged.map((entry) => entry.key)) +
+          (overwritten.length > 0
+            ? `. Matching rules then set ${codeList(overwritten)} again, because Renovate evaluates ` +
+              "the rules a second time after this merge"
+            : ""),
       );
-      // Roadmap 044: the synthetic final step — only when the flattening really
-      // merged something up (a run that merely dropped blocks it had no use for
-      // has nothing to step through).
-      mergeSteps.push({
-        kind: "flatten",
-        updateType,
-        before: preFlattenSnapshot,
-        after: snapshot(flattenedConfig),
-        merged: flattenMerged,
-      });
     }
 
-    const finalDependencyConfig = { ...flattenedConfig };
-    delete finalDependencyConfig.packageRules;
-    for (const [key, value] of Object.entries(depFields)) {
+    if (config.packageName !== first.packageName) {
+      notes.push(
+        `Renovate evaluates the rules once before the lookup, so it looks the package up as \`${String(first.packageName)}\`. ` +
+          `The later passes change packageName again, to \`${String(config.packageName)}\``,
+      );
+    }
+
+    for (const key of MANAGER_SCOPED_OPTIONS) {
+      if (key in config || key in inputConfig) {
+        config[key] = inputConfig[key];
+      }
+    }
+    const block = updateType === undefined ? undefined : flattened.blocks[updateType];
+    notes.push(...discardedNote(block ?? {}, `the \`${String(updateType)}\` block`));
+
+    const finalDependencyConfig = { ...trace.shown };
+    // Patterns of the manager, not a setting of this update.
+    delete finalDependencyConfig.managerFilePatterns;
+    for (const [key, value] of Object.entries(base.synthetic)) {
       if (key in finalDependencyConfig && jsonEqual(finalDependencyConfig[key], value)) {
         delete finalDependencyConfig[key];
       }
+    }
+    if (isString(depFields.manager) && inputConfig.enabled === false) {
+      finalDependencyConfig.enabled = false;
+      notes.push(
+        `\`enabled\` is false for the ${depFields.manager} manager before the rules run, so Renovate does not ` +
+          "extract its files, and no rule can enable an update of it",
+      );
+    }
+    if (alert?.rule && ordinary) {
+      const force = isPlainObject(alert.rule.force) ? alert.rule.force : {};
+      const row = rules[ruleCount(input.config)];
+      const replaced = replacedOptions(ordinary.finalDependencyConfig, { config, force, defaults });
+      applyAlertLimits(config, finalDependencyConfig);
+      notes.push(...describeAlert(row, replaced));
+    }
+    const maintenance = inputConfig.lockFileMaintenance;
+    if (isMaintenance && isPlainObject(maintenance) && !maintenance.enabled) {
+      finalDependencyConfig.enabled = false;
+      notes.push(
+        "`lockFileMaintenance.enabled` is not true on the config itself, so Renovate never creates this " +
+          "update — it checks that before it evaluates packageRules, and no rule can enable it",
+      );
+    }
+
+    notes.push(...effectNotes(finalDependencyConfig, dep, trace.steps));
+    const strategy = effectiveRangeStrategy(finalDependencyConfig, dep);
+    const branch = await branchOf(finalDependencyConfig, config, strategy?.effective, notes);
+    if (branch && dep.pending) {
+      const filter = config.internalChecksFilter ?? "strict";
+      const noAge = config.isVulnerabilityAlert === true && !config.minimumReleaseAge;
+      branch.pending = filter === "strict" && !noAge;
+      notes.push(
+        noAge
+          ? "`pending` ignored: `minimumReleaseAge` is unset for this security update, so nothing holds it back"
+          : branch.pending
+            ? "the update is pending: Renovate does not create its branch until minimumReleaseAge has passed, " +
+              "unless the branch also holds an update that is not pending"
+            : `\`internalChecksFilter\` is \`${String(filter)}\`, so Renovate creates the branch although the update is pending`,
+      );
     }
 
     return {
       rules,
       // Descriptive, and deliberately computed here rather than per row: the
       // views that would show it are the views that filter those rows away.
-      missingInputs: summarizeMissingInputs(rules),
+      missingInputs: summarizeMissingInputs(
+        isMaintenance ? rules.filter((rule) => !readsDependency(rule)) : rules,
+      ),
       evaluationErrors: summarizeEvaluationErrors(rules),
       rawFinalConfig: config,
       finalDependencyConfig,
-      flattened: { updateType, merged: flattenMerged, blocks, authoredBlocks },
-      mergeSteps,
+      flattened,
+      layers: base.layers,
+      mergeSteps: trace.steps,
+      ...(strategy ? { effectiveRangeStrategy: strategy } : {}),
+      ...(branch ? { branch } : {}),
       errors,
       warnings,
       notes,

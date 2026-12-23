@@ -2,6 +2,8 @@ import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { ruleEval, simResult } from "@tools/test/simulation";
 import { buildMergeStops } from "./merge-stops";
+import { buildPinOutcome } from "./pin-outcome";
+import { buildRuleEvidence } from "./rule-evidence";
 import { SimMergeBody } from "./SimMergeBody";
 
 /**
@@ -40,6 +42,8 @@ const SIM = simResult({
   ],
 });
 
+const automerge = (before: boolean, after: boolean) => [{ key: "automerge", before, after }];
+
 function renderReplay() {
   return render(
     <SimMergeBody
@@ -77,6 +81,62 @@ describe("the merge replay's stop list", () => {
     // Nothing merged up, so it says what happened to the one authored block.
     expect(flatten?.textContent).toContain("1 block was consumed");
     expect(flatten?.textContent).toContain("patch");
+  });
+
+  it("lists a rule that writes again in the second pass after the flatten stop", () => {
+    const sim = simResult({
+      rules: [ruleEval(0, "matched")],
+      finalDependencyConfig: { automerge: true },
+      flattened: {
+        updateType: "major",
+        merged: automerge(true, false),
+        blocks: { major: { automerge: false } },
+        authoredBlocks: ["major"],
+      },
+      mergeSteps: [
+        {
+          kind: "rule",
+          ruleIndex: 0,
+          pass: 1,
+          before: {},
+          after: {},
+          merged: automerge(false, true),
+        },
+        {
+          kind: "flatten",
+          updateType: "major",
+          before: {},
+          after: {},
+          merged: automerge(true, false),
+        },
+        {
+          kind: "rule",
+          ruleIndex: 0,
+          pass: 2,
+          before: {},
+          after: {},
+          merged: automerge(false, true),
+        },
+      ],
+    });
+    const stops = buildMergeStops(sim, new Map());
+    expect(new Set(stops.map((stop) => stop.id)).size).toBe(stops.length);
+    const view = render(
+      <SimMergeBody finalDependencyConfig={sim.finalDependencyConfig} stops={stops} showReplay />,
+    );
+    const counters = [...view.container.querySelectorAll(".migration-step-counter")];
+    expect(counters.map((el) => el.textContent)).toEqual([
+      "Start",
+      "Step 1 of 2",
+      "After the rules",
+      "Step 2 of 2 · second pass",
+      "Result",
+    ]);
+    // The rule's popover and pin card count the second write, which survived.
+    expect(buildRuleEvidence(0, stops, new Map(), sim).writes).toEqual([
+      expect.objectContaining({ key: "automerge", survived: true }),
+    ]);
+    expect(buildPinOutcome(sim, new Map(), null).matched[0]?.wroteSummary).toBe("automerge · wins");
   });
 
   it("ends on the resolved config, with its Copy control", () => {

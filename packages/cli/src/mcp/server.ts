@@ -31,6 +31,7 @@ import {
 } from "../projections/config-view";
 import {
   describeMessage,
+  describeQuote,
   type MessageSeverity,
   type RuleCrossLink,
   ruleCrossLink,
@@ -41,14 +42,18 @@ import { re2Note } from "../projections/extract";
 import { entryView, indexView } from "../projections/provenance";
 import { RULE_DIGEST_PLANS } from "../projections/rule-provenance";
 import { askCompare } from "../questions/compare";
+import { askDatasourceFacts } from "../questions/datasource-facts";
+import { datasourceNameNotes } from "../questions/datasource-names";
 import { finishDescriptor } from "../questions/dependency";
 import { askExtraction } from "../questions/extract";
 import { askGroup, type GroupUpdate } from "../questions/group";
-import { askOptionDocs } from "../questions/option-docs";
+import { askOptionDocs, collapseManagers } from "../questions/option-docs";
+import { postUpgradeNotes } from "../questions/post-upgrade";
 import { buildPipelineInput } from "../questions/pipeline";
 import { askProvenance } from "../questions/provenance";
 import { askResolved } from "../questions/resolved";
 import { askSimulation, requireFinalConfig } from "../questions/simulate";
+import { askVersions } from "../questions/versions";
 import {
   BODIES,
   bodyOf,
@@ -126,6 +131,7 @@ const HINTS = {
     "this tally is too large to return whole — call again with fewer `deps` (the tally is over the list you supply), or ask simulate one dep at a time for a member's rule evidence; `updates`, `size` and `wouldForm` are computed before any elision, so only the member listings were shortened.",
   compare:
     "the comparison is too large to return whole — pass `keys: [...]` for the options you care about, narrow the dependency, or ask simulate for one side at a time.",
+  versions: "too many candidates to answer for at once — pass fewer `candidates`.",
   optionDocs: "too many options matched — search for a longer substring.",
   extract:
     "this file's extraction is too large to return whole — pass `manager` so only one " +
@@ -144,11 +150,11 @@ const INSTRUCTIONS =
   "get_preset_node for what `extends` expanded into (preset bodies are large — one node per " +
   "call), get_option_docs instead of recalling option semantics, which change between Renovate " +
   "releases. simulate answers in one sentence (`verdict.text`) before the evidence, scoped to the " +
-  "rules that acted; simulate_group tallies SEVERAL updates into the groups they would form; " +
+  "rules that acted; simulate_group tallies SEVERAL updates into the branches they would form; " +
   "every answer states what its view withheld and the " +
   "parameter that returns it, so read `notes` before you conclude anything is absent. " +
-  "extract_deps shows what Renovate would extract from one file, by default patterns or, with a " +
-  "runId, by that config's managers. " +
+  "extract_deps lists what Renovate extracts from a file; a runId applies that config's managers. " +
+  "check_versions filters versions you name as Renovate would. " +
   "Before you propose an edit, prove it: run_config the edited text and " +
   "compare_simulations the two runs against the same dependency. Everything here is read-only.";
 
@@ -237,6 +243,16 @@ const DEP = z
     currentVersion: z.string().optional(),
     lockedVersion: z.string().optional(),
     newValue: z.string().optional(),
+    newVersion: z.string().optional().describe("The version a range in newValue stands for."),
+    newMajor: z
+      .number()
+      .optional()
+      .describe("Read by branch names; derived from newVersion or newValue when omitted."),
+    newMinor: z.number().optional(),
+    sharedVariableName: z
+      .string()
+      .optional()
+      .describe("The property several dependencies take their version from (maven, gradle)."),
     updateType: z
       .enum([
         "major",
@@ -254,6 +270,19 @@ const DEP = z
       .optional(),
     isBump: z.boolean().optional(),
     isBreaking: z.boolean().optional(),
+    pending: z
+      .boolean()
+      .optional()
+      .describe(
+        "The update is still held back by minimumReleaseAge (internalChecksFilter strict).",
+      ),
+    vulnerability: z
+      .strictObject({ fixedVersion: z.string().min(1), source: z.enum(["osv", "github"]) })
+      .optional()
+      .describe(
+        "Simulate the update as the fix of a known vulnerability: adds the rule Renovate builds " +
+          "from the alert. `osv` is osvVulnerabilityAlerts, `github` a Dependabot alert.",
+      ),
     versioning: z.string().optional(),
     sourceUrl: z.string().optional(),
     registryUrls: z.array(z.string()).optional(),
@@ -630,7 +659,12 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
       });
       throwIfCancelled(ctx);
       const result: TraceResult = await runPipeline(input, ctx.mcpReq.signal);
-      return runSummary(store.put(result, input), notes, store);
+      const allNotes = [
+        ...notes,
+        ...postUpgradeNotes(result.finalConfig, args.globalConfig),
+        ...datasourceNameNotes(result, input),
+      ];
+      return runSummary(store.put(result, input), allNotes, store);
     }),
   );
 
@@ -865,7 +899,11 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
         "Evaluates every packageRule of the run's effective config against one hypothetical " +
         "dependency update: a verdict per rule with clause-level evidence (which matcher fired, " +
         "what it read), the options the matching rules set for that dependency " +
-        "(`finalDependencyConfig`) and `verdict.text`, the whole outcome in one sentence. " +
+        "(`finalDependencyConfig`), the branch it lands in (`branch.branchName`) and " +
+        "`verdict.text`, the whole outcome in one sentence. " +
+        "`dep.vulnerability` simulates the security update for a known vulnerability. " +
+        "Set `manager` and `datasource`: the manager's config block and Renovate's defaults for " +
+        "both are merged before the rules. " +
         "`flattened` is the update-type flattening: `updateType` is this update's type; " +
         "`blocks` are the `major`/`minor`/`patch`/`pin`/`digest`/`lockFileMaintenance`/" +
         "`replacement` blocks the config carried before flattening (Renovate's defaults declare " +
@@ -961,14 +999,20 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
         "The batch-level question `simulate` cannot answer one dependency at a time: given " +
         "SEVERAL pending updates, which groups form, and does each reach its " +
         "`minimumGroupSize`? Every update in `deps` is simulated exactly as `simulate` would, " +
-        "then tallied by the `groupName` its matching rules produced; each group reports its " +
-        "members, `size`, the `minimumGroupSize` gate its members carry and `wouldForm` — " +
-        "`verdict` states the claim in one sentence. Updates no rule groups are listed in " +
-        "`ungrouped`, one PR each. The tally is over the `deps` YOU supplied — Renovate " +
+        "then tallied by the branch Renovate would put it in, computed with Renovate's own branch " +
+        "name code: one branch is one PR. One `groupName` can give several branches (major " +
+        "updates, replacements, lock file maintenance); top-level `verdict` then starts with " +
+        "that, and `splits` lists the branches and the reasons. Each group reports its " +
+        "`branchName`, members, `size`, the `minimumGroupSize` gate its members carry and `wouldForm` — " +
+        "its `verdict` states the claim in one sentence. Updates alone in their branch are in " +
+        "`ungrouped`, one PR each, and disabled ones in `notRaised`. Set `newValue` on every " +
+        "update: branch names contain the new major version. The tally is over the `deps` YOU supplied — Renovate " +
         "evaluates minimumGroupSize against the repository's real pending updates, so " +
         '`wouldForm: false` means "these updates alone don\'t reach it", never "this group ' +
-        'can never form". Branch splitting (separateMajorMinor, custom branchName templates) ' +
-        "is not modeled; per-update rule evidence is simulate's answer, one dep at a time.",
+        'can never form". ' +
+        "Mark an update that minimumReleaseAge still holds back with `pending: true`: Renovate " +
+        "leaves it out of the branch and of the count, unless every update there is pending. " +
+        "Per-update rule evidence is simulate's answer, one dep at a time.",
       annotations: HELD_RUN_ANNOTATIONS,
       inputSchema: z.strictObject({
         runId: RUN_ID,
@@ -989,8 +1033,8 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
       for (const dep of deps) {
         simulated.push({ dep: toDependency(dep), sim: await simulateRun(run, dep, ctx) });
       }
-      const { tally, notes } = askGroup({ updates: simulated, transport: "mcp" });
-      return { ...tally, notes };
+      const { tally, notes, runtimeNotes } = askGroup({ updates: simulated, transport: "mcp" });
+      return { ...tally, notes, ...(runtimeNotes ? { runtimeNotes } : {}) };
     }, HINTS.group),
   );
 
@@ -1053,7 +1097,7 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
       // pure diff module states what the two runs did, and a side that never
       // got to evaluate a rule is a fact about that side's INPUT, not about
       // the difference.
-      const { comparison, notes } = askCompare({
+      const { comparison, notes, runtimeNotes } = askCompare({
         simA,
         simB,
         twoConfigs: Boolean(runIdB),
@@ -1077,6 +1121,7 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
           evaluationErrors: simB.evaluationErrors,
         },
         ...comparison,
+        ...(runtimeNotes ? { runtimeNotes } : {}),
         // ONE notes array (roadmap 073) — five note-shaped field names was four
         // too many for an agent looking for the map.
         ...(notes.length > 0 ? { notes } : {}),
@@ -1085,9 +1130,50 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
   );
 
   server.registerTool(
+    "check_versions",
+    {
+      title: "Would Renovate offer these versions?",
+      description:
+        "For 'a newer release exists but there is no update' and 'the new value is wrong': runs " +
+        "Renovate's own version filters and new-value code on versions YOU supply, with the " +
+        "options this run gives the dependency. Per candidate: `outcome` (`update`, `superseded` " +
+        "by a higher candidate, `no-change`, `downgrade`, `dropped`), `droppedBy` — the FIRST " +
+        "filter that dropped it — and `reason`; for the rest also `updateType` and `newValue`, " +
+        "plus `newValueError` when the versioning module threw and Renovate would keep " +
+        "currentValue. `versioning`, `rangeStrategy` and `options` are the values used; `notes` " +
+        "name options that have no effect because they are set per update type. A wrong " +
+        "`newValue` here comes from Renovate's versioning module, not from the config. No " +
+        "registry is contacted: `notModelled` lists what a real run also checks.",
+      annotations: HELD_RUN_ANNOTATIONS,
+      inputSchema: z.strictObject({
+        runId: RUN_ID,
+        dep: DEP.describe(
+          "The dependency as extract_deps returns it. `manager`, `datasource` and " +
+            "`currentValue` decide the versioning and the rangeStrategy; for a range also set " +
+            "`lockedVersion`, or `currentVersion` for the release in use. `newValue` and " +
+            "`updateType` are ignored.",
+        ),
+        candidates: z
+          .array(z.string())
+          .min(1)
+          .describe(
+            "Versions exactly as the registry spells them, prefix and suffix included, e.g. " +
+              '["v1.2.0", "21.0.2-jre"].',
+          ),
+      }),
+    },
+    answer(async ({ runId, dep, candidates }, ctx) => {
+      const { finalConfig } = store.get(runId).result;
+      const { signal } = ctx.mcpReq;
+      const check = await askVersions({ finalConfig, dep, candidates, transport: "mcp", signal });
+      return { dep, ...check };
+    }, HINTS.versions),
+  );
+
+  server.registerTool(
     "explain_message",
     {
-      title: "Explain a validation message",
+      title: "Explain a validation message or a log line",
       description:
         "Translates one of Renovate's validator messages into what it actually means, with a " +
         "docs link and — when the library knows one — a concrete fix. It always says which you " +
@@ -1098,14 +1184,16 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
         "edited file text, with the run's own severity and topic. Quoting the text instead " +
         "works, but `severity` is then only as good as the quote: it is the list the run itself " +
         "put the message in, and `null` with a `severityNote` when the run holds no message " +
-        "with this text at all.",
+        "with this text at all. Also takes a line from Renovate's runtime log (pass it as " +
+        "`message`, no runId or topic): a known one comes back with topic `Runtime log`, its " +
+        "meaning, `configCanFix` and a `workaround`; topic `null` means it was not recognized.",
       annotations: HELD_RUN_ANNOTATIONS,
       inputSchema: z.strictObject({
         message: z
           .string()
           .optional()
           .describe(
-            "The message text, VERBATIM as run_config returned it. Prefer errorIndex/" +
+            "The message text, VERBATIM as run_config returned it, or a runtime log line. Prefer errorIndex/" +
               "warningIndex when you have a runId — a quote that differs by a character cannot " +
               "be matched to the run.",
           ),
@@ -1163,7 +1251,14 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
         // Unreachable after the count check; keeps `message` narrowed to string.
         throw new Error("`message` is required when no index selects one.");
       }
-      const quoted: ValidationMessage = { topic: topic ?? "Configuration Error", message };
+      const held = [...(run?.result.errors ?? []), ...(run?.result.warnings ?? [])].find((m) =>
+        sameMessage(m, message),
+      );
+      const knownTopic = topic ?? held?.topic;
+      if (knownTopic === undefined) {
+        return describeQuote(message, config, text);
+      }
+      const quoted: ValidationMessage = { topic: knownTopic, message };
       return describeMessage(quoted, severityOf(run, message, topic), config, text, linkOf(quoted));
     }),
   );
@@ -1173,11 +1268,15 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
     {
       title: "What does this option mean?",
       description:
-        `Renovate's own metadata for an option, for the exact pinned version (${renovateVersion}) ` +
-        "— type, default, allowed values, deprecation, and `placement`, which states where the " +
+        "What an option does, for the exact pinned Renovate version " +
+        `(${renovateVersion}): \`documentation\` is the text of Renovate's official docs (a long ` +
+        "one is cut unless `full: true`), then the option table — type, default, allowed " +
+        "values, deprecation, and `placement`, which states where the " +
         'option may appear INCLUDING "anywhere": `kind: "unrestricted"` means Renovate\'s ' +
         "validator enforces no nesting for it, so it is legal at the top level and inside any " +
-        "container object. Also: whether values are matched as globs/regexes (`patternMatch`), " +
+        "container object. Also: whether values are matched as globs/regexes (`patternMatch`; " +
+        "`patternRule` overrides the usual rule), `runtimeNotes` on behavior the description " +
+        "omits, " +
         "whether they support templating (`supportsTemplating`), whether presets merge or " +
         "replace (`mergeable`), the config `stage` after which Renovate drops the option, and " +
         "for a container the `childOptions` restricted to it (any unrestricted option may " +
@@ -1193,17 +1292,60 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
       },
       inputSchema: z.strictObject({
         name: z.string().describe("An option name, or a substring with search: true."),
-        search: z.boolean().optional().describe("List every option whose name contains `name`."),
+        search: z
+          .boolean()
+          .optional()
+          .describe(
+            "List the options that contain `name` (any text, e.g. `merge queue`) in their name, " +
+              "then those with it in their description or documentation — `matchedIn` says which.",
+          ),
+        full: z.boolean().optional().describe("Return the whole documentation text, uncut."),
       }),
     },
-    answer(({ name, search }) => {
-      const answered = askOptionDocs({ name, search, transport: "mcp" });
+    answer(async ({ name, search, full }) => {
+      const answered = await askOptionDocs({ name, search, full, transport: "mcp" });
       if (answered.kind === "search") {
-        return { renovateVersion, optionsSourceUrl, matches: answered.matches };
+        const { matches, notes } = answered;
+        return {
+          renovateVersion,
+          optionsSourceUrl,
+          matches,
+          ...(notes.length > 0 ? { notes } : {}),
+        };
       }
       // `isContainer` rides on the doc (roadmap 072) — no call site derives it.
-      return { renovateVersion, optionsSourceUrl, ...answered.doc };
+      const { doc } = answered;
+      return {
+        renovateVersion,
+        optionsSourceUrl,
+        ...doc,
+        placement: collapseManagers(doc.placement),
+      };
     }, HINTS.optionDocs),
+  );
+
+  server.registerTool(
+    "get_datasource_facts",
+    {
+      title: "What can this datasource deliver?",
+      description:
+        `Facts about one Renovate datasource, read from the pinned version's code (${renovateVersion}): ` +
+        "whether releases carry timestamps (`minimumReleaseAge` needs them), whether OSV or " +
+        "GitHub vulnerability alerts can cover it (`osvEcosystem`, `githubAlertEcosystem`; null " +
+        "means no), whether it returns a `sourceUrl`, its default registries and " +
+        "`registryStrategy`, whether `registryUrls` works (`customRegistryUrls`), its default " +
+        "versioning, and `digests`. `depends` comes with a note that says on what. It states " +
+        "what the code supports, not what a given registry really returns. An unknown name is " +
+        "an error that lists the closest or all names.",
+      annotations: HELD_RUN_ANNOTATIONS,
+      inputSchema: z.strictObject({
+        datasource: z.string().describe("For example `docker`, `java-version` or `custom.mine`."),
+      }),
+    },
+    answer(async ({ datasource }) => ({
+      renovateVersion,
+      ...(await askDatasourceFacts(datasource)),
+    })),
   );
 
   server.registerTool(

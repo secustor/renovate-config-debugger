@@ -80,7 +80,7 @@ export const SimMergeDrawer = memo(function SimMergeDrawer({
       summary={
         <MergeSummary
           mergeCount={stops.filter((s) => s.kind === "rule").length}
-          flattenCount={stops.find((s) => s.kind === "flatten")?.count}
+          flattenCount={stops.findLast((s) => s.kind === "flatten")?.count}
           changedKeys={changedKeys}
         />
       }

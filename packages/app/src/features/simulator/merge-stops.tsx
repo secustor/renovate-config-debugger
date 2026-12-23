@@ -31,7 +31,8 @@ function mergedKeyList(merged: MergedKey[]): ReactNode {
  * Roadmap 044/046, retired to a static list by 094: one stop of the merge
  * replay. The sequence is base → each MATCHING rule (in merge order) →
  * update-type flattening (whenever blocks existed, merged up or merely
- * consumed) → the final per-dependency config. Non-matching rules are
+ * consumed) → each rule that changed something again in Renovate's second pass
+ * → the final per-dependency config. Non-matching rules are
  * deliberately absent — they merge nothing, and the rule list already explains
  * them clause by clause.
  *
@@ -63,8 +64,8 @@ export interface MergeStop {
 }
 
 /**
- * The starting point: the effective config with the simulated dependency's
- * fields layered on, before any rule ran.
+ * The starting point: the effective config with the manager's block and the
+ * simulated dependency's fields layered on, before any rule ran.
  */
 function baseStop(): MergeStop {
   return {
@@ -73,7 +74,7 @@ function baseStop(): MergeStop {
     counter: "Start",
     head: <span className="migration-step-name">Base config</span>,
     explanation:
-      "The effective config with the simulated dependency's fields layered on — what every rule was tested against.",
+      "The effective config with the manager's block, the simulated dependency's fields and the datasource's defaults layered on — what the first rule is tested against. Each later rule sees the config as the rules before it left it.",
   };
 }
 
@@ -95,12 +96,13 @@ function ruleStop(
   // back to the same "matched rule" wording the stop head already uses below
   // when the rule itself cannot be found.
   const ref = ms.ruleIndex === undefined ? "matched rule" : ruleRef(ms.ruleIndex);
+  const again = ms.pass === 2;
   return {
     kind: "rule",
     ruleIndex: ms.ruleIndex,
     merged: ms.merged,
-    id: `rule-${ms.ruleIndex}`,
-    counter: `Step ${i + 1} of ${nRules}`,
+    id: `rule-${ms.ruleIndex}${again ? "-again" : ""}`,
+    counter: `Step ${i + 1} of ${nRules}${again ? " · second pass" : ""}`,
     head: (
       <>
         <span className="sim-rule-index">{ref}</span>
@@ -114,7 +116,12 @@ function ruleStop(
     ),
     explanation:
       ms.merged.length > 0 ? (
-        <>This rule set {mergedKeyList(ms.merged)}.</>
+        <>
+          {again
+            ? "Renovate evaluates every rule once more after the update-type merge. This time the rule set "
+            : "This rule set "}
+          {mergedKeyList(ms.merged)}.
+        </>
       ) : (
         <>
           This rule matched but sets nothing beyond its <code>match*</code> selectors — the config
@@ -134,12 +141,14 @@ function flattenStop(
   blockKeys: string[],
 ): MergeStop {
   const mergedUp = flattenStep?.merged ?? [];
+  // Lock file maintenance merges its block before the rules too.
+  const before = flattenStep?.pass === 1;
   return {
     kind: "flatten",
     merged: mergedUp,
-    id: "flatten",
+    id: before ? "flatten-before" : "flatten",
     count: mergedUp.length > 0 ? `+${mergedUp.length}` : `⊘${blockKeys.length}`,
-    counter: "After the rules",
+    counter: before ? "Before the rules" : "After the rules",
     head: (
       <>
         <span className="migration-step-name">Update-type flattening</span>
@@ -151,8 +160,10 @@ function flattenStop(
     explanation:
       mergedUp.length > 0 ? (
         <>
-          After the rules, Renovate merges the <code>{flattenStep?.updateType}</code> block up into
-          the config and then drops every update-type block. Merged: {mergedKeyList(mergedUp)}.
+          {before ? "Before" : "After"} the rules, Renovate merges the{" "}
+          <code>{flattenStep?.updateType}</code> block up into the config
+          {before ? "" : " and then drops every update-type block"}. Merged:{" "}
+          {mergedKeyList(mergedUp)}.
         </>
       ) : (
         <>
@@ -211,17 +222,23 @@ export function buildMergeStops(
   layerByIndex: Map<number, ProvenanceLayer>,
   onSelectPreset?: (nodeId: string) => void,
 ): MergeStop[] {
-  const ruleSteps = sim.mergeSteps.filter((s) => s.kind === "rule");
-  const nRules = ruleSteps.length;
-  const flattenStep = sim.mergeSteps.find((s) => s.kind === "flatten");
+  const nRules = sim.mergeSteps.filter((s) => s.kind === "rule").length;
   const blockKeys = Object.keys(sim.flattened.blocks);
 
   const stops: MergeStop[] = [baseStop()];
-  for (const [i, ms] of ruleSteps.entries()) {
-    stops.push(ruleStop(ms, i, nRules, sim, layerByIndex, onSelectPreset));
+  let ruleOrdinal = 0;
+  for (const ms of sim.mergeSteps) {
+    if (ms.kind === "flatten") {
+      stops.push(flattenStop(sim, ms, blockKeys));
+    } else {
+      stops.push(ruleStop(ms, ruleOrdinal, nRules, sim, layerByIndex, onSelectPreset));
+      ruleOrdinal += 1;
+    }
   }
-  if (flattenStep !== undefined || blockKeys.length > 0) {
-    stops.push(flattenStop(sim, flattenStep, blockKeys));
+  // Without a recorded flatten step no second-pass rule follows either, so the
+  // end of the list is where the blocks were dropped.
+  if (blockKeys.length > 0 && !sim.mergeSteps.some((s) => s.kind === "flatten")) {
+    stops.push(flattenStop(sim, undefined, blockKeys));
   }
   stops.push(finalStop(sim));
   return stops;

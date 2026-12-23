@@ -1,3 +1,5 @@
+import type { MergedKey } from "@renovate-config-debugger/engine";
+
 /**
  * "Who overrode this key, after this stop?" — the merge walk both the pin card
  * and the rule-evidence popover do.
@@ -13,9 +15,34 @@
  */
 
 /** The only shape the walk needs — satisfied by both `MergeStep` and
- *  `MergeStop`, whose `merged` arrays carry richer entries than this. */
+ *  `MergeStop`, whose `kind` unions differ. */
 interface KeyedStop {
-  merged?: readonly { key: string }[];
+  kind: string;
+  ruleIndex?: number;
+  merged?: readonly MergedKey[];
+}
+
+/** One key a rule wrote, at the last stop where it wrote it. */
+export interface LastWrite {
+  entry: MergedKey;
+  stopIndex: number;
+}
+
+/**
+ * What a rule wrote, per key. A rule has a second stop when Renovate's second
+ * pass over the rules made it write again, and only its last write can survive.
+ */
+export function lastWrites(stops: readonly KeyedStop[], ruleIndex: number): LastWrite[] {
+  const byKey = new Map<string, LastWrite>();
+  for (const [stopIndex, stop] of stops.entries()) {
+    if (stop.kind !== "rule" || stop.ruleIndex !== ruleIndex) {
+      continue;
+    }
+    for (const entry of stop.merged ?? []) {
+      byKey.set(entry.key, { entry, stopIndex });
+    }
+  }
+  return [...byKey.values()];
 }
 
 /**

@@ -4,12 +4,12 @@
  * renovate modules (no shims) — proving the simulator replicates upstream
  * behavior, not an artifact of the browser module graph.
  */
-import { applyPackageRules } from "renovate/dist/util/package-rules/index.js";
 import { describe, expect, it } from "vitest";
 import type { DependencyDescriptor } from "../src/index";
 import { runPipeline, simulatePackageRules } from "../src/index";
 import { DESCRIPTOR_KEY_SET, MATCHER_TABLE } from "../src/simulate-package-rules";
-import { must, npmDep, oracleFlatten, oracleInput } from "./helpers";
+import { must, npmDep, oracleUpdate } from "./helpers";
+import { SIMULATE_CASES } from "./simulate-cases";
 
 describe("simulatePackageRules (golden)", () => {
   it("validates one rules array once, and still reports its messages every time", async () => {
@@ -57,12 +57,15 @@ describe("simulatePackageRules (golden)", () => {
       currentVersionTimestamp: "2020-01-01T00:00:00.000Z",
     };
     const simulated = await simulatePackageRules({ config, dep });
-    const oracle = await applyPackageRules(oracleInput(config, dep));
+    const oracle = await oracleUpdate(config, dep);
     expect(simulated.rawFinalConfig).toEqual(oracle);
     expect(oracle.groupSlug).toBe("my-npm-packages");
     expect(oracle.datasource).toBe("github-tags");
     expect(oracle.skipReason).toBe("package-rules");
-    expect(oracle.addLabels).toEqual(["all-but-react", "via-jsonata"]);
+    // Appended once per pass; the display config shows each entry once.
+    const labels = ["all-but-react", "via-jsonata"];
+    expect(oracle.addLabels).toEqual([...labels, ...labels]);
+    expect(simulated.finalDependencyConfig.addLabels).toEqual(labels);
   });
 
   /**
@@ -113,7 +116,7 @@ describe("simulatePackageRules (golden)", () => {
       [{ ...npmDep, sourceUrl: "https://github.com/react/react" }, mismatch],
       [npmDep, missing],
     ] as const) {
-      const oracle = await applyPackageRules(oracleInput(config, dep));
+      const oracle = await oracleUpdate(config, dep);
       expect(sim.rawFinalConfig).toEqual(oracle);
     }
   });
@@ -130,11 +133,11 @@ describe("simulatePackageRules (golden)", () => {
     };
     const dep: DependencyDescriptor = { ...npmDep, updateType: "minor" };
     const simulated = await simulatePackageRules({ config, dep });
-    const oracle = oracleFlatten(await applyPackageRules(oracleInput(config, dep)));
-    // the update-type block merged up exactly as Renovate computes it
-    expect(oracle.automerge).toBe(true);
+    const oracle = await oracleUpdate(config, dep);
+    // The block merged up, and then the rule's own automerge won again.
+    expect(simulated.rawFinalConfig).toEqual(oracle);
+    expect(oracle.automerge).toBe(false);
     expect(oracle.addLabels).toEqual(["auto"]);
-    expect(oracle).not.toHaveProperty("minor");
     // and the simulator's flattened result agrees
     expect(simulated.finalDependencyConfig.automerge).toBe(oracle.automerge);
     expect(simulated.finalDependencyConfig.addLabels).toEqual(oracle.addLabels);
@@ -155,7 +158,7 @@ describe("simulatePackageRules (golden)", () => {
       ],
     };
     const simulated = await simulatePackageRules({ config, dep: npmDep });
-    const oracle = await applyPackageRules(oracleInput(config, npmDep));
+    const oracle = await oracleUpdate(config, npmDep);
     expect(simulated.rawFinalConfig).toEqual(oracle);
     expect(simulated.rules.map((r) => r.verdict)).toEqual(["no-match", "matched", "matched"]);
     expect(oracle.automerge).toBe(true);
@@ -171,7 +174,7 @@ describe("simulatePackageRules (golden)", () => {
     for (const [dep, state] of cases) {
       const simulated = await simulatePackageRules({ config, dep });
       expect(simulated.rules[0]?.clauses[0]?.state).toBe(state);
-      const oracle = await applyPackageRules(oracleInput(config, dep));
+      const oracle = await oracleUpdate(config, dep);
       expect(simulated.rawFinalConfig).toEqual(oracle);
     }
   });
@@ -198,10 +201,9 @@ describe("simulatePackageRules (golden)", () => {
  * 2. Should such a rule reach the simulator anyway (an effective config that
  *    never went through migration), the simulator still reproduces upstream
  *    exactly: with no top-level `match*` clause `matchesRule` returns true for
- *    EVERY dependency (every matcher returns null and is skipped), only the
- *    rule's own top-level options merge, and the nested `packageRules` array is
- *    inert for matching — `applyPackageRules` iterates the snapshot it was
- *    handed and never descends into it.
+ *    EVERY dependency (every matcher returns null and is skipped) and only the
+ *    rule's own top-level options merge. `applyPackageRules` appends the nested
+ *    `packageRules` to its result, so the second pass evaluates them.
  */
 describe("simulatePackageRules with a `group:` preset extended inside a rule (golden)", () => {
   const brokenConfig = JSON.stringify({
@@ -266,19 +268,19 @@ describe("simulatePackageRules with a `group:` preset extended inside a rule (go
   it("agrees with real applyPackageRules for an in-group and an unrelated dependency", async () => {
     const config = await resolveBroken();
     for (const dep of [jacksonDep, reactDep]) {
-      const oracle = await applyPackageRules(oracleInput(config, dep));
+      const oracle = await oracleUpdate(config, dep);
       const simulated = await simulatePackageRules({ config, dep });
       expect(simulated.rawFinalConfig).toEqual(oracle);
     }
     // The scoping is real, not a simulator artifact: only the jackson dep picks
     // up the rule's option, so the misconfiguration has no global blast radius.
-    const jacksonOracle = await applyPackageRules(oracleInput(config, jacksonDep));
-    const reactOracle = await applyPackageRules(oracleInput(config, reactDep));
+    const jacksonOracle = await oracleUpdate(config, jacksonDep);
+    const reactOracle = await oracleUpdate(config, reactDep);
     expect(jacksonOracle.minimumGroupSize).toBe(5);
     expect(reactOracle.minimumGroupSize).not.toBe(5);
   });
 
-  it("stays oracle-faithful when a nested rule reaches it un-migrated: match-all, nested array inert", async () => {
+  it("stays oracle-faithful when a nested rule reaches it un-migrated: match-all, nested rules in the second pass", async () => {
     const config = {
       groupSlug: "pre-existing",
       packageRules: [
@@ -294,20 +296,23 @@ describe("simulatePackageRules with a `group:` preset extended inside a rule (go
       ],
     };
     for (const dep of [jacksonDep, reactDep]) {
-      const oracle = await applyPackageRules(oracleInput(config, dep));
+      const oracle = await oracleUpdate(config, dep);
       const simulated = await simulatePackageRules({ config, dep });
       expect(simulated.rawFinalConfig).toEqual(oracle);
-      const rule = must(simulated.rules[0], "the nested rule's evaluation");
+      const [outer, nested] = simulated.rules;
+      const rule = must(outer, "the outer rule's evaluation");
       // No top-level match* clause at all — so nothing to report, and upstream
       // matches every dependency.
       expect(rule.clauses).toEqual([]);
       expect(rule.verdict).toBe("matched");
-      // The nested body is NOT hoisted by either side: the outer option applies
-      // and the inner rule's groupName never lands.
+      // The nested body is not hoisted: the first pass appends it to the rule
+      // list, and the second pass matches it with its own clauses.
+      const groupName = dep === jacksonDep ? "jackson monorepo" : undefined;
+      expect(nested?.verdict).toBe(dep === jacksonDep ? "matched" : "no-match");
       expect(oracle.minimumGroupSize).toBe(5);
-      expect(oracle.groupName).toBeUndefined();
+      expect(oracle.groupName).toBe(groupName);
       expect(simulated.finalDependencyConfig.minimumGroupSize).toBe(5);
-      expect(simulated.finalDependencyConfig.groupName).toBeUndefined();
+      expect(simulated.finalDependencyConfig.groupName).toBe(groupName);
     }
   });
 });
@@ -333,7 +338,18 @@ describe("the descriptor's key set (golden)", () => {
     const simulated = await simulatePackageRules({ config, dep });
     expect(simulated.notes.filter((note) => note.includes("ignored"))).toEqual([]);
     expect(must(simulated.rules[0], "the matchDepTypes rule").verdict).toBe("matched");
-    const oracle = await applyPackageRules(oracleInput(config, dep));
+    const oracle = await oracleUpdate(config, dep);
     expect(simulated.rawFinalConfig).toEqual(oracle);
+  });
+});
+
+describe("Renovate's evaluation order (oracle parity)", () => {
+  it.each(SIMULATE_CASES)("$name", async ({ config, dep, expected }) => {
+    const simulated = await simulatePackageRules({ config, dep });
+    const raw = simulated.rawFinalConfig;
+    expect(raw).toEqual(await oracleUpdate(config, dep));
+    for (const [key, value] of Object.entries(expected)) {
+      expect({ [key]: raw[key] }).toEqual({ [key]: value });
+    }
   });
 });

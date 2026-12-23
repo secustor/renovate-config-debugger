@@ -254,7 +254,7 @@ export const RuleSimulator = memo(function RuleSimulator({
     [sim, layerByIndex, onSelectPreset],
   );
   const flattenStopIndex = useMemo(() => {
-    const i = mergeStops.findIndex((s) => s.kind === "flatten");
+    const i = mergeStops.findLastIndex((s) => s.kind === "flatten");
     return i === -1 ? undefined : i;
   }, [mergeStops]);
   // No merge recorded and no matched rule → no sequence at all (the 044

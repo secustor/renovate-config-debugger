@@ -1,0 +1,4 @@
+{
+  "sourceDirectory": "packages/a",
+  "packageRules": [{ "matchManagers": ["bun"], "bumpVersion": "patch" }]
+}
