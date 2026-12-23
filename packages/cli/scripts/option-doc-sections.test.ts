@@ -56,3 +56,8 @@ test("links work outside the repository, and a left-out generated list is named"
   expect(parent).toContain("(list left out here, see the docs page)");
   expect(parent).not.toContain("<!--");
 });
+
+test("leaves no comment behind when removing one joins the halves of another", () => {
+  const docs = splitOptionDocs("## `option`\n\nBefore <!<!-- a -->-- b --> after.\n");
+  expect(docs.get("option")).toBe("Before  after.");
+});
