@@ -17,6 +17,7 @@
  * block over one file with the block itself as the extractor's config.
  */
 import { errorMessage } from "./errors";
+import { extractNpmFile, FileSkippedError, type NpmFileContent } from "./extract-npm";
 import { isString, ownValue } from "./is";
 import { enqueueEngineTask } from "./pipeline";
 import {
@@ -27,7 +28,6 @@ import {
   managerExtractors,
   memCache,
   type PackageDependency,
-  type PackageFileContent,
   writeLocalFile,
 } from "./renovate-adapter";
 import { resetLocalFiles } from "./shims/fs";
@@ -57,16 +57,22 @@ export interface ExtractedPackageFile {
   /** File-level datasource default some managers set (maven). */
   datasource?: string;
   packageFileVersion?: string;
+  /** Top-level keys the parser does not read, so nothing in them is a dependency
+   *  (npm's `pnpm-workspace.yaml` and `.yarnrc.yml` only). */
+  unreadKeys?: string[];
 }
 
 export type ExtractOutcome =
   | { ok: true; file: ExtractedPackageFile }
   | {
       ok: false;
-      reason: "no-manager" | "unsupported-manager" | "no-deps" | "extract-error";
+      /** `file-skipped`: the file is malformed, so Renovate goes on without it. */
+      reason: "no-manager" | "unsupported-manager" | "no-deps" | "file-skipped" | "extract-error";
       /** The managers whose file patterns matched, for honest reporting. */
       matchedManagers: string[];
       message: string;
+      /** As on {@link ExtractedPackageFile}: often why there are no dependencies. */
+      unreadKeys?: string[];
     };
 
 /** The managers the browser engine can run — the curated 078 launch set. */
@@ -307,7 +313,7 @@ function massageDepNames(deps: PackageDependency[]): void {
 function extractedFile(
   manager: string,
   fileName: string,
-  result: PackageFileContent,
+  result: NpmFileContent,
 ): ExtractedPackageFile {
   massageDepNames(result.deps);
   return {
@@ -318,6 +324,7 @@ function extractedFile(
     ...(result.packageFileVersion === undefined
       ? {}
       : { packageFileVersion: result.packageFileVersion }),
+    ...(result.unreadKeys?.length ? { unreadKeys: result.unreadKeys } : {}),
   };
 }
 
@@ -400,14 +407,20 @@ async function runExtract(request: ExtractRequest): Promise<ExtractOutcome> {
   ];
   try {
     return await withSeededFiles<ExtractOutcome>(files, async () => {
-      const extract = await loadExtractor();
-      const result = await extract(request.content, request.fileName, {});
+      const extract = manager === "npm" ? extractNpmFile : await loadExtractor();
+      const result: NpmFileContent | null = await extract(request.content, request.fileName, {});
       if (!result || !Array.isArray(result.deps) || result.deps.length === 0) {
+        const unreadKeys = result?.unreadKeys ?? [];
         return {
           ok: false,
           reason: "no-deps",
           matchedManagers: matched(),
-          message: `${manager} found no dependencies in ${request.fileName}`,
+          message:
+            `${manager} found no dependencies in ${request.fileName}` +
+            (unreadKeys.length === 0
+              ? ""
+              : ` — it does not read these top-level keys: ${unreadKeys.join(", ")}`),
+          ...(unreadKeys.length === 0 ? {} : { unreadKeys }),
         };
       }
       return { ok: true, file: extractedFile(manager, request.fileName, result) };
@@ -415,7 +428,7 @@ async function runExtract(request: ExtractRequest): Promise<ExtractOutcome> {
   } catch (err) {
     return {
       ok: false,
-      reason: "extract-error",
+      reason: err instanceof FileSkippedError ? "file-skipped" : "extract-error",
       matchedManagers: matched(),
       message: errorMessage(err),
     };

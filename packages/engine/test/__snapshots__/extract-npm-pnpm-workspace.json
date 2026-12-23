@@ -1,0 +1,40 @@
+{
+  "manager": "npm",
+  "fileName": "pnpm-workspace.yaml",
+  "deps": [
+    {
+      "depType": "pnpm.catalog.default",
+      "depName": "react",
+      "currentValue": "^18.3.0",
+      "datasource": "npm",
+      "prettyDepType": "pnpm.catalog.default"
+    },
+    {
+      "depType": "pnpm.catalog.default",
+      "depName": "@acme/ui",
+      "currentValue": "2.1.0",
+      "datasource": "npm",
+      "prettyDepType": "pnpm.catalog.default",
+      "registryUrls": [
+        "https://registry.example.com/"
+      ]
+    },
+    {
+      "depType": "pnpm.catalog.tooling",
+      "depName": "typescript",
+      "currentValue": "~5.6.2",
+      "datasource": "npm",
+      "prettyDepType": "pnpm.catalog.tooling"
+    },
+    {
+      "depName": "webpack>acorn",
+      "packageName": "acorn",
+      "depType": "pnpm-workspace.overrides",
+      "currentValue": "8.14.0",
+      "datasource": "npm"
+    }
+  ],
+  "unreadKeys": [
+    "configDependencies"
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "manager": "npm",
+  "fileName": ".yarnrc.yml",
+  "deps": [
+    {
+      "depType": "yarn.catalog.default",
+      "depName": "react",
+      "currentValue": "^18.3.0",
+      "datasource": "npm",
+      "prettyDepType": "yarn.catalog.default"
+    },
+    {
+      "depType": "yarn.catalog.legacy",
+      "depName": "lodash",
+      "currentValue": "^4.17.21",
+      "datasource": "npm",
+      "prettyDepType": "yarn.catalog.legacy"
+    }
+  ],
+  "unreadKeys": [
+    "nodeLinker"
+  ]
+}

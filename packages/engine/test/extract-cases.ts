@@ -23,6 +23,8 @@ export interface ExtractCase {
   /** the repo-relative path the file is extracted AS */
   fileName: string;
   manager: string;
+  /** snapshot key; the manager's name unless it has several cases */
+  snapshot?: string;
   /** depNames that must be among the extracted deps */
   expectDeps: string[];
 }
@@ -34,6 +36,20 @@ const CORE_CASES: ExtractCase[] = [
     fileName: "package.json",
     manager: "npm",
     expectDeps: ["lodash", "react", "typescript", "vitest"],
+  },
+  {
+    fixture: "pnpm-workspace.yaml",
+    fileName: "pnpm-workspace.yaml",
+    manager: "npm",
+    snapshot: "npm-pnpm-workspace",
+    expectDeps: ["react", "typescript", "webpack>acorn"],
+  },
+  {
+    fixture: "yarnrc.yml",
+    fileName: ".yarnrc.yml",
+    manager: "npm",
+    snapshot: "npm-yarnrc",
+    expectDeps: ["react", "lodash"],
   },
   {
     // on disk it is `container`: the `.fixture` suffix does not hide a
@@ -113,6 +129,54 @@ export function extractFixture(name: string): string {
   return readFileSync(join(import.meta.dirname, "fixtures", "extract", `${name}.fixture`), "utf8");
 }
 
-export function extractSnapshotPath(manager: string): string {
-  return `__snapshots__/extract-${manager}.json`;
+export function extractSnapshotPath({ manager, snapshot = manager }: ExtractCase): string {
+  return `__snapshots__/extract-${snapshot}.json`;
 }
+
+/** The npm manager's non-package.json files that yield no rows, and why. */
+export const NPM_FILE_FAILURES: {
+  name: string;
+  fileName: string;
+  content: string;
+  reason: string;
+  message: string;
+  unreadKeys?: string[];
+}[] = [
+  {
+    name: "a workspace file whose only versions sit in configDependencies",
+    fileName: "pnpm-workspace.yaml",
+    content: 'packages: ["apps/*"]\nconfigDependencies:\n  my-config: 1.0.0\n',
+    reason: "no-deps",
+    message: "it does not read these top-level keys: configDependencies",
+    unreadKeys: ["configDependencies"],
+  },
+  {
+    name: "a .yarnrc.yml without a catalog",
+    fileName: "apps/web/.yarnrc.yml",
+    content: "nodeLinker: node-modules\n",
+    reason: "no-deps",
+    message: "it does not read these top-level keys: nodeLinker",
+    unreadKeys: ["nodeLinker"],
+  },
+  {
+    name: "a workspace file that does not fit the schema",
+    fileName: "pnpm-workspace.yaml",
+    content: "catalog:\n  react: 18\n",
+    reason: "file-skipped",
+    message: "skips the whole file: catalog.react: ",
+  },
+  {
+    name: "a .yarnrc.yml that does not fit the schema",
+    fileName: ".yarnrc.yml",
+    content: "catalog:\n  react: 18\n",
+    reason: "file-skipped",
+    message: "skips the whole file: catalog.react: ",
+  },
+  {
+    name: "an override selector the parser rejects",
+    fileName: "pnpm-workspace.yaml",
+    content: 'overrides:\n  "a>b:peer": 1.0.0\n',
+    reason: "extract-error",
+    message: "it aborts the run for the whole repository",
+  },
+];

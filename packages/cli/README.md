@@ -487,6 +487,24 @@ re-embed all of it on both sides. An append is now stated as what it appended
 — a replacement still shows both sides, and the full array is one
 `rcd provenance renovate.json description` away.
 
+### What `extract` answers
+
+One section per manager that claims the file name, each with the rows Renovate's
+own extractor returns: `depName`, `currentValue`, `datasource`, `depType`, ….
+
+Besides `package.json`, the npm manager reads two more files:
+
+| file                  | `depType`                                                 |
+| --------------------- | --------------------------------------------------------- |
+| `pnpm-workspace.yaml` | `pnpm.catalog.<name>` (the unnamed catalog is `default`)  |
+|                       | `pnpm-workspace.overrides` — `depName` is the literal key |
+| `.yarnrc.yml`         | `yarn.catalog.<name>`                                     |
+
+`unreadKeys` lists the file's top-level keys the extractor ignores, such as
+`configDependencies`. A section without rows says why in `reason`: `no-deps`,
+`file-skipped` (malformed, so Renovate goes on without the file),
+`extract-error`, `unsupported-manager` or `no-manager`.
+
 ## Exit codes
 
 | code | meaning                                                             |

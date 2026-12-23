@@ -1,0 +1,8 @@
+nodeLinker: node-modules
+
+catalog:
+  react: ^18.3.0
+
+catalogs:
+  legacy:
+    lodash: ^4.17.21

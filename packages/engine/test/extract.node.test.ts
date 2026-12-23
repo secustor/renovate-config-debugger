@@ -18,7 +18,12 @@ import {
   SUPERSEDES_MANAGERS,
 } from "../src/index";
 import { GlobalConfig } from "../src/renovate-adapter";
-import { EXTRACT_CASES, extractFixture, extractSnapshotPath } from "./extract-cases";
+import {
+  EXTRACT_CASES,
+  extractFixture,
+  extractSnapshotPath,
+  NPM_FILE_FAILURES,
+} from "./extract-cases";
 import { must, mustExtract } from "./helpers";
 import { WALK_CASES } from "./walk-cases";
 
@@ -60,7 +65,7 @@ describe("extractDeps (golden)", () => {
       const named = outcome.file.deps.filter((dep) => dep.packageName !== undefined);
       expect(named.map((dep) => dep.depName)).not.toContain(undefined);
       await expect(JSON.stringify(outcome.file, null, 2)).toMatchFileSnapshot(
-        extractSnapshotPath(c.manager),
+        extractSnapshotPath(c),
       );
     });
   }
@@ -128,6 +133,18 @@ describe("extractDeps (golden)", () => {
     );
     expect(SUPERSEDES_MANAGERS).toEqual(upstream);
   });
+
+  for (const { name, fileName, content, ...expected } of NPM_FILE_FAILURES) {
+    it(`reports ${name}`, async () => {
+      dir = await mkdtemp(join(tmpdir(), "rcd-extract-"));
+      GlobalConfig.set({ localDir: dir });
+      expect(await extractDeps({ fileName, content, manager: "npm" })).toMatchObject({
+        ok: false,
+        ...expected,
+        message: expect.stringContaining(expected.message) as string,
+      });
+    });
+  }
 
   for (const c of WALK_CASES) {
     it(`walk: ${c.name}`, () => {

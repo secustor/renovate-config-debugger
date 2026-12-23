@@ -7,13 +7,20 @@
  */
 import { describe, expect, it } from "vitest";
 import { EXTRACTABLE_MANAGERS, extractDeps, matchExtractableManagers } from "../src/index";
-import { EXTRACT_CASES, extractFixture, extractSnapshotPath } from "./extract-cases";
+import {
+  EXTRACT_CASES,
+  extractFixture,
+  extractSnapshotPath,
+  NPM_FILE_FAILURES,
+} from "./extract-cases";
 import { must, mustExtract } from "./helpers";
 import { WALK_CASES } from "./walk-cases";
 
 describe("extractDeps (shimmed)", () => {
   it("covers every mapped manager with a fixture", () => {
-    expect(EXTRACT_CASES.map((c) => c.manager).toSorted()).toEqual(EXTRACTABLE_MANAGERS.toSorted());
+    expect([...new Set(EXTRACT_CASES.map((c) => c.manager))].toSorted()).toEqual(
+      EXTRACTABLE_MANAGERS.toSorted(),
+    );
   });
 
   for (const c of EXTRACT_CASES) {
@@ -28,8 +35,18 @@ describe("extractDeps (shimmed)", () => {
         }),
       );
       await expect(JSON.stringify(outcome.file, null, 2)).toMatchFileSnapshot(
-        extractSnapshotPath(c.manager),
+        extractSnapshotPath(c),
       );
+    });
+  }
+
+  for (const { name, fileName, content, ...expected } of NPM_FILE_FAILURES) {
+    it(`reports ${name}`, async () => {
+      expect(await extractDeps({ fileName, content, manager: "npm" })).toMatchObject({
+        ok: false,
+        ...expected,
+        message: expect.stringContaining(expected.message) as string,
+      });
     });
   }
 

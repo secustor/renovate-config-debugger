@@ -339,6 +339,28 @@ export const managerExtractors: Record<string, () => Promise<ManagerExtractFn>> 
     const { extractPackage } = await import("renovate/dist/modules/manager/maven/extract.js");
     return (content, packageFile, config) => extractPackage(content, packageFile, config) ?? null;
   },
+  // Reads package.json only; extract-npm.ts picks the parser for npm's other files.
   npm: async () =>
     (await import("renovate/dist/modules/manager/npm/extract/index.js")).extractPackageFile,
 };
+
+/** The parsers behind upstream's npm `extractAllPackageFiles`, all in npm's lazy chunk. */
+export async function loadNpmFileParsers() {
+  const [index, pnpm, yarn, packageFile, schema, yaml] = await Promise.all([
+    import("renovate/dist/modules/manager/npm/extract/index.js"),
+    import("renovate/dist/modules/manager/npm/extract/pnpm.js"),
+    import("renovate/dist/modules/manager/npm/extract/yarn.js"),
+    import("renovate/dist/modules/manager/npm/extract/common/package-file.js"),
+    import("renovate/dist/modules/manager/npm/schema.js"),
+    import("renovate/dist/util/yaml.js"),
+  ]);
+  return {
+    extractPackageFile: index.extractPackageFile,
+    extractPnpmWorkspaceFile: pnpm.extractPnpmWorkspaceFile,
+    extractYarnCatalogs: yarn.extractYarnCatalogs,
+    hasPackageManager: packageFile.hasPackageManager,
+    PnpmWorkspaceFile: schema.PnpmWorkspaceFile,
+    YarnConfig: schema.YarnConfig,
+    parseSingleYaml: yaml.parseSingleYaml,
+  };
+}
