@@ -3,6 +3,7 @@ import { emitJson, emitLines } from "../output";
 import { INPUT_OPTIONS, refusalNote, wouldRefuse } from "../run-input";
 import { readDependencies } from "../dep";
 import { groupTallyLines } from "../projections/group";
+import { runtimeNoteLines } from "../projections/simulate";
 import { askGroup, type GroupUpdate } from "../questions/group";
 import { askSimulation } from "../questions/simulate";
 import { defineRunCommand } from "../run-command";
@@ -48,13 +49,17 @@ export const groupCommand = defineRunCommand<DependencyDescriptor[]>({
         sim: await askSimulation({ finalConfig: result.finalConfig, dep, transport: "cli" }),
       });
     }
-    const { tally, gaps, inputNotes, notes } = askGroup({ updates: simulated, transport: "cli" });
+    const { tally, gaps, inputNotes, notes, runtimeNotes } = askGroup({
+      updates: simulated,
+      transport: "cli",
+    });
     const refused = wouldRefuse(result);
     const refusal = refusalNote(refused ? ["the config"] : []);
     if (format === "json") {
       emitJson(io, {
         ...tally,
         notes,
+        ...(runtimeNotes ? { runtimeNotes } : {}),
         wouldRefuse: refused,
         ...(refusal ? { exitNote: refusal } : {}),
       });
@@ -63,6 +68,7 @@ export const groupCommand = defineRunCommand<DependencyDescriptor[]>({
         ...groupTallyLines(tally, gaps),
         ...inputNotes.map((note) => `note: ${note}`),
         ...gaps.map((gap) => `note: ${gap}`),
+        ...runtimeNoteLines(runtimeNotes),
         ...(refusal ? ["", refusal] : []),
       ]);
     }
