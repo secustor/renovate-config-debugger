@@ -511,3 +511,29 @@ declare module "renovate/renovate-schema.json" {
 declare module "@containerbase/base/tools.json" {
   export const tools: Record<string, { parent?: string; minVersion?: string; type?: string }>;
 }
+
+// Test-only: the code that builds the rules `simulate-vulnerability.ts` copies.
+declare module "renovate/dist/util/vulnerability/ecosystem.js" {
+  export const datasourceToOsvEcosystem: Record<string, string>;
+  export const githubEcosystemToDatasource: Record<string, string[]>;
+}
+
+declare module "renovate/dist/modules/platform/index.js" {
+  export function setPlatformApi(name: string): void;
+}
+
+declare module "renovate/dist/workers/repository/init/vulnerability.js" {
+  export function detectVulnerabilityAlerts(
+    config: Record<string, unknown>,
+  ): Promise<Record<string, unknown>>;
+}
+
+declare module "renovate/dist/workers/repository/process/vulnerabilities.js" {
+  export class Vulnerabilities {
+    constructor(osvOffline: unknown);
+    appendVulnerabilityPackageRules(
+      config: Record<string, unknown>,
+      packageFiles: Record<string, unknown>,
+    ): Promise<void>;
+  }
+}

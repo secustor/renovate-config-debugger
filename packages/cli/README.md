@@ -427,6 +427,9 @@ $ rcd group renovate.json \
   "ruby" would open with ruby-version only; ruby is pending under minimumReleaseAge. Set minimumGroupSize: 2 to wait.
 ```
 
+Give an update a `vulnerability` (see below) to count it as a security update:
+Renovate takes it out of its group.
+
 One caveat travels on every answer. The tally is over the updates YOU
 supplied — Renovate evaluates `minimumGroupSize` against the repository's real
 pending updates at run time, so "would wait" here means "these updates alone
@@ -439,6 +442,25 @@ parsed as JSON5 — the superset Renovate accepts for a preset file, so unquoted
 keys, comments and trailing commas are fine — while a `--deps-file` batch is
 parsed as strict JSON. The entries themselves are finished identically either
 way, `updateType` derivation included.
+
+### Security updates
+
+Add `vulnerability` to an update in `simulate`, `compare` or `group` to see what
+your rules do to it when it fixes a known vulnerability:
+
+```console
+$ rcd simulate renovate.json --dep '{"depName":"lodash","manager":"npm","datasource":"npm",
+    "currentValue":"4.17.20","newValue":"4.17.21",
+    "vulnerability":{"fixedVersion":"4.17.21","source":"osv"}}'
+```
+
+`source` is `osv` for Renovate's own lookup (`osvVulnerabilityAlerts`) and
+`github` for a Dependabot alert. The simulator appends the rule Renovate builds
+from the alert, marked `synthetic` in the JSON, and the notes list the options
+of your config that `vulnerabilityAlerts` replaced. When Renovate would build no
+rule, for example because the datasource has no advisories, a note gives the
+reason and the update is simulated as an ordinary one. Which version Renovate
+selects for the fix is not simulated.
 
 ### Reading the `simulate` and `compare` output
 

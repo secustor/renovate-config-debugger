@@ -34,6 +34,27 @@ export function effectiveRangeStrategy(
   config: Config,
   dep: DependencyDescriptor,
 ): EffectiveRangeStrategy | undefined {
+  const strategy = managerStrategy(config, dep);
+  // Upstream `resolveRangeStrategy`: a security update must change something.
+  if (!strategy || config.isVulnerabilityAlert !== true) {
+    return strategy;
+  }
+  if (strategy.effective === "update-lockfile" && !dep.lockedVersion) {
+    return {
+      ...strategy,
+      effective: "bump",
+      note: "A security update without lockedVersion uses `bump`, because there is no lock file entry to update",
+    };
+  }
+  return !dep.currentValue && dep.lockedVersion
+    ? { ...strategy, effective: "update-lockfile" }
+    : strategy;
+}
+
+function managerStrategy(
+  config: Config,
+  dep: DependencyDescriptor,
+): EffectiveRangeStrategy | undefined {
   const { manager } = dep;
   // A custom manager has no strategy of its own upstream.
   if (manager === undefined || manager === "regex" || manager === "jsonata") {
@@ -129,6 +150,6 @@ export function effectNotes(
       }
     }
   }
-  const later = notModelledNote(written);
+  const later = notModelledNote(new Set([...written].filter((key) => config[key] !== null)));
   return later === undefined ? notes : [...notes, later];
 }

@@ -269,6 +269,13 @@ const DEP = z
       .describe(
         "The update is still held back by minimumReleaseAge (internalChecksFilter strict).",
       ),
+    vulnerability: z
+      .strictObject({ fixedVersion: z.string().min(1), source: z.enum(["osv", "github"]) })
+      .optional()
+      .describe(
+        "Simulate the update as the fix of a known vulnerability: adds the rule Renovate builds " +
+          "from the alert. `osv` is osvVulnerabilityAlerts, `github` a Dependabot alert.",
+      ),
     versioning: z.string().optional(),
     sourceUrl: z.string().optional(),
     registryUrls: z.array(z.string()).optional(),
@@ -880,6 +887,7 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
         "what it read), the options the matching rules set for that dependency " +
         "(`finalDependencyConfig`), the branch it lands in (`branch.branchName`) and " +
         "`verdict.text`, the whole outcome in one sentence. " +
+        "`dep.vulnerability` simulates the security update for a known vulnerability. " +
         "Set `manager` and `datasource`: the manager's config block and Renovate's defaults for " +
         "both are merged before the rules. " +
         "`flattened` is the update-type flattening: `updateType` is this update's type; " +

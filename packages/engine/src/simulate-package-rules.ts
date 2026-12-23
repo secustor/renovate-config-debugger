@@ -1,5 +1,5 @@
 import { errorMessage } from "./errors";
-import { isPlainObject, isString } from "./is";
+import { isNullOrUndefined, isPlainObject, isString } from "./is";
 import { jsonEqual, jsonText } from "./json";
 import { snapshot } from "./lib";
 import { enqueueEngineTask } from "./pipeline";
@@ -27,8 +27,9 @@ import {
   templateFields,
   validateConfig,
 } from "./renovate-adapter";
+import { alertRule, type SimulatedVulnerability } from "./simulate-vulnerability";
 import { type SimulatedBranch, simulateBranch } from "./simulate-branch";
-import { baseConfig, type ConfigLayer, MANAGER_SCOPED_OPTIONS } from "./simulate-base";
+import { baseConfig, type ConfigLayer, MANAGER_SCOPED_OPTIONS, ruleCount } from "./simulate-base";
 import { UPDATE_DEPENDENCY_MANAGERS } from "./manager-capabilities";
 import { templateVariables } from "./template-variables";
 import { countNoun } from "./text";
@@ -102,6 +103,9 @@ export interface DependencyDescriptor {
   /** Held back by `minimumReleaseAge` or `minimumConfidence`. Decides whether the
    *  branch opens; no rule reads it. */
   pending?: boolean;
+  /** Simulates the update as a security update: adds the rule Renovate builds
+   *  from the alert. */
+  vulnerability?: SimulatedVulnerability;
   /** Whether the update is breaking per its versioning (matchIsBreaking). */
   isBreaking?: boolean;
   versioning?: string;
@@ -142,6 +146,7 @@ export const DESCRIPTOR_KEY_SET = {
   isBump: true,
   isBreaking: true,
   pending: true,
+  vulnerability: true,
   versioning: true,
   sourceUrl: true,
   registryUrls: true,
@@ -248,6 +253,9 @@ export interface RuleEvaluation {
   /** Keys this rule set/changed over both passes: the first `before`, the last
    *  `after` (matched rules only). */
   merged?: MergedKey[];
+  /** Set on the rule Renovate builds from a vulnerability alert. It is not in
+   *  the config's `packageRules`. */
+  synthetic?: true;
   /** Rule-level caveats (ignored selectors, broken templates, …). */
   notes: string[];
 }
@@ -447,7 +455,11 @@ function buildDepFields(dep: DependencyDescriptor): {
   fields: Record<string, unknown>;
   notes: string[];
 } {
-  const { pending: _pending, ...withDefaults }: DependencyDescriptor = dep;
+  const {
+    pending: _pending,
+    vulnerability: _vulnerability,
+    ...withDefaults
+  }: DependencyDescriptor = dep;
   const notes: string[] = [];
   if (withDefaults.depName === undefined && withDefaults.packageName !== undefined) {
     withDefaults.depName = withDefaults.packageName;
@@ -503,6 +515,7 @@ const DEPENDENCY_FIELDS = [
   "newMajor",
   "newMinor",
   "sharedVariableName",
+  "vulnerability",
   "isBreaking",
   "sourceUrl",
   "currentVersionTimestamp",
@@ -1238,12 +1251,74 @@ async function branchOf(
   }
 }
 
+/** The options of the config that the alert's `force` replaced. */
+function replacedOptions(
+  ordinary: Config,
+  { config, force, defaults }: { config: Config; force: Config; defaults: Config },
+): string[] {
+  return Object.keys(force).filter(
+    (key) =>
+      !isNullOrUndefined(ordinary[key]) &&
+      !jsonEqual(ordinary[key], defaults[key]) &&
+      !jsonEqual(ordinary[key], config[key]),
+  );
+}
+
+/** Upstream `applyVulnerabilityConcurrentLimits`. */
+function applyAlertLimits(config: Config, shown: Config): void {
+  const alerts = config.vulnerabilityAlerts;
+  if (config.isVulnerabilityAlert !== true || !isPlainObject(alerts)) {
+    return;
+  }
+  for (const key of ["prConcurrentLimit", "branchConcurrentLimit"]) {
+    if (alerts[key] !== undefined) {
+      config[key] = alerts[key];
+      shown[key] = alerts[key];
+    }
+  }
+}
+
+function withRule(config: Config, rule: Config): Config {
+  const rules: unknown[] = Array.isArray(config.packageRules) ? config.packageRules : [];
+  return { ...config, packageRules: [...rules, rule] };
+}
+
+/** Names the synthetic rule and says what it did to the user's options. */
+function describeAlert(row: RuleEvaluation | undefined, replaced: readonly string[]): string[] {
+  if (!row) {
+    return [];
+  }
+  row.synthetic = true;
+  row.notes.push(
+    "not in your config: Renovate builds this rule from the vulnerability alert, and its `force` holds `vulnerabilityAlerts`",
+  );
+  if (row.verdict !== "matched") {
+    return [
+      `the rule Renovate builds from the alert (packageRules[${row.index}]) does not match this update, ` +
+        "so it stays an ordinary update",
+    ];
+  }
+  return [
+    `simulated as a security update: packageRules[${row.index}] is the rule Renovate builds from the alert, not one of yours. ` +
+      (replaced.length > 0
+        ? `Its \`force\`, which is \`vulnerabilityAlerts\`, replaced ${codeList(replaced)}; to change them for ` +
+          "security updates, set them in `vulnerabilityAlerts`"
+        : "It replaced none of the options your config sets"),
+    "which version Renovate would select for the fix was not simulated; the update is taken as given",
+  ];
+}
+
 async function execute(input: SimulationInput): Promise<SimulationResult> {
   if (MATCHER_TABLE.length !== packageRuleMatchers.length) {
     throw new Error(
       `Renovate ships ${packageRuleMatchers.length} package-rule matchers but the simulator knows ${MATCHER_TABLE.length}`,
     );
   }
+  const { vulnerability, ...ordinaryDep } = input.dep;
+  const ordinary =
+    vulnerability && input.dep.updateType !== "lockFileMaintenance"
+      ? await execute({ config: input.config, dep: ordinaryDep })
+      : undefined;
   try {
     memCache.init();
     GlobalConfig.set({} as Parameters<typeof GlobalConfig.set>[0]);
@@ -1258,7 +1333,11 @@ async function execute(input: SimulationInput): Promise<SimulationResult> {
     const depFields: Config = updateType
       ? { ...fields, [`is${updateType.charAt(0).toUpperCase()}${updateType.slice(1)}`]: true }
       : fields;
-    const base = baseConfig(input.config, depFields);
+    const alert =
+      vulnerability && ordinary ? alertRule(input.config, depFields, vulnerability) : undefined;
+    notes.push(...(alert?.notes ?? []));
+    const authored = alert?.rule ? withRule(input.config, alert.rule) : input.config;
+    const base = baseConfig(authored, depFields);
     const inputConfig = base.config;
     const defaults = baseConfig(getDefaultConfig() as Config, depFields).config;
     notes.push(...base.notes);
@@ -1325,6 +1404,13 @@ async function execute(input: SimulationInput): Promise<SimulationResult> {
           "extract its files, and no rule can enable an update of it",
       );
     }
+    if (alert?.rule && ordinary) {
+      const force = isPlainObject(alert.rule.force) ? alert.rule.force : {};
+      const row = rules[ruleCount(input.config)];
+      const replaced = replacedOptions(ordinary.finalDependencyConfig, { config, force, defaults });
+      applyAlertLimits(config, finalDependencyConfig);
+      notes.push(...describeAlert(row, replaced));
+    }
     const maintenance = inputConfig.lockFileMaintenance;
     if (isMaintenance && isPlainObject(maintenance) && !maintenance.enabled) {
       finalDependencyConfig.enabled = false;
@@ -1339,12 +1425,15 @@ async function execute(input: SimulationInput): Promise<SimulationResult> {
     const branch = await branchOf(finalDependencyConfig, config, strategy?.effective, notes);
     if (branch && dep.pending) {
       const filter = config.internalChecksFilter ?? "strict";
-      branch.pending = filter === "strict";
+      const noAge = config.isVulnerabilityAlert === true && !config.minimumReleaseAge;
+      branch.pending = filter === "strict" && !noAge;
       notes.push(
-        branch.pending
-          ? "the update is pending: Renovate does not create its branch until minimumReleaseAge has passed, " +
+        noAge
+          ? "`pending` ignored: `minimumReleaseAge` is unset for this security update, so nothing holds it back"
+          : branch.pending
+            ? "the update is pending: Renovate does not create its branch until minimumReleaseAge has passed, " +
               "unless the branch also holds an update that is not pending"
-          : `\`internalChecksFilter\` is \`${String(filter)}\`, so Renovate creates the branch although the update is pending`,
+            : `\`internalChecksFilter\` is \`${String(filter)}\`, so Renovate creates the branch although the update is pending`,
       );
     }
 

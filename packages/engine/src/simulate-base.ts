@@ -54,7 +54,7 @@ function changes(before: Config, after: Config): ConfigLayer["merged"] {
 }
 
 /** Upstream `getDefaultVersioning`; every `custom.<name>` shares one default. */
-function defaultVersioning(datasource: unknown): string | undefined {
+export function defaultVersioning(datasource: unknown): string | undefined {
   if (!isString(datasource)) {
     return undefined;
   }
@@ -86,7 +86,7 @@ function forceOf(config: Config): Config {
   return isPlainObject(config.force) ? config.force : {};
 }
 
-function ruleCount(block: Config): number {
+export function ruleCount(block: Config): number {
   return Array.isArray(block.packageRules) ? block.packageRules.length : 0;
 }
 

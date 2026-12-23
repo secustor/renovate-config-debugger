@@ -85,6 +85,28 @@ describe("settings the sentence has no clause for", () => {
     );
   });
 
+  test("leave out what the vulnerability alert's own rule set", () => {
+    const keys = [{ key: "force" }, { key: "rangeStrategy" }];
+    const sim = simFixture(
+      {
+        isVulnerabilityAlert: true,
+        automerge: true,
+        force: {},
+        rangeStrategy: "bump",
+        reviewers: ["me"],
+      },
+      {
+        rules: [
+          { index: 1, verdict: "matched", clauses: [], notes: [], merged: keys, synthetic: true },
+        ],
+        mergeSteps: [step("rule", ["reviewers"]), step("rule", ["force", "rangeStrategy"])],
+      },
+    );
+    expect(sentence(sim)).toBe(
+      "This security minor update WOULD automerge. Your matched rules also set reviewers.",
+    );
+  });
+
   test("follow the clauses, with an overridden name spelled out", () => {
     const sim = simFixture(
       { automerge: true, packageName: "b" },
