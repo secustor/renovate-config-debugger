@@ -1,7 +1,7 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "lib": ["ES2023"],
+    "lib": ["ES2023", "ES2025.Collection"],
     "types": ["node", "vite/client"],
     // `scripts/` is run by `node file.ts` — type stripping, no build step —
     // which requires the import specifiers to carry the real `.ts` extension

@@ -21,7 +21,7 @@
     "test": "pnpm test:golden && pnpm test:shimmed",
     "test:golden": "vitest run --project golden",
     "test:shimmed": "vitest run --project shimmed",
-    "generate:registries": "node scripts/generate-registry-names.mjs && node scripts/generate-datasource-facts.mjs && node ../cli/scripts/generate-option-docs.ts"
+    "generate:registries": "node scripts/generate-registry-names.mjs && node scripts/generate-datasource-facts.mjs && node ../cli/scripts/generate-option-docs.ts && node ../cli/scripts/generate-version-availability.ts"
   },
   "dependencies": {
     "fast-json-patch": "3.2.0",

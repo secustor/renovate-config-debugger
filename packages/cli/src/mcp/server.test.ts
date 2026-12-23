@@ -255,6 +255,18 @@ describe("run_config", () => {
     expect(summary).not.toHaveProperty("finalConfig");
   });
 
+  test("targetVersion adds what that Renovate version does not have", async () => {
+    const config = { content: '{"extends":["workarounds:guavaVariants"]}' };
+    const summary = await call("run_config", { ...config, targetVersion: "44.186.3" });
+    expect(summary).toMatchObject({
+      versionGaps: { gaps: [expect.stringContaining("workarounds:guavaVariants")] },
+    });
+    expect(await call("run_config", config)).not.toHaveProperty("versionGaps");
+    await expect(callText("run_config", { ...config, targetVersion: "44" })).rejects.toThrow(
+      "major.minor.patch",
+    );
+  });
+
   /** Replay-04 (both MCP experts): a runId silently evicted mid-session cost a
    *  call each — the retention policy must be visible BEFORE the eviction. */
   test("the answer states the retention policy, and warns at capacity", async () => {
