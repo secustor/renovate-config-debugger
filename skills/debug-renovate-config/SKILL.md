@@ -51,9 +51,9 @@ pinned Renovate version, so what they report is what the bot would do.
    name its side effect. Never invent an option.
 5. **Name a cause.** Give the most specific cause the user's files support,
    marked as an inference. Do not stop at "I could not determine this".
-6. **Do not search the disk for Renovate's source.** It is not installed with
-   this plugin; look only if the workspace has `node_modules/renovate`. Mark
-   runtime claims you cannot support as unverified.
+6. **Search Renovate's source with `search_renovate_source`, not on disk.** Use it
+   for runtime behaviour that no other tool shows, and cite version and file.
+   The user's version may differ. Mark claims you cannot support as unverified.
 
 ### Symptoms these tools cannot show
 
