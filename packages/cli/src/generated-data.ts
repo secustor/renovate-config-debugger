@@ -1,4 +1,5 @@
 import { renovateVersion } from "@renovate-config-debugger/engine";
+import type { PackageRef } from "./renovate-source";
 
 /**
  * The data files under `src/data/`, generated from the pinned Renovate and loaded only when a
@@ -35,6 +36,25 @@ export interface DatasourceFacts {
 interface DatasourceFactsFile {
   renovateVersion: string;
   datasources: Readonly<Record<string, DatasourceFacts>>;
+}
+
+export type AvailabilityKind =
+  | "options"
+  | "values"
+  | "presets"
+  | "managers"
+  | "datasources"
+  | "versionings";
+
+/**
+ * The names that came or went since `firstVersion`, with the versions that have them; see
+ * `scripts/generate-version-availability.ts`. A value is spelled `option=value`.
+ */
+export interface VersionAvailabilityFile extends Readonly<
+  Record<AvailabilityKind, Readonly<Record<string, string>>>
+> {
+  renovateVersion: string;
+  firstVersion: string;
 }
 
 export type Loaded<T> = { ok: true; data: T } | { ok: false; problem: string };
@@ -76,4 +96,20 @@ export function loadDatasourceFacts(): Promise<Loaded<DatasourceFactsFile>> {
     // JSON types every string field as `string`; the generator writes the narrower values.
     return file.default as DatasourceFactsFile;
   });
+}
+
+export function loadVersionAvailability(): Promise<Loaded<VersionAvailabilityFile>> {
+  return loadGenerated(
+    "version availability table is",
+    async (): Promise<VersionAvailabilityFile> =>
+      (await import("./data/version-availability.generated.json")).default,
+  );
+}
+
+export function loadPackageRef(): Promise<Loaded<PackageRef>> {
+  return loadGenerated(
+    "package hash is",
+    async (): Promise<PackageRef> =>
+      (await import("./data/renovate-package.generated.json")).default,
+  );
 }

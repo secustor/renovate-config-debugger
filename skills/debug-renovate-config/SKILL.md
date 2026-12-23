@@ -27,19 +27,22 @@ pinned Renovate version, so what they report is what the bot would do.
      `schedule`, limits, `recreateWhen`, `rangeStrategy`, `versioning`,
      `constraints`, `registryUrls`), then reason from the user's log, lock file
      and `get_option_docs`.
-2. **Compare versions.** `run_config` returns `renovateVersion`. If the user's
-   version is older and an error, warning or extraction result does not
+2. **Compare versions.** Pass the user's version as `targetVersion`:
+   `versionGaps` lists the names in the config (options, values, presets,
+   managers) that it lacks. Behaviour is not compared. If it is older than
+   `renovateVersion` and an error, warning or extraction result does not
    reproduce here, it was probably fixed later: say so first, recommend the
    upgrade, keep the config, and label it an inference. This does not hold for
    the third class above, which never reproduces here. If it worked before a
    Renovate update, call it a likely regression; pinning the last working
    version is the temporary alternative. Do not swap a rejected value for one
    that means something else.
-3. **Do not use what the user's version may lack.** Do not extend a preset or
-   set an option that you know only from this version. Copy the preset's rule
-   body (`get_preset_node`) into `packageRules`, name the preset that replaces
-   it after an upgrade, and state the risk in the first paragraph. Never say
-   when something was added without evidence.
+3. **Do not use what the user's version lacks.** Check your edit with
+   `targetVersion` too; if its `gaps` is null, assume that newer names are
+   missing. Copy a missing preset's rule body (`get_preset_node`) into
+   `packageRules`, name the preset that replaces it after an upgrade, and state
+   the risk in the first paragraph. Never say when something was added without
+   evidence.
 4. **"This is not your config" is a valid answer.** So are: no option exists;
    this looks like a Renovate or platform defect; a newer version fixes it; only
    the operator of the runner (Mend, for the hosted app) can change it, because
@@ -48,9 +51,9 @@ pinned Renovate version, so what they report is what the bot would do.
    name its side effect. Never invent an option.
 5. **Name a cause.** Give the most specific cause the user's files support,
    marked as an inference. Do not stop at "I could not determine this".
-6. **Do not search the disk for Renovate's source.** It is not installed with
-   this plugin; look only if the workspace has `node_modules/renovate`. Mark
-   runtime claims you cannot support as unverified.
+6. **Search Renovate's source with `search_renovate_source`, not on disk.** Use it
+   for runtime behaviour that no other tool shows, and cite version and file.
+   The user's version may differ. Mark claims you cannot support as unverified.
 
 ### Symptoms these tools cannot show
 
@@ -69,7 +72,8 @@ to prove the config part of the fix.
 | A release stays pending forever                 | It has no release timestamp, and `minimumReleaseAgeBehaviour` requires one                                                                                                                                                                                                                                             | `timestamp-optional` for those packages only; they then do not wait at all                                                                                                                                                                                                                                                                                          |
 | A security PR ignores the group or schedule     | Each alert adds a rule with `force` after yours                                                                                                                                                                                                                                                                        | Set the option inside `vulnerabilityAlerts`                                                                                                                                                                                                                                                                                                                         |
 
-When the user asks why a preset or default behaves as it does, also say what it
+GitLab, Gitea, Azure DevOps or `platform=local`: see also
+[platform-issues.md](reference/platform-issues.md). When the user asks why a preset or default behaves as it does, also say what it
 is for, for example what a commit type changes for release tooling.
 
 ## The loop
@@ -284,9 +288,8 @@ JSON array of the same objects — inline descriptors are parsed as JSON5, a
 `--deps-file` batch as strict JSON). `docs` is `get_option_docs`: Renovate's own
 option table for the pinned version — type, default, allowed values,
 deprecation, where the option may appear, and whether it is mergeable,
-inheritable or templated. It answers only for the version pinned, because
-Renovate ships no per-option version history at all — neither `docs` nor
-`get_option_docs` can tell you when an option appeared or last changed.
+inheritable or templated. It answers only for the version pinned; use
+`validate --target-version <version>` for what another version has.
 `docs <substring> --search` lists the options whose name matches, for when you
 have the concept and not the spelling. `extract` is `extract_deps`'s answer:
 point it at a manifest and it prints the rows Renovate's managers extract; add

@@ -64,6 +64,10 @@ import {
   treeStatsOf,
   viewOf,
 } from "../projections/tree";
+import { DEFAULT_LIMIT, MAX_CONTEXT, MAX_LIMIT, searchSource } from "../questions/source-search";
+import { askVersionGaps, parseTargetVersion } from "../questions/version-gaps";
+import { loadPackageRef } from "../generated-data";
+import { loadRenovateSource } from "../renovate-source";
 import { resolveRunAuth, wouldRefuse } from "../run-input";
 import { fitsBudget, textResult } from "./result";
 import { type HeldRun, RunStore } from "./run-store";
@@ -133,6 +137,7 @@ const HINTS = {
     "the comparison is too large to return whole — pass `keys: [...]` for the options you care about, narrow the dependency, or ask simulate for one side at a time.",
   versions: "too many candidates to answer for at once — pass fewer `candidates`.",
   optionDocs: "too many options matched — search for a longer substring.",
+  source: "too much code to return whole — lower `context` or `limit`, or narrow `path`.",
   extract:
     "this file's extraction is too large to return whole — pass `manager` so only one " +
     "claimant's section is returned, or only the part of the file you are asking about.",
@@ -625,9 +630,19 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
               "chooses where preset requests go. Off by default: neither a config you did not " +
               "write nor a value you read out of one may decide where your credentials go.",
           ),
+        targetVersion: z
+          .string()
+          .optional()
+          .describe(
+            'The user\'s own Renovate version, e.g. "44.186.3". `versionGaps` then lists the ' +
+              "options, option values, presets, managers, datasources and versionings in this " +
+              "config that do not exist in it. Names only: behaviour is not compared.",
+          ),
       }),
     },
     answer(async (args, ctx) => {
+      const target =
+        args.targetVersion === undefined ? undefined : parseTargetVersion(args.targetVersion);
       const { auth, notes } = resolveRunAuth(
         io.env,
         args.globalConfig,
@@ -665,7 +680,10 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
         ...postUpgradeNotes(result.finalConfig, args.globalConfig),
         ...datasourceNameNotes(result, input),
       ];
-      return runSummary(store.put(result, input), allNotes, store);
+      return {
+        ...runSummary(store.put(result, input), allNotes, store),
+        ...(target ? { versionGaps: await askVersionGaps(result, input, target) } : {}),
+      };
     }),
   );
 
@@ -1295,7 +1313,8 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
         "for a container the `childOptions` restricted to it (any unrestricted option may " +
         "appear there too). Use this instead of recalling option semantics: they change between " +
         "Renovate releases. Renovate ships no per-option version history, so this cannot say " +
-        "when an option was added or changed — only what it means in the pinned version.",
+        "when an option was added or changed — only what it means in the pinned version; " +
+        "run_config's targetVersion says what another version lacks.",
       // No held run involved — the answer depends only on the pinned Renovate.
       annotations: {
         readOnlyHint: true,
@@ -1450,6 +1469,72 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
       });
       return { renovateVersion, ...report };
     }, HINTS.extract),
+  );
+
+  let source: Promise<Map<string, string>> | undefined;
+  server.registerTool(
+    "search_renovate_source",
+    {
+      title: "Search Renovate's source",
+      description:
+        "Searches the compiled JavaScript of the pinned Renovate, line by line, for what no other " +
+        "tool shows: lookups, lock file updates, branch and PR creation, platform code, log " +
+        "messages. Every match names the version and file; cite both, since the user's version " +
+        "may differ. Raise `context` to read the code around a match. The first call downloads " +
+        "the package from the user's package registry and caches it.",
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: true,
+      },
+      inputSchema: z.strictObject({
+        pattern: z
+          .string()
+          .min(1)
+          .max(500)
+          .describe("A JavaScript regular expression, tested against each line."),
+        path: z
+          .string()
+          .min(1)
+          .max(200)
+          .optional()
+          .describe(
+            "Only these files: a part of the path (`modules/platform/gitlab`) or a glob with `*`, " +
+              "`**` and `?` (`dist/workers/**/*.js`). `lib/….ts` paths of the repository work too.",
+          ),
+        ignoreCase: z.boolean().optional(),
+        context: z
+          .number()
+          .int()
+          .min(0)
+          .max(MAX_CONTEXT)
+          .optional()
+          .describe("Lines to add before and after each match (default 0)."),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(MAX_LIMIT)
+          .optional()
+          .describe(`Matches to return (default ${DEFAULT_LIMIT}); \`matchingLines\` counts all.`),
+      }),
+    },
+    answer(async (question) => {
+      const ref = await loadPackageRef();
+      if (!ref.ok) {
+        throw new Error(ref.problem);
+      }
+      source ??= loadRenovateSource(ref.data, io.env);
+      try {
+        await source;
+      } catch (err) {
+        // A failed download must not answer for the rest of the session.
+        source = undefined;
+        throw err;
+      }
+      return searchSource(await source, renovateVersion, question);
+    }, HINTS.source),
   );
 
   return server;

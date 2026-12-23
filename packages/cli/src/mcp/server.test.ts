@@ -169,6 +169,7 @@ describe("tool surface", () => {
       "get_provenance",
       "get_resolved_config",
       "run_config",
+      "search_renovate_source",
       "simulate",
       "simulate_group",
     ]);
@@ -190,12 +191,14 @@ describe("tool surface", () => {
     expect(instructions.length).toBeLessThan(1_350);
   });
 
-  test("every tool declares itself read-only; only run_config reaches the network", async () => {
+  test("every tool declares itself read-only; only two reach the network", async () => {
     const { tools } = await client.listTools();
     for (const tool of tools) {
       expect(tool.annotations?.readOnlyHint, tool.name).toBe(true);
       expect(tool.annotations?.destructiveHint, tool.name).toBe(false);
-      expect(tool.annotations?.openWorldHint, tool.name).toBe(tool.name === "run_config");
+      expect(tool.annotations?.openWorldHint, tool.name).toBe(
+        ["run_config", "search_renovate_source"].includes(tool.name),
+      );
       expect(tool.annotations?.idempotentHint, tool.name).toBe(tool.name !== "run_config");
     }
   });
@@ -227,6 +230,7 @@ describe("tool surface", () => {
       "get_provenance",
       "get_resolved_config",
       "run_config",
+      "search_renovate_source",
       "simulate",
       "simulate_group",
     ]);
@@ -253,6 +257,18 @@ describe("run_config", () => {
     expect(summary.treeSummary).toMatchObject({ resolved: 1 });
     expect(summary).not.toHaveProperty("events");
     expect(summary).not.toHaveProperty("finalConfig");
+  });
+
+  test("targetVersion adds what that Renovate version does not have", async () => {
+    const config = { content: '{"extends":["workarounds:guavaVariants"]}' };
+    const summary = await call("run_config", { ...config, targetVersion: "44.186.3" });
+    expect(summary).toMatchObject({
+      versionGaps: { gaps: [expect.stringContaining("workarounds:guavaVariants")] },
+    });
+    expect(await call("run_config", config)).not.toHaveProperty("versionGaps");
+    await expect(callText("run_config", { ...config, targetVersion: "44" })).rejects.toThrow(
+      "major.minor.patch",
+    );
   });
 
   /** Replay-04 (both MCP experts): a runId silently evicted mid-session cost a
@@ -1554,6 +1570,21 @@ describe("rule indexes are cross-linked", () => {
     const error = summary.errors.find((e) => e.message.includes("packageRules[0]"));
     expect(error).toBeDefined();
     expect(error?.rule).toBeUndefined();
+  });
+});
+
+describe("search_renovate_source", () => {
+  test("a failed download is explained, and tried again on the next call", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockRejectedValue(new TypeError("fetch failed"));
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const search = () => call("search_renovate_source", { pattern: "x" });
+      await expect(search()).rejects.toThrow("source is not available");
+      await expect(search()).rejects.toThrow("source is not available");
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

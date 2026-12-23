@@ -61,6 +61,10 @@ export const OPTIONS = {
     flags: "--trust-endpoints",
     description: "send host tokens even to an endpoint the config chose",
   },
+  "target-version": {
+    flags: "--target-version <version>",
+    description: "also list the names this Renovate version (43.0.0 or later) does not have",
+  },
   select: {
     flags: "--select <a,b,…>",
     description: "status|errors|warnings|final|events|tree|layers|platform|all",

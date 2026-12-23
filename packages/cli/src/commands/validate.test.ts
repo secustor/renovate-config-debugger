@@ -26,6 +26,16 @@ describe("validate", () => {
     expect(run.stdout).toContain("REFUSE");
   });
 
+  test("--target-version lists what that Renovate version does not have", async () => {
+    const args = ["validate", fixture("clean.json"), "--format", "json", "--target-version"];
+    const run = await runCli([...args, "44.186.3"]);
+    expect(run.code).toBe(0);
+    expect(run.json()).toMatchObject({ versionGaps: { targetVersion: "44.186.3", gaps: [] } });
+    const rejected = await runCli([...args, "44"]);
+    expect(rejected.code).toBe(1);
+    expect(rejected.stderr).toContain("major.minor.patch");
+  });
+
   /** A second file used to be dropped in silence, so `validate a.json b.json`
    *  validated `a.json` alone and exited 0 — a green hook over an unread file. */
   test("a second config file is an error naming it, not a silent one-file run", async () => {

@@ -284,6 +284,22 @@ function notesFor(option: {
   return notes.length > 0 ? notes : undefined;
 }
 
+let freeFormOptions: ReadonlySet<string> | undefined;
+
+/** Whether the user chooses the keys of this object option, so they are not option names. */
+export function isFreeFormOption(name: string): boolean {
+  freeFormOptions ??= new Set(
+    getOptions()
+      .filter(
+        (option) =>
+          option.freeChoice === true ||
+          (option.type === "object" && Boolean(option.additionalProperties)),
+      )
+      .map((option) => option.name),
+  );
+  return freeFormOptions.has(name);
+}
+
 let cached: OptionIndex | undefined;
 
 /** Builds (once) an index of renovate's own option metadata for hover docs. */
