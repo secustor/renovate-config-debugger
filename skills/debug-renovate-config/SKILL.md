@@ -51,8 +51,10 @@ pinned Renovate version, so what they report is what the bot would do.
    name its side effect. Never invent an option.
 5. **Name a cause.** Give the most specific cause the user's files support,
    marked as an inference. Do not stop at "I could not determine this".
-6. **Search Renovate's source with `search_renovate_source`, not on disk.** Use it
-   for runtime behaviour that no other tool shows, and cite version and file.
+6. **Search Renovate's source last, with `search_renovate_source`, not on disk.**
+   Use it only for runtime behaviour that the symptom table below and the other
+   tools do not answer. Set `context` on the first call, stop when you have the
+   deciding lines, and cite version and file.
    The user's version may differ. Mark claims you cannot support as unverified.
 
 ### Symptoms these tools cannot show

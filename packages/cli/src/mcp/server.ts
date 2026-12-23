@@ -1464,11 +1464,12 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
     {
       title: "Search Renovate's source",
       description:
-        "Searches the compiled JavaScript of the pinned Renovate, line by line, for what no other " +
-        "tool shows: lookups, lock file updates, branch and PR creation, platform code, log " +
-        "messages. Every match names the version and file; cite both, since the user's version " +
-        "may differ. Raise `context` to read the code around a match. The first call downloads " +
-        "the package from the user's package registry and caches it.",
+        "Last resort, for runtime behaviour that no other tool answers: searches the compiled " +
+        "JavaScript of the pinned Renovate line by line. First try get_option_docs (options), " +
+        "get_datasource_facts (datasources), check_versions (versions that are dropped) and " +
+        "explain_message (log lines). Set `context` on the first call to read the code around a " +
+        "match. Cite version and file, since the user's version may differ. The first call " +
+        "downloads the package from the user's package registry and caches it.",
       annotations: {
         readOnlyHint: true,
         destructiveHint: false,
