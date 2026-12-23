@@ -34,6 +34,15 @@ function toDisplay(
   return out;
 }
 
+/** One rule on `npmDep`, with every note it produced. */
+async function simulateRule(rule: Record<string, unknown>, manager = "npm") {
+  const result = await simulatePackageRules({
+    config: { packageRules: [rule] },
+    dep: { ...npmDep, manager },
+  });
+  return { result, notes: [...(result.rules[0]?.notes ?? []), ...result.notes].join("\n") };
+}
+
 describe("simulatePackageRules", () => {
   it("reports clause tri-state: matched, no-match, and absent clauses omitted", async () => {
     const config = {
@@ -502,6 +511,23 @@ describe("simulatePackageRules", () => {
     expect(result.mergeSteps.map((s) => s.ruleIndex)).toEqual([0, 1]);
     expect(result.rules.flatMap((rule) => rule.notes)).toEqual([]);
     expect(result.finalDependencyConfig).toEqual({ automerge: true, addLabels: ["a"] });
+  });
+
+  it("explains what an override template cannot do", async () => {
+    const broken = await simulateRule({ overridePackageName: "{{#if}}" });
+    expect(broken.result.rawFinalConfig.packageName).toBe("{{#if}}");
+    expect(broken.notes).toContain("overridePackageName is not a valid template");
+
+    const unknown = await simulateRule({ overridePackageName: "x{{registryUrl}}" });
+    expect(unknown.result.rawFinalConfig.packageName).toBe("x");
+    expect(unknown.notes).toContain("reads `registryUrl`, which Renovate does not offer");
+
+    const twice = await simulateRule({ overridePackageName: "m/{{packageName}}" });
+    expect(twice.notes).toContain("looks the package up as `m/lodash`");
+
+    const renamed = { overrideDepName: "other" };
+    expect((await simulateRule(renamed)).notes).not.toContain("auto-replace");
+    expect((await simulateRule(renamed, "dockerfile")).notes).toContain("auto-replace");
   });
 
   it("notes a template in an option Renovate never compiles", async () => {

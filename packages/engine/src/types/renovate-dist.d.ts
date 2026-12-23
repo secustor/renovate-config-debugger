@@ -174,6 +174,17 @@ declare module "renovate/dist/util/package-rules/index.js" {
   ): Promise<RenovateConfig>;
 }
 
+declare module "renovate/dist/util/template/index.js" {
+  export const allowedFields: Record<string, string>;
+  export const exposedConfigOptions: readonly string[];
+  export function compile(template: string, input: RenovateConfig, filterFields?: boolean): string;
+}
+
+declare module "renovate/dist/modules/manager/index.js" {
+  export const allManagersList: readonly string[];
+  export function get(manager: string, name: string): unknown;
+}
+
 declare module "renovate/dist/workers/repository/updates/flatten.js" {
   export function flattenUpdates(
     config: RenovateConfig,

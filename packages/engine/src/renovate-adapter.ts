@@ -35,13 +35,18 @@ export { getOptions } from "renovate/dist/config/options/index.js";
 export { getAllowedParents } from "renovate/dist/config/options/scopes.js";
 // The simulator (006) needs the matcher registry only; `applyPackageRules`
 // itself is deliberately NOT re-exported — its merge tail is replicated in
-// simulate-package-rules.ts, and pulling the real one in would drag slugify +
-// template compilation into the browser bundle. The golden/shimmed tests
-// deep-import it directly as the behavioral oracle.
+// simulate-package-rules.ts, which needs a record of every single merge. The
+// golden/shimmed tests deep-import it directly as the behavioral oracle.
 export {
   default as packageRuleMatchers,
   type PackageRuleMatcher,
 } from "renovate/dist/util/package-rules/matchers.js";
+// Handlebars is in the bundle anyway: the custom managers compile templates.
+export {
+  allowedFields as templateFields,
+  compile as compileTemplate,
+  exposedConfigOptions as templateConfigOptions,
+} from "renovate/dist/util/template/index.js";
 export * as memCache from "renovate/dist/util/cache/memory/index.js";
 // The simulator's updateType derivation (roadmap 015) needs a versioning
 // scheme's compare functions plus upstream's own major/minor/patch bucketing

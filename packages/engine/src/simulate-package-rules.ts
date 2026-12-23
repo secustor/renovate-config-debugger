@@ -13,12 +13,17 @@ import {
 } from "./simulate-missing-inputs";
 import {
   GlobalConfig,
+  compileTemplate,
   getDefaultConfig,
   memCache,
   mergeChildConfig,
   packageRuleMatchers,
+  templateConfigOptions,
+  templateFields,
   validateConfig,
 } from "./renovate-adapter";
+import { UPDATE_DEPENDENCY_MANAGERS } from "./manager-capabilities";
+import { templateVariables } from "./template-variables";
 import { countNoun } from "./text";
 import type { ValidationMessage } from "./trace/model";
 
@@ -219,7 +224,7 @@ export interface RuleEvaluation {
   /** Keys this rule set/changed over both passes: the first `before`, the last
    *  `after` (matched rules only). */
   merged?: MergedKey[];
-  /** Rule-level caveats (ignored selectors, uncompiled templates, …). */
+  /** Rule-level caveats (ignored selectors, broken templates, …). */
   notes: string[];
 }
 
@@ -373,6 +378,8 @@ export const UPDATE_TYPE_KEYS = [
   "replacement",
 ] as const;
 
+type Config = Record<string, unknown>;
+
 const NOT_SIMULATED_NOTE =
   "not simulated — matchConfidence requires a Merge Confidence API token; " +
   "a real Renovate run without one throws instead of evaluating the rule";
@@ -446,6 +453,8 @@ function buildDepFields(dep: DependencyDescriptor): {
   return { fields, notes };
 }
 
+const codeList = (keys: readonly string[]): string => keys.map((key) => `\`${key}\``).join(", ");
+
 /** Upstream removeMatchers: strip every key starting with match/exclude. */
 function removeMatchers(rule: Record<string, unknown>): Record<string, unknown> {
   const out = { ...rule };
@@ -471,17 +480,32 @@ function slugifyLite(input: string): string {
     .toLowerCase();
 }
 
-/**
- * Upstream compiles Handlebars templates in override/sourceUrl values; the
- * simulator applies them verbatim and notes when a template was present.
- */
-function applyTemplate(value: string, field: string, notes: string[]): string {
-  if (value.includes("{{")) {
+const TEMPLATE_VARIABLES: ReadonlySet<string> = new Set([
+  ...Object.keys(templateFields),
+  ...templateConfigOptions,
+]);
+
+/** Compiles an override/sourceUrl value against the config so far, as upstream
+ *  does. A template that does not compile stays as text. */
+function applyTemplate(value: string, field: string, config: Config, notes: string[]): string {
+  if (!value.includes("{{")) {
+    return value;
+  }
+  const unknown = templateVariables(value).filter((name) => !TEMPLATE_VARIABLES.has(name));
+  if (unknown.length > 0) {
     notes.push(
-      `${field} contains a Handlebars template — the simulator does not compile templates and applied it verbatim`,
+      `${field} reads ${codeList(unknown)}, which Renovate does not offer to templates — it renders as empty text`,
     );
   }
-  return value;
+  try {
+    return compileTemplate(value, config);
+  } catch (err) {
+    notes.push(
+      `${field} is not a valid template (${errorMessage(err)}) — a real Renovate run would throw here; ` +
+        "the simulator kept the text",
+    );
+    return value;
+  }
 }
 
 async function evaluateRule(
@@ -645,8 +669,6 @@ async function validateRules(packageRules: unknown): Promise<RulesValidation> {
   }
   return validation;
 }
-
-type Config = Record<string, unknown>;
 
 const UPDATE_TYPE_KEY_SET: ReadonlySet<string> = new Set(UPDATE_TYPE_KEYS);
 
@@ -829,6 +851,22 @@ function noteLiteralTemplates(rule: Config, notes: string[]): void {
   }
 }
 
+/** Auto-replace extracts the file again and gives up on another depName. */
+function noteAutoReplace(before: Config, after: Config, notes: string[]): void {
+  const { manager } = after;
+  if (
+    isString(manager) &&
+    before.depName !== after.depName &&
+    !UPDATE_DEPENDENCY_MANAGERS.includes(manager)
+  ) {
+    notes.push(
+      `overrideDepName changes the name to \`${String(after.depName)}\`, but the ${manager} manager writes updates ` +
+        "with auto-replace, which compares it with the name in the file and fails. Use overridePackageName to " +
+        "change only what is looked up",
+    );
+  }
+}
+
 /** Upstream's `applyPackageRules` merge tail for one matching rule. */
 function mergeRule(current: Config, rawRule: Config, notes: string[]): Config {
   const config = { ...current };
@@ -861,13 +899,19 @@ function mergeRule(current: Config, rawRule: Config, notes: string[]): Config {
     config.datasource = toApply.overrideDatasource;
   }
   if (isString(toApply.overrideDepName) && toApply.overrideDepName !== config.depName) {
-    config.depName = applyTemplate(toApply.overrideDepName, "overrideDepName", notes);
+    config.depName = applyTemplate(toApply.overrideDepName, "overrideDepName", config, notes);
+    noteAutoReplace(current, config, notes);
   }
   if (isString(toApply.overridePackageName) && toApply.overridePackageName !== config.packageName) {
-    config.packageName = applyTemplate(toApply.overridePackageName, "overridePackageName", notes);
+    config.packageName = applyTemplate(
+      toApply.overridePackageName,
+      "overridePackageName",
+      config,
+      notes,
+    );
   }
   if (isString(toApply.sourceUrl)) {
-    toApply.sourceUrl = applyTemplate(toApply.sourceUrl, "sourceUrl", notes);
+    toApply.sourceUrl = applyTemplate(toApply.sourceUrl, "sourceUrl", config, notes);
   }
   delete toApply.overrideDatasource;
   delete toApply.overrideDepName;
@@ -1010,6 +1054,8 @@ function dropBlocks(config: Config): void {
 
 interface Sequence {
   config: Config;
+  /** What the first pass produced. */
+  first: Config;
   rules: RuleEvaluation[];
   flattened: FlattenResult;
 }
@@ -1026,6 +1072,7 @@ async function runUpdate(input: Config, trace: MergeTrace): Promise<Sequence> {
   const second = await runPass(flattened, trace, first.rules);
   return {
     config: second.config,
+    first: first.config,
     rules: combineRules(first.rules, second.rules, trace.finish()),
     flattened: { updateType, merged, ...collected },
   };
@@ -1044,6 +1091,7 @@ async function runLockFileMaintenance(input: Config, trace: MergeTrace): Promise
   dropBlocks(second.config);
   return {
     config: second.config,
+    first: first.config,
     rules: combineRules(first.rules, second.rules, trace.finish()),
     flattened: { updateType, merged: combineMerged(mergedFirst, mergedSecond), ...collected },
   };
@@ -1058,8 +1106,6 @@ export function keysSetAfterBlock(flattened: FlattenResult, steps: readonly Merg
   );
   return flattened.merged.map((entry) => entry.key).filter((key) => later.has(key));
 }
-
-const codeList = (keys: readonly string[]): string => keys.map((key) => `\`${key}\``).join(", ");
 
 async function execute(input: SimulationInput): Promise<SimulationResult> {
   if (MATCHER_TABLE.length !== packageRuleMatchers.length) {
@@ -1095,7 +1141,7 @@ async function execute(input: SimulationInput): Promise<SimulationResult> {
 
     const trace = new MergeTrace(inputConfig);
     const isMaintenance = updateType === "lockFileMaintenance";
-    const { config, rules, flattened } = await (isMaintenance
+    const { config, first, rules, flattened } = await (isMaintenance
       ? runLockFileMaintenance(inputConfig, trace)
       : runUpdate(inputConfig, trace));
 
@@ -1114,6 +1160,13 @@ async function execute(input: SimulationInput): Promise<SimulationResult> {
             ? `. Matching rules then set ${codeList(overwritten)} again, because Renovate evaluates ` +
               "the rules a second time after this merge"
             : ""),
+      );
+    }
+
+    if (config.packageName !== first.packageName) {
+      notes.push(
+        `Renovate evaluates the rules once before the lookup, so it looks the package up as \`${String(first.packageName)}\`. ` +
+          `The later passes change packageName again, to \`${String(config.packageName)}\``,
       );
     }
 

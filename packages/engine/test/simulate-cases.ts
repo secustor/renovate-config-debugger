@@ -122,6 +122,37 @@ export const SIMULATE_CASES: SimulateCase[] = [
     expected: { addLabels: ["a", "a"], description: ["why", "why"] },
   },
   {
+    // The rule still matches in the second pass, so Renovate prefixes twice.
+    name: "override templates compile against the config so far, once per pass",
+    config: {
+      packageRules: [
+        {
+          matchDatasources: ["npm"],
+          overrideDepName: "{{depName}}-{{newValue}}",
+          overridePackageName: "mirror/{{packageName}}",
+          sourceUrl: "https://example.com/{{{depName}}}",
+        },
+      ],
+    },
+    dep: { ...npmDep, newValue: "5" },
+    expected: {
+      depName: "lodash-5-5",
+      packageName: "mirror/mirror/lodash",
+      sourceUrl: "https://example.com/lodash-5-5",
+    },
+  },
+  {
+    name: "matchPackageNames sees a compiled overridePackageName",
+    config: {
+      packageRules: [
+        { matchPackageNames: ["lodash"], overridePackageName: "mirror/{{packageName}}" },
+        { matchPackageNames: ["mirror/lodash"], groupName: "mirrored" },
+      ],
+    },
+    dep: npmDep,
+    expected: { packageName: "mirror/lodash", groupName: "mirrored" },
+  },
+  {
     name: "isMajor is set before the rules run",
     config: { packageRules: [{ matchJsonata: ["isMajor"], prPriority: 9 }] },
     dep: major,
