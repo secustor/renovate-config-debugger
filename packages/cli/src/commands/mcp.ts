@@ -1,8 +1,6 @@
-import { serveStdio, StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 import type { Command } from "../command";
 import { errorMessage } from "@renovate-config-debugger/engine/errors";
 import { EXIT_OK } from "../io";
-import { createMcpServer } from "../mcp/server";
 
 /**
  * Roadmap 060: the MCP server, as a subcommand rather than a second package —
@@ -41,6 +39,12 @@ export const mcpCommand: Command = {
   ],
   options: [],
   async run(_args, io) {
+    // Loaded here, not at the top: the SDK and the tool schemas would otherwise
+    // slow the startup of every other command.
+    const [{ serveStdio, StdioServerTransport }, { createMcpServer }] = await Promise.all([
+      import("@modelcontextprotocol/server/stdio"),
+      import("../mcp/server"),
+    ]);
     // The wire is built here rather than left to `serveStdio`'s default for
     // one reason: the command has to observe it closing (below), and the
     // entry's handle reports only its own teardown. From the call on, the

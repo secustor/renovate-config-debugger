@@ -98,6 +98,21 @@ function applyKeyDiff(work: AnyConfig, before: AnyConfig, after: AnyConfig): voi
   }
 }
 
+let allMigrations: ReturnType<typeof MigrationsService.getMigrations> | undefined;
+const migratableKeys = new Map<string, boolean>();
+
+/** Whether any migration claims `key` — a property of the registry alone, so it
+ *  is asked of it once per key instead of rebuilding it for every config. */
+function isMigratableKey(key: string): boolean {
+  let migratable = migratableKeys.get(key);
+  if (migratable === undefined) {
+    allMigrations ??= MigrationsService.getMigrations({}, {});
+    migratable = MigrationsService.getMigration(allMigrations, key) !== undefined;
+    migratableKeys.set(key, migratable);
+  }
+  return migratable;
+}
+
 /**
  * Faithful re-implementation of `MigrationsService.run` (each migration mutates
  * a shared `migratedConfig`), instrumented to emit one step per migration whose
@@ -109,6 +124,9 @@ function runMigrations(
   parentKey: string | undefined,
   ctx: MigCtx,
 ): AnyConfig {
+  if (!Object.keys(originalConfig).some(isMigratableKey)) {
+    return { ...originalConfig };
+  }
   const migratedConfig: AnyConfig = {};
   const migrations = MigrationsService.getMigrations(originalConfig, migratedConfig);
   const work: AnyConfig = clone(originalConfig);
