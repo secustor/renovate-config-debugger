@@ -101,19 +101,21 @@ the whole trace.
 
 ### 3. Drill down — one question, one tool
 
-| question                                                | tool                            |
-| ------------------------------------------------------- | ------------------------------- |
-| "what did `extends` pull in?"                           | `get_preset_tree`               |
-| "what did preset X actually contribute?"                | `get_preset_node`               |
-| "who set this option / who overrode whom?"              | `get_provenance` (with a `key`) |
-| "what does this option even mean?"                      | `get_option_docs`               |
-| "what does this validator message mean?"                | `explain_message`               |
-| "what would I write without the presets?"               | `get_resolved_config`           |
-| "what's the whole effective config, defaults included?" | `get_final_config`              |
-| "would this dependency update match the rules?"         | `simulate`                      |
-| "would these updates land in one PR together?"          | `simulate_group`                |
-| "did my edit change behavior?"                          | `compare_simulations`           |
-| "what dependencies would Renovate find in this file?"   | `extract_deps`                  |
+| question                                                                 | tool                            |
+| ------------------------------------------------------------------------ | ------------------------------- |
+| "what did `extends` pull in?"                                            | `get_preset_tree`               |
+| "what did preset X actually contribute?"                                 | `get_preset_node`               |
+| "who set this option / who overrode whom?"                               | `get_provenance` (with a `key`) |
+| "what does this option even mean?"                                       | `get_option_docs`               |
+| "what does this validator message or log line mean?"                     | `explain_message`               |
+| "which of these versions would Renovate offer, and what would it write?" | `check_versions`                |
+| "does this datasource have release timestamps, alerts, …?"               | `get_datasource_facts`          |
+| "what would I write without the presets?"                                | `get_resolved_config`           |
+| "what's the whole effective config, defaults included?"                  | `get_final_config`              |
+| "would this dependency update match the rules?"                          | `simulate`                      |
+| "would these updates land in one PR together?"                           | `simulate_group`                |
+| "did my edit change behavior?"                                           | `compare_simulations`           |
+| "what dependencies would Renovate find in this file?"                    | `extract_deps`                  |
 
 **Preset-node bodies are large — query one node at a time.** `get_preset_tree`
 deliberately returns structure and contribution stats without bodies, and it is
@@ -138,19 +140,20 @@ pulled in. `verdict` narrows by outcome — `matched`, `no-input`, `no-match`,
 or `notable` (matched + unresolved, everything but a plain non-match).
 Reach for `all`/`all` only once you know you need the whole list.
 
-`simulate` is one dependency at a time by construction, so "does this group
-actually form?" is not a question it can answer. `simulate_group` takes at
-least two updates in `deps`, simulates each exactly as `simulate` would, and
-tallies them by the `groupName` their matching rules produced: per group the
-members, `size`, the `minimumGroupSize` gate those members carry, `wouldForm`,
-and a `verdict` stating the claim in one sentence; updates no rule groups come
-back in `ungrouped`, one PR each. Two limits travel with every answer. The
-tally is over the updates YOU supplied — Renovate weighs `minimumGroupSize`
-against the repository's real pending updates, so `wouldForm: false` means
-"these updates alone don't reach it", never "this group can never form". And
-membership is by `groupName` as the rules resolved it: branch splitting
-(`separateMajorMinor`, custom `branchName` templates) is not modeled. For
-per-update rule evidence, go back to `simulate`, one dep at a time.
+`simulate` takes one dependency, so "does this group form?" is a question for
+`simulate_group`. It takes at least two updates in `deps` and counts them by the
+branch name Renovate would create, so `separateMajorMinor`, replacements and
+lock file maintenance come out as separate branches; `splits` gives the reason.
+`ungrouped` holds updates that are alone in their branch, `notRaised` the
+disabled ones. Set `manager`, `datasource`, `currentValue`, `newValue` and
+`updateType` on every update; their defaults count. The tally covers only the
+updates YOU supply, so `wouldForm: false` means "these updates alone do not reach
+`minimumGroupSize`", never "this group can never form".
+
+Two more fields work here and in `simulate` and `compare_simulations` where they
+apply: `pending: true` (`simulate_group` only) is an update that
+`minimumReleaseAge` still holds back, and `vulnerability: {fixedVersion, source}`
+simulates the security update with the rule Renovate adds for an alert.
 
 `extract_deps` takes a manifest's filename and its contents and returns the rows
 Renovate's own managers extract. The filename drives manager matching, and
@@ -161,7 +164,9 @@ config of that run decides which managers read the file (`enabledManagers`,
 `managerFilePatterns`, `ignorePaths`, `customManagers`), and `claims` says why a
 manager did not run. Use it to prove a custom manager or a changed file pattern;
 `customManager` tries one inline block without a run. Every answer covers
-extraction only, not the lookup or the write-back to the file.
+extraction only, not the lookup or the write-back to the file. Pass lock files
+and registry settings in `files`; a supplied lock file also decides which of two
+managers wins.
 
 `explain_message` says so plainly when it has no translation for a message —
 `translationKnown: false` plus a note — instead of quietly echoing the raw
@@ -196,18 +201,19 @@ Renovate does not read at all.
 
 ### When a newer release exists but no update, or the new value is wrong
 
-These tools do not run the lookup, so walk the candidate version through it:
+No tool here queries a registry, but `check_versions` runs Renovate's own filter
+and new-value code on versions you name:
 
-1. Get `versioning`, `versionCompatibility`, `extractVersion`,
-   `allowedVersions`, `ignoreUnstable` and `rangeStrategy` from `extract_deps`
-   plus `simulate`.
-2. Renovate drops a release at the first of these that fails: `extractVersion`
-   matches; the `versionCompatibility` part is equal; the versioning accepts
-   the version; `constraintsFiltering`, if `strict`; newer than the current
-   version; not deprecated (`ignoreDeprecated`); within `maxMajorIncrement`
-   (500); inside `allowedVersions`; not above the registry's `latest` tag
-   (`respectLatest`); stable (`ignoreUnstable`); compatible per the versioning
-   itself. `minimumReleaseAge` can then still hold it back.
+1. Call `check_versions({runId, dep, candidates})` with the `dep` from
+   `extract_deps` and the versions exactly as the registry spells them. For a
+   range, include releases it covers, or set `lockedVersion`.
+2. `droppedBy` is the first filter that dropped a version. `newValueError` means
+   that the versioning module threw and Renovate keeps the current value. Read
+   `notes`: options set for one update type only (`major: {…}`,
+   `matchUpdateTypes`) have no effect on the lookup. If the answer is `update` but
+   the user has none, the cause is something the tool does not model: the
+   registry, its `latest` tag (`respectLatest`), deprecated releases,
+   `constraintsFiltering` or `minimumReleaseAge`. Say so and ask for the log.
 3. In a log, `updates: []` next to a `currentVersion` means the lookup worked,
    but every release was filtered or the new value equals the current one. A
    right `newVersion` with a wrong `newValue` comes from the versioning module,
