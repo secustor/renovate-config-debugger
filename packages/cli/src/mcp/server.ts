@@ -148,8 +148,8 @@ const INSTRUCTIONS =
   "rules that acted; simulate_group tallies SEVERAL updates into the groups they would form; " +
   "every answer states what its view withheld and the " +
   "parameter that returns it, so read `notes` before you conclude anything is absent. " +
-  "extract_deps needs no runId: filename plus contents in, the dependencies Renovate would " +
-  "extract out, simulate-ready. check_versions filters versions you name as Renovate would. " +
+  "extract_deps needs no runId: filename plus contents in, simulate-ready dependencies " +
+  "out. check_versions filters versions you name as Renovate would. " +
   "Before you propose an edit, prove it: run_config the edited text and " +
   "compare_simulations the two runs against the same dependency. Everything here is read-only.";
 
