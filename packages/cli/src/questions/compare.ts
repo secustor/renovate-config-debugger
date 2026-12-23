@@ -1,5 +1,6 @@
 import {
   compareSimulations,
+  runtimeNotesFor,
   notModelledNote,
   type SimulationResult,
 } from "@renovate-config-debugger/engine";
@@ -48,6 +49,8 @@ export interface CompareAnswer {
   /** The side notes and the comparison's own, as the ONE notes array roadmap
    *  073 asked for. Empty when the answer withheld nothing. */
   notes: string[];
+  /** For options either side set off its default. */
+  runtimeNotes: Record<string, string> | undefined;
 }
 
 /** What a changed key does not prove: its later stage was not run. Keys a side's
@@ -70,6 +73,13 @@ function rangeStrategyNote(simA: SimulationResult, simB: SimulationResult): stri
   return a !== undefined && b !== undefined && a !== b
     ? [`effective rangeStrategy: A=${a}, B=${b}`]
     : [];
+}
+
+/** The branch is not a config key, so the delta alone would miss a move. */
+function branchNote(simA: SimulationResult, simB: SimulationResult): string[] {
+  const a = simA.branch?.branchName ?? "none";
+  const b = simB.branch?.branchName ?? "none";
+  return a === b ? [] : [`branch: A=${a}, B=${b}`];
 }
 
 export function askCompare(question: CompareQuestion): CompareAnswer {
@@ -99,6 +109,7 @@ export function askCompare(question: CompareQuestion): CompareAnswer {
   sideNotes.push(
     ...laterStageNote([simA, simB], compared.configDelta),
     ...rangeStrategyNote(simA, simB),
+    ...branchNote(simA, simB),
   );
   const comparison = comparisonPayload(compared, {
     scope: question.scope,
@@ -112,5 +123,10 @@ export function askCompare(question: CompareQuestion): CompareAnswer {
     ],
     ...(question.keys ? { keys: question.keys } : {}),
   });
-  return { comparison, sideNotes, notes: [...sideNotes, ...(comparison.notes ?? [])] };
+  return {
+    comparison,
+    sideNotes,
+    notes: [...sideNotes, ...(comparison.notes ?? [])],
+    runtimeNotes: runtimeNotesFor(simA.finalDependencyConfig, simB.finalDependencyConfig),
+  };
 }

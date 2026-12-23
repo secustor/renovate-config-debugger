@@ -32,7 +32,7 @@ describe("effectiveRangeStrategy (oracle parity)", () => {
   it.each(["auto", "bump", "replace", "in-range-only"])("%s", (rangeStrategy) => {
     for (const manager of allManagersList) {
       for (const dep of deps) {
-        const ours = effectiveRangeStrategy({ rangeStrategy }, { manager, ...dep }, []);
+        const ours = effectiveRangeStrategy({ rangeStrategy }, { manager, ...dep });
         const theirs = getRangeStrategy({ rangeStrategy, manager, ...dep });
         expect([manager, dep, ours?.effective ?? null]).toEqual([manager, dep, theirs]);
       }

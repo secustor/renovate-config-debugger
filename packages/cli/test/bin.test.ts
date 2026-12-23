@@ -229,6 +229,7 @@ describe("bin/rcd-dev.mjs mcp", () => {
       "check_versions",
       "explain_message",
       "get_option_docs",
+      "get_datasource_facts",
       "extract_deps",
     ]);
 

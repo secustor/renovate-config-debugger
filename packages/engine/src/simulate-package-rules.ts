@@ -1,5 +1,5 @@
 import { errorMessage } from "./errors";
-import { isPlainObject, isString } from "./is";
+import { isNullOrUndefined, isPlainObject, isString } from "./is";
 import { jsonEqual, jsonText } from "./json";
 import { snapshot } from "./lib";
 import { enqueueEngineTask } from "./pipeline";
@@ -27,6 +27,9 @@ import {
   templateFields,
   validateConfig,
 } from "./renovate-adapter";
+import { alertRule, type SimulatedVulnerability } from "./simulate-vulnerability";
+import { type SimulatedBranch, simulateBranch } from "./simulate-branch";
+import { baseConfig, type ConfigLayer, MANAGER_SCOPED_OPTIONS, ruleCount } from "./simulate-base";
 import { UPDATE_DEPENDENCY_MANAGERS } from "./manager-capabilities";
 import { templateVariables } from "./template-variables";
 import { countNoun } from "./text";
@@ -41,7 +44,8 @@ import type { ValidationMessage } from "./trace/model";
  * (removeMatchers + mergeChildConfig, cumulative and in order) so the final
  * per-dependency config matches what Renovate would compute.
  *
- * The sequence is upstream `flattenUpdates`'s: the rules, then
+ * The sequence is upstream `flattenUpdates`'s: the manager block and the
+ * datasource defaults (`./simulate-base`), the rules, then
  * `mergeChildConfig(config, config[updateType])` and the removal of every
  * update-type block (roadmap 012), then ALL rules again against the merged
  * config. A rule can therefore win over the user's own `major` block. Lock file
@@ -85,9 +89,23 @@ export interface DependencyDescriptor {
   currentVersion?: string;
   lockedVersion?: string;
   newValue?: string;
+  /** The version `newValue` stands for, when that is a range. */
+  newVersion?: string;
+  /** Read by branch names. Derived from newVersion or newValue when omitted. */
+  newMajor?: number;
+  newMinor?: number;
+  /** The property several dependencies take their version from (maven, gradle,
+   *  ant). Renovate groups them by it. */
+  sharedVariableName?: string;
   updateType?: string;
   /** In-range "bump" updates match `matchUpdateTypes: ["bump"]`. */
   isBump?: boolean;
+  /** Held back by `minimumReleaseAge` or `minimumConfidence`. Decides whether the
+   *  branch opens; no rule reads it. */
+  pending?: boolean;
+  /** Simulates the update as a security update: adds the rule Renovate builds
+   *  from the alert. */
+  vulnerability?: SimulatedVulnerability;
   /** Whether the update is breaking per its versioning (matchIsBreaking). */
   isBreaking?: boolean;
   versioning?: string;
@@ -120,9 +138,15 @@ export const DESCRIPTOR_KEY_SET = {
   currentVersion: true,
   lockedVersion: true,
   newValue: true,
+  newVersion: true,
+  newMajor: true,
+  newMinor: true,
+  sharedVariableName: true,
   updateType: true,
   isBump: true,
   isBreaking: true,
+  pending: true,
+  vulnerability: true,
   versioning: true,
   sourceUrl: true,
   registryUrls: true,
@@ -229,6 +253,9 @@ export interface RuleEvaluation {
   /** Keys this rule set/changed over both passes: the first `before`, the last
    *  `after` (matched rules only). */
   merged?: MergedKey[];
+  /** Set on the rule Renovate builds from a vulnerability alert. It is not in
+   *  the config's `packageRules`. */
+  synthetic?: true;
   /** Rule-level caveats (ignored selectors, broken templates, …). */
   notes: string[];
 }
@@ -311,6 +338,9 @@ export interface SimulationResult {
   finalDependencyConfig: Record<string, unknown>;
   /** What Renovate's update-type flattening changed (roadmap 012). */
   flattened: FlattenResult;
+  /** What the manager block and the datasource's own defaults changed before the
+   *  first rule ran, in that order. Empty when neither changed anything. */
+  layers: ConfigLayer[];
   /**
    * Roadmap 044: the merge sequence that produced the config above, one entry
    * per MATCHING rule (in order), the update-type flattening step when it merged
@@ -323,6 +353,8 @@ export interface SimulationResult {
    * and `update-lockfile` for npm. Absent without a built-in manager.
    */
   effectiveRangeStrategy?: EffectiveRangeStrategy;
+  /** The branch the update lands in. Absent when Renovate would not raise it. */
+  branch?: SimulatedBranch;
   /** `validateConfig("repo", { packageRules })` output for the rules block. */
   errors: ValidationMessage[];
   warnings: ValidationMessage[];
@@ -423,7 +455,11 @@ function buildDepFields(dep: DependencyDescriptor): {
   fields: Record<string, unknown>;
   notes: string[];
 } {
-  const withDefaults: DependencyDescriptor = { ...dep };
+  const {
+    pending: _pending,
+    vulnerability: _vulnerability,
+    ...withDefaults
+  }: DependencyDescriptor = dep;
   const notes: string[] = [];
   if (withDefaults.depName === undefined && withDefaults.packageName !== undefined) {
     withDefaults.depName = withDefaults.packageName;
@@ -461,6 +497,56 @@ function buildDepFields(dep: DependencyDescriptor): {
     );
   }
   return { fields, notes };
+}
+
+/** Lock file maintenance updates no dependency, so Renovate gives the rules none
+ *  of these fields and a rule that matches names cannot select it. */
+const DEPENDENCY_FIELDS = [
+  "depName",
+  "packageName",
+  "datasource",
+  "depType",
+  "depTypes",
+  "currentValue",
+  "currentVersion",
+  "lockedVersion",
+  "newValue",
+  "newVersion",
+  "newMajor",
+  "newMinor",
+  "sharedVariableName",
+  "vulnerability",
+  "isBreaking",
+  "sourceUrl",
+  "currentVersionTimestamp",
+] as const satisfies readonly (keyof DependencyDescriptor)[];
+
+/** Whether a rule failed on a field that lock file maintenance never has, so
+ *  setting it would not help. */
+function readsDependency(rule: RuleEvaluation): boolean {
+  return rule.clauses.some(
+    (clause) =>
+      clause.state === "no-input" &&
+      clause.readFields.every((field) => DEPENDENCY_FIELDS.some((name) => name === field)),
+  );
+}
+
+function maintenanceDescriptor(dep: DependencyDescriptor): {
+  dep: DependencyDescriptor;
+  notes: string[];
+} {
+  const dropped = DEPENDENCY_FIELDS.filter((key) => dep[key] !== undefined);
+  const entries = Object.entries(dep).filter(([key]) => !dropped.some((name) => name === key));
+  return {
+    dep: Object.fromEntries(entries),
+    notes:
+      dropped.length === 0
+        ? []
+        : [
+            `${codeList(dropped)} ignored: lock file maintenance has no dependency, so a rule that ` +
+              "matches one of these fields never applies to it",
+          ],
+  };
 }
 
 const codeList = (keys: readonly string[]): string => keys.map((key) => `\`${key}\``).join(", ");
@@ -713,6 +799,10 @@ function combineMerged(first: MergedKey[], second: MergedKey[]): MergedKey[] {
   return [...byKey.values()];
 }
 
+/** Keys a merge step never reports: the rule list itself, and the options
+ *  Renovate resets to the manager's own values after the last rule. */
+const UNTRACED_KEYS: ReadonlySet<string> = new Set(["packageRules", ...MANAGER_SCOPED_OPTIONS]);
+
 type StepHead = Omit<MergeStep, "before" | "after" | "merged">;
 
 /** Applies recorded changes to a config. */
@@ -754,7 +844,7 @@ class MergeTrace {
 
   /** A first-pass rule: always a step, so "matched and changed nothing" shows. */
   rule(ruleIndex: number, after: Config): MergedKey[] {
-    const merged = diffKeys(this.shown, after).filter((entry) => entry.key !== "packageRules");
+    const merged = diffKeys(this.shown, after).filter((entry) => !UNTRACED_KEYS.has(entry.key));
     this.push({ kind: "rule", ruleIndex, pass: 1 }, merged);
     return merged;
   }
@@ -769,7 +859,7 @@ class MergeTrace {
     };
     const merged = (
       pass === 2 ? this.changes(this.shown, after) : diffKeys(this.shown, after)
-    ).filter((entry) => entry.key !== "packageRules" && !UPDATE_TYPE_KEY_SET.has(entry.key));
+    ).filter((entry) => !UNTRACED_KEYS.has(entry.key) && !UPDATE_TYPE_KEY_SET.has(entry.key));
     const before = this.shown;
     const next = withChanges(before, merged);
     if (pass !== 1) {
@@ -818,7 +908,7 @@ class MergeTrace {
   /** `diffKeys` without the entries a second merge only repeats. */
   private changes(before: Config, after: Config): MergedKey[] {
     return diffKeys(before, after).flatMap((entry) => {
-      if (entry.key === "packageRules" || UPDATE_TYPE_KEY_SET.has(entry.key)) {
+      if (UNTRACED_KEYS.has(entry.key) || UPDATE_TYPE_KEY_SET.has(entry.key)) {
         return [];
       }
       if (jsonEqual(withoutRepeats(entry.before), withoutRepeats(entry.after))) {
@@ -861,6 +951,22 @@ function noteLiteralTemplates(rule: Config, notes: string[]): void {
   }
 }
 
+/** The keys of a rule or an update-type block that Renovate discards. */
+function discardedKeys(block: Config): string[] {
+  const force = isPlainObject(block.force) ? block.force : {};
+  return MANAGER_SCOPED_OPTIONS.filter((key) => key in block || key in force);
+}
+
+function discardedNote(block: Config, where: string): string[] {
+  const keys = discardedKeys(block);
+  return keys.length === 0
+    ? []
+    : [
+        `Renovate ignores ${codeList(keys)} in ${where}, because it applies to the whole lock file — ` +
+          "set it at the top level or in the manager's block",
+      ];
+}
+
 /** Auto-replace extracts the file again and gives up on another depName. */
 function noteAutoReplace(before: Config, after: Config, notes: string[]): void {
   const { manager } = after;
@@ -882,6 +988,7 @@ function mergeRule(current: Config, rawRule: Config, notes: string[]): Config {
   const config = { ...current };
   const toApply = removeMatchers(rawRule);
   noteLiteralTemplates(toApply, notes);
+  notes.push(...discardedNote(toApply, "packageRules"));
   if (config.groupSlug && rawRule.groupName && !rawRule.groupSlug) {
     if (isString(rawRule.groupName)) {
       toApply.groupSlug = slugifyLite(rawRule.groupName);
@@ -1033,8 +1140,10 @@ function combineRules(
 
 /** The update-type blocks on `config`, and which of them differ from Renovate's
  *  own defaults — see {@link FlattenResult.authoredBlocks}. */
-function collectBlocks(config: Config): Pick<FlattenResult, "blocks" | "authoredBlocks"> {
-  const defaults = getDefaultConfig() as Config;
+function collectBlocks(
+  config: Config,
+  defaults: Config,
+): Pick<FlattenResult, "blocks" | "authoredBlocks"> {
   const blocks: Record<string, Config> = {};
   const authoredBlocks: string[] = [];
   for (const key of UPDATE_TYPE_KEYS) {
@@ -1071,11 +1180,11 @@ interface Sequence {
 }
 
 /** Upstream `flattenUpdates` for one update: rules, block, rules. */
-async function runUpdate(input: Config, trace: MergeTrace): Promise<Sequence> {
+async function runUpdate(input: Config, defaults: Config, trace: MergeTrace): Promise<Sequence> {
   const first = await runPass(input, trace);
   // Read after the rules, as upstream does: a rule may change the update type.
   const updateType = isString(first.config.updateType) ? first.config.updateType : undefined;
-  const collected = collectBlocks(first.config);
+  const collected = collectBlocks(first.config, defaults);
   const flattened = mergeBlock(first.config, updateType);
   dropBlocks(flattened);
   const merged = trace.flatten(updateType, flattened);
@@ -1089,12 +1198,16 @@ async function runUpdate(input: Config, trace: MergeTrace): Promise<Sequence> {
 }
 
 /** Upstream `flattenUpdates` for lock file maintenance: block, rules, block, rules. */
-async function runLockFileMaintenance(input: Config, trace: MergeTrace): Promise<Sequence> {
+async function runLockFileMaintenance(
+  input: Config,
+  defaults: Config,
+  trace: MergeTrace,
+): Promise<Sequence> {
   const updateType = "lockFileMaintenance";
   const base = { ...mergeBlock(input, updateType), updateType };
   const mergedFirst = trace.flatten(updateType, base, 1);
   const first = await runPass(base, trace);
-  const collected = collectBlocks(first.config);
+  const collected = collectBlocks(first.config, defaults);
   const again = mergeBlock(first.config, updateType);
   const mergedSecond = trace.flatten(updateType, again, 2);
   const second = await runPass(again, trace, first.rules);
@@ -1117,29 +1230,117 @@ export function keysSetAfterBlock(flattened: FlattenResult, steps: readonly Merg
   return flattened.merged.map((entry) => entry.key).filter((key) => later.has(key));
 }
 
+/** `shown` decides whether the update is raised, `raw` is what templates read. */
+async function branchOf(
+  shown: Config,
+  raw: Config,
+  rangeStrategy: string | undefined,
+  notes: string[],
+): Promise<SimulatedBranch | undefined> {
+  if (shown.enabled === false || shown.skipReason !== undefined) {
+    return undefined;
+  }
+  const { currentValue, newValue } = raw;
+  const lockfileOnly =
+    rangeStrategy === "update-lockfile" && isString(newValue) && currentValue === newValue;
+  try {
+    return await simulateBranch(raw, lockfileOnly);
+  } catch (err) {
+    notes.push(`no branch name: a real Renovate run would throw here (${errorMessage(err)})`);
+    return undefined;
+  }
+}
+
+/** The options of the config that the alert's `force` replaced. */
+function replacedOptions(
+  ordinary: Config,
+  { config, force, defaults }: { config: Config; force: Config; defaults: Config },
+): string[] {
+  return Object.keys(force).filter(
+    (key) =>
+      !isNullOrUndefined(ordinary[key]) &&
+      !jsonEqual(ordinary[key], defaults[key]) &&
+      !jsonEqual(ordinary[key], config[key]),
+  );
+}
+
+/** Upstream `applyVulnerabilityConcurrentLimits`. */
+function applyAlertLimits(config: Config, shown: Config): void {
+  const alerts = config.vulnerabilityAlerts;
+  if (config.isVulnerabilityAlert !== true || !isPlainObject(alerts)) {
+    return;
+  }
+  for (const key of ["prConcurrentLimit", "branchConcurrentLimit"]) {
+    if (alerts[key] !== undefined) {
+      config[key] = alerts[key];
+      shown[key] = alerts[key];
+    }
+  }
+}
+
+function withRule(config: Config, rule: Config): Config {
+  const rules: unknown[] = Array.isArray(config.packageRules) ? config.packageRules : [];
+  return { ...config, packageRules: [...rules, rule] };
+}
+
+/** Names the synthetic rule and says what it did to the user's options. */
+function describeAlert(row: RuleEvaluation | undefined, replaced: readonly string[]): string[] {
+  if (!row) {
+    return [];
+  }
+  row.synthetic = true;
+  row.notes.push(
+    "not in your config: Renovate builds this rule from the vulnerability alert, and its `force` holds `vulnerabilityAlerts`",
+  );
+  if (row.verdict !== "matched") {
+    return [
+      `the rule Renovate builds from the alert (packageRules[${row.index}]) does not match this update, ` +
+        "so it stays an ordinary update",
+    ];
+  }
+  return [
+    `simulated as a security update: packageRules[${row.index}] is the rule Renovate builds from the alert, not one of yours. ` +
+      (replaced.length > 0
+        ? `Its \`force\`, which is \`vulnerabilityAlerts\`, replaced ${codeList(replaced)}; to change them for ` +
+          "security updates, set them in `vulnerabilityAlerts`"
+        : "It replaced none of the options your config sets"),
+    "which version Renovate would select for the fix was not simulated; the update is taken as given",
+  ];
+}
+
 async function execute(input: SimulationInput): Promise<SimulationResult> {
   if (MATCHER_TABLE.length !== packageRuleMatchers.length) {
     throw new Error(
       `Renovate ships ${packageRuleMatchers.length} package-rule matchers but the simulator knows ${MATCHER_TABLE.length}`,
     );
   }
+  const { vulnerability, ...ordinaryDep } = input.dep;
+  const ordinary =
+    vulnerability && input.dep.updateType !== "lockFileMaintenance"
+      ? await execute({ config: input.config, dep: ordinaryDep })
+      : undefined;
   try {
     memCache.init();
     GlobalConfig.set({} as Parameters<typeof GlobalConfig.set>[0]);
 
-    const { fields, notes } = buildDepFields(input.dep);
+    const maintenanceOnly =
+      input.dep.updateType === "lockFileMaintenance" ? maintenanceDescriptor(input.dep) : undefined;
+    const dep = maintenanceOnly?.dep ?? input.dep;
+    const { fields, notes } = buildDepFields(dep);
+    notes.push(...(maintenanceOnly?.notes ?? []));
     const updateType = isString(fields.updateType) ? fields.updateType : undefined;
     // `flattenUpdates` sets `isMajor` and the like before the rules run.
     const depFields: Config = updateType
       ? { ...fields, [`is${updateType.charAt(0).toUpperCase()}${updateType.slice(1)}`]: true }
       : fields;
-    // Upstream builds PackageRuleInputConfig by layering the update's fields
-    // over the effective config, and every `mergeChildConfig` puts `force` on top.
-    const inputConfig: Config = {
-      ...input.config,
-      ...depFields,
-      ...(isPlainObject(input.config.force) ? input.config.force : {}),
-    };
+    const alert =
+      vulnerability && ordinary ? alertRule(input.config, depFields, vulnerability) : undefined;
+    notes.push(...(alert?.notes ?? []));
+    const authored = alert?.rule ? withRule(input.config, alert.rule) : input.config;
+    const base = baseConfig(authored, depFields);
+    const inputConfig = base.config;
+    const defaults = baseConfig(getDefaultConfig() as Config, depFields).config;
+    notes.push(...base.notes);
 
     const errors: ValidationMessage[] = [];
     const warnings: ValidationMessage[] = [];
@@ -1152,8 +1353,8 @@ async function execute(input: SimulationInput): Promise<SimulationResult> {
     const trace = new MergeTrace(inputConfig);
     const isMaintenance = updateType === "lockFileMaintenance";
     const { config, first, rules, flattened } = await (isMaintenance
-      ? runLockFileMaintenance(inputConfig, trace)
-      : runUpdate(inputConfig, trace));
+      ? runLockFileMaintenance(inputConfig, defaults, trace)
+      : runUpdate(inputConfig, defaults, trace));
 
     if (rules.some((rule) => rule.verdict === "not-simulated")) {
       notes.push(
@@ -1180,13 +1381,37 @@ async function execute(input: SimulationInput): Promise<SimulationResult> {
       );
     }
 
+    for (const key of MANAGER_SCOPED_OPTIONS) {
+      if (key in config || key in inputConfig) {
+        config[key] = inputConfig[key];
+      }
+    }
+    const block = updateType === undefined ? undefined : flattened.blocks[updateType];
+    notes.push(...discardedNote(block ?? {}, `the \`${String(updateType)}\` block`));
+
     const finalDependencyConfig = { ...trace.shown };
-    for (const [key, value] of Object.entries(depFields)) {
+    // Patterns of the manager, not a setting of this update.
+    delete finalDependencyConfig.managerFilePatterns;
+    for (const [key, value] of Object.entries(base.synthetic)) {
       if (key in finalDependencyConfig && jsonEqual(finalDependencyConfig[key], value)) {
         delete finalDependencyConfig[key];
       }
     }
-    const maintenance = input.config.lockFileMaintenance;
+    if (isString(depFields.manager) && inputConfig.enabled === false) {
+      finalDependencyConfig.enabled = false;
+      notes.push(
+        `\`enabled\` is false for the ${depFields.manager} manager before the rules run, so Renovate does not ` +
+          "extract its files, and no rule can enable an update of it",
+      );
+    }
+    if (alert?.rule && ordinary) {
+      const force = isPlainObject(alert.rule.force) ? alert.rule.force : {};
+      const row = rules[ruleCount(input.config)];
+      const replaced = replacedOptions(ordinary.finalDependencyConfig, { config, force, defaults });
+      applyAlertLimits(config, finalDependencyConfig);
+      notes.push(...describeAlert(row, replaced));
+    }
+    const maintenance = inputConfig.lockFileMaintenance;
     if (isMaintenance && isPlainObject(maintenance) && !maintenance.enabled) {
       finalDependencyConfig.enabled = false;
       notes.push(
@@ -1195,20 +1420,38 @@ async function execute(input: SimulationInput): Promise<SimulationResult> {
       );
     }
 
-    notes.push(...effectNotes(finalDependencyConfig, input.dep, trace.steps));
-    const strategy = effectiveRangeStrategy(finalDependencyConfig, input.dep, trace.steps);
+    notes.push(...effectNotes(finalDependencyConfig, dep, trace.steps));
+    const strategy = effectiveRangeStrategy(finalDependencyConfig, dep);
+    const branch = await branchOf(finalDependencyConfig, config, strategy?.effective, notes);
+    if (branch && dep.pending) {
+      const filter = config.internalChecksFilter ?? "strict";
+      const noAge = config.isVulnerabilityAlert === true && !config.minimumReleaseAge;
+      branch.pending = filter === "strict" && !noAge;
+      notes.push(
+        noAge
+          ? "`pending` ignored: `minimumReleaseAge` is unset for this security update, so nothing holds it back"
+          : branch.pending
+            ? "the update is pending: Renovate does not create its branch until minimumReleaseAge has passed, " +
+              "unless the branch also holds an update that is not pending"
+            : `\`internalChecksFilter\` is \`${String(filter)}\`, so Renovate creates the branch although the update is pending`,
+      );
+    }
 
     return {
       rules,
       // Descriptive, and deliberately computed here rather than per row: the
       // views that would show it are the views that filter those rows away.
-      missingInputs: summarizeMissingInputs(rules),
+      missingInputs: summarizeMissingInputs(
+        isMaintenance ? rules.filter((rule) => !readsDependency(rule)) : rules,
+      ),
       evaluationErrors: summarizeEvaluationErrors(rules),
       rawFinalConfig: config,
       finalDependencyConfig,
       flattened,
+      layers: base.layers,
       mergeSteps: trace.steps,
       ...(strategy ? { effectiveRangeStrategy: strategy } : {}),
+      ...(branch ? { branch } : {}),
       errors,
       warnings,
       notes,

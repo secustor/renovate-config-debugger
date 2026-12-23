@@ -85,7 +85,7 @@ const NAMED_KEY_LIMIT = 5;
 
 /**
  * What the config set for this update beyond the options the sentence has a
- * clause for. A key only Renovate's own default block changed is left out.
+ * clause for. A key only one of Renovate's own default blocks changed is left out.
  */
 function otherSettings(
   sim: SimulationResult,
@@ -94,15 +94,30 @@ function otherSettings(
 ): { subject: string; verb: string; list: string } | undefined {
   const { updateType, authoredBlocks } = sim.flattened;
   const authored = updateType !== undefined && authoredBlocks.includes(updateType);
-  const steps = sim.mergeSteps.filter((step) => step.kind === "rule" || authored);
+  const manager = sim.layers.find((layer) => layer.source === "manager");
+  const steps = [
+    {
+      kind: "manager" as const,
+      merged: manager?.merged.filter(({ key }) => manager.authored.includes(key)) ?? [],
+    },
+    ...sim.mergeSteps.filter((step) => step.kind === "rule" || authored),
+  ];
+  // The rule Renovate builds from a vulnerability alert is not the user's.
+  const alert = sim.rules.find((rule) => rule.synthetic)?.merged ?? [];
+  const alertKeys = new Set(alert.map(({ key }) => key));
   const before = new Map<string, unknown>();
-  let byRule = false;
+  const kinds = new Set<string>();
   for (const step of steps) {
     for (const entry of step.merged) {
-      if (!changed.has(entry.key) || covered.has(entry.key) || UNNAMED_KEYS.has(entry.key)) {
+      if (
+        !changed.has(entry.key) ||
+        covered.has(entry.key) ||
+        alertKeys.has(entry.key) ||
+        UNNAMED_KEYS.has(entry.key)
+      ) {
         continue;
       }
-      byRule ||= step.kind === "rule";
+      kinds.add(step.kind);
       if (!before.has(entry.key)) {
         before.set(entry.key, entry.before);
       }
@@ -117,9 +132,12 @@ function otherSettings(
       : key,
   );
   const more = names.length - NAMED_KEY_LIMIT;
+  const byRule = kinds.has("rule");
+  const block = kinds.has("manager") ? manager?.name : updateType;
+  const mixed = kinds.has("manager") && kinds.size > 1;
   return {
-    subject: byRule ? "Your matched rules" : `Your \`${updateType}\` block`,
-    verb: byRule ? "set" : "sets",
+    subject: mixed ? "Your config" : byRule ? "Your matched rules" : `Your \`${block}\` block`,
+    verb: byRule && !mixed ? "set" : "sets",
     list: names.slice(0, NAMED_KEY_LIMIT).join(", ") + (more > 0 ? ` and ${more} more` : ""),
   };
 }
@@ -156,7 +174,8 @@ export function buildVerdictSegments(
   ruleAttribution: RuleAttribution[] | null | undefined,
 ): VerdictSegment[] {
   const c = sim.finalDependencyConfig;
-  const subject = `This ${updateType ? `${updateType} ` : ""}update`;
+  const security = c.isVulnerabilityAlert === true ? "security " : "";
+  const subject = `This ${security}${updateType ? `${updateType} ` : ""}update`;
   const changed = new Set(changedKeys);
   const positives: string[] = [];
   const negatives: string[] = [];
@@ -214,7 +233,10 @@ export function buildVerdictSegments(
     covered.add("autoApprove");
     positives.push("get auto-approval");
   }
-  if (isNonEmptyString(c.groupName)) {
+  if (isNonEmptyString(c.groupName) && sim.flattened.updateType === "replacement") {
+    covered.add("groupName");
+    negatives.push(`be grouped as "${c.groupName}" (Renovate ignores groupName for a replacement)`);
+  } else if (isNonEmptyString(c.groupName)) {
     covered.add("groupName");
     positives.push(`be grouped as "${c.groupName}"`);
   }

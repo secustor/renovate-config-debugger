@@ -41,7 +41,7 @@ export default defineConfig({
         logLevel: "error",
         test: {
           name: "cli",
-          include: ["src/**/*.test.ts", "test/*.test.ts"],
+          include: ["src/**/*.test.ts", "scripts/**/*.test.ts", "test/*.test.ts"],
           environment: "node",
           // the first test to resolve a large internal preset pays the lazy
           // transform+import of renovate's preset data modules

@@ -112,19 +112,23 @@ The rest belong to one command each.
 | `run`        | `--select <a,b,…>`           | `status\|errors\|warnings\|final\|events\|tree\|layers\|platform\|all`  |
 |              | `--keys <a,b,…>`             | only these options of `--select final`                                  |
 |              | `--config-scope <which>`     | `full` (default) \| `package-rules`                                     |
-| `docs`       | `--search`                   | list options whose name matches                                         |
+| `docs`       | `--search`                   | list options whose name, description or documentation matches           |
+|              | `--datasource`               | what a datasource delivers: timestamps, registries, alert coverage      |
+|              | `--full`                     | the whole documentation text (cut after 4000 characters otherwise)      |
 | `extract`    | `--manager <name>`           | force this manager — the only door for a pattern-less manager           |
 
 ### What `docs` answers
 
-Renovate's own option table for the pinned version, projected — nothing here is
-restated prose. Besides type, default, allowed values and deprecation:
+The text of Renovate's official documentation, then Renovate's own option table,
+both for the pinned version. An option without a text there says so. Besides
+type, default, allowed values and deprecation, the table gives:
 
 | line          | says                                                                           |
 | ------------- | ------------------------------------------------------------------------------ |
 | `placement`   | where the option may appear — including `no restriction`, which is a statement |
 | `container`   | the options RESTRICTED to it; any unrestricted option may appear there too     |
-| `patterns`    | values are matched as globs, or regexes when written `/…/`; `!` negates        |
+| `patterns`    | how entries are matched: globs or `/…/` regexes, or the option's own rule      |
+| `runtime`     | a hand-checked runtime fact the option's description leaves out                |
 | `templating`  | the value may carry `{{…}}` template expressions                               |
 | `stage`       | Renovate drops the option once the run passes this stage                       |
 | `mergeable`   | preset and repo values merge rather than replace                               |
@@ -139,6 +143,30 @@ Renovate ships no per-option version history — no `since`, no changelog in the
 package — so neither `rcd docs` nor `get_option_docs` can tell you when an
 option appeared or last changed. They answer only for the version pinned, which
 every header names.
+
+`rcd docs java-version --datasource` (`get_datasource_facts` over MCP) says what a
+datasource can deliver: release timestamps, `sourceUrl`, default registries,
+versioning, digests, and whether OSV or GitHub alerts cover it. `simulate` adds a
+note where a config relies on something the datasource cannot give, such as
+`minimumReleaseAge` without timestamps.
+
+The documentation text (from the renovate git tag of the pinned version) and the
+datasource facts are committed under `src/data/`. After changing the pin by hand,
+run `pnpm --filter @renovate-config-debugger/engine generate:registries`;
+the build fails when they are for another version.
+
+`simulate`, `compare` and `group` repeat the `runtime` fact under `runtimeNotes` for each
+such option the config moved off its default.
+
+With a global config (`--global-config`, or `run_config`'s `globalConfig`), a
+`postUpgradeTasks` command that no `allowedCommands` entry matches is reported
+as a warning (on stderr, or in `run_config`'s `notes`). Commands containing a
+template are not checked.
+
+A datasource name that does not exist in `datasourceTemplate`,
+`overrideDatasource` or `matchDatasources` is reported the same way, with the
+closest real name; Renovate's own validation accepts it. `simulate` does the same
+for the dependency's `datasource`.
 
 ### Narrowing a config answer
 
@@ -387,30 +415,57 @@ inputs' validity, so a proven "no behavioral change" over a config that
 actually reach its `minimumGroupSize`" is not a question it can answer. `group`
 takes SEVERAL updates — `--dep` repeatedly, or `--deps-file` with a JSON array
 of the same objects — runs the same evaluation for each, and tallies them by
-the `groupName` their matching rules produced:
+the branch Renovate would put them in, because one branch is one PR:
 
 ```console
 $ rcd group renovate.json \
-    --dep '{"depName":"react","updateType":"minor"}' \
-    --dep '{"depName":"react-dom","updateType":"minor"}' \
-    --dep '{"depName":"lodash","updateType":"patch"}'
+    --dep '{"depName":"react","currentValue":"19.0.0","newValue":"19.1.0"}' \
+    --dep '{"depName":"react-dom","currentValue":"19.0.0","newValue":"19.1.0"}' \
+    --dep '{"depName":"lodash","currentValue":"4.17.20","newValue":"4.17.21"}'
 1 group over 3 simulated updates (1 update ungrouped).
 
   "react monorepo" would WAIT: 2 updates of the 3 its minimumGroupSize requires.
+    branch renovate/react-monorepo
       react (minor)
       react-dom (minor)
 
   Ungrouped — each update gets its own PR:
-      lodash (patch)
+      lodash (patch) → renovate/lodash-4.x
 ```
 
-Two honesty caveats travel on every answer. The tally is over the updates YOU
+One `groupName` can give several branches: major updates get their own
+(`separateMajorMinor`), a replacement ignores `groupName`, and lock file
+maintenance never shares the default group branch. The first line then starts
+with that fact, and `splits` in the JSON lists the branches and the reasons.
+Each branch has its own `minimumGroupSize` count.
+
+Set `newValue` on every update, or `newMajor`/`newMinor` where it is a range
+such as `>=1 <3`: branch names contain the new version, and the answer names the
+updates that lack it. `notRaised` lists the updates the config turns off.
+
+To ask whether updates wait for each other, mark the one that
+`minimumReleaseAge` still holds back with `"pending":true`. Renovate leaves
+pending updates out of the branch and out of the count, unless every update of
+the branch is pending: then it creates no branch. This assumes
+`internalChecksFilter: strict`, the default.
+
+```console
+$ rcd group renovate.json \
+    --dep '{"depName":"ruby","currentValue":"3.3.0","newValue":"3.4.0","pending":true}' \
+    --dep '{"depName":"ruby-version","currentValue":"3.3.0","newValue":"3.4.0"}'
+1 group over 2 simulated updates.
+
+  "ruby" would open with ruby-version only; ruby is pending under minimumReleaseAge. Set minimumGroupSize: 2 to wait.
+```
+
+Give an update a `vulnerability` (see below) to count it as a security update:
+Renovate takes it out of its group.
+
+One caveat travels on every answer. The tally is over the updates YOU
 supplied — Renovate evaluates `minimumGroupSize` against the repository's real
 pending updates at run time, so "would wait" here means "these updates alone
-don't reach it", never "this group can never form". And membership is by
-`groupName` as the rules resolved it: branch splitting (`separateMajorMinor`,
-custom `branchName` templates) is not modeled. The MCP `simulate_group` tool is
-the same answer over a held run.
+don't reach it", never "this group can never form". The MCP `simulate_group`
+tool is the same answer over a held run.
 
 ### Version answers: `rcd versions`
 
@@ -461,6 +516,25 @@ keys, comments and trailing commas are fine — while a `--deps-file` batch is
 parsed as strict JSON. The entries themselves are finished identically either
 way, `updateType` derivation included.
 
+### Security updates
+
+Add `vulnerability` to an update in `simulate`, `compare` or `group` to see what
+your rules do to it when it fixes a known vulnerability:
+
+```console
+$ rcd simulate renovate.json --dep '{"depName":"lodash","manager":"npm","datasource":"npm",
+    "currentValue":"4.17.20","newValue":"4.17.21",
+    "vulnerability":{"fixedVersion":"4.17.21","source":"osv"}}'
+```
+
+`source` is `osv` for Renovate's own lookup (`osvVulnerabilityAlerts`) and
+`github` for a Dependabot alert. The simulator appends the rule Renovate builds
+from the alert, marked `synthetic` in the JSON, and the notes list the options
+of your config that `vulnerabilityAlerts` replaced. When Renovate would build no
+rule, for example because the datasource has no advisories, a note gives the
+reason and the update is simulated as an ordinary one. Which version Renovate
+selects for the fix is not simulated.
+
 ### Reading the `simulate` and `compare` output
 
 On a `config:best-practices` run the rule list runs to several hundred, so BOTH
@@ -490,6 +564,12 @@ verdict card renders, so a terminal and a screenshot cannot disagree about what
 a config does; `verdict.changedKeys` are the options the rules changed, and
 `verdict.caveat` appears when one of YOUR rules failed only because `--dep` left
 a field unset.
+
+Before the first rule runs, the manager's block (`"npm": {"automerge": true}`)
+and Renovate's defaults for that manager and datasource are merged, in that
+order, as Renovate does it. `packageRules` inside a manager block come after all
+other rules. A note names what your block set, so give `--dep` a `manager` and a
+`datasource`: without them these layers are missing from the answer.
 
 `flattened` says what the update-type flattening did. `blocks` are the
 `major`/`minor`/`patch`/`pin`/`digest`/`lockFileMaintenance`/`replacement`
@@ -590,9 +670,11 @@ Both are Node's own variables. Answers are the same with or without the cache.
 `rcd mcp` speaks MCP over stdio — the same answers as the subcommands, better
 economics for a session. It takes no arguments and writes nothing but the
 protocol to stdout, so point any MCP-capable client at it as a stdio server.
-`extract` is `extract_deps` there: the one tool besides `get_option_docs` that
-takes no `runId` — a filename plus the file's contents in, the dependencies
+`extract` is `extract_deps` there: like `get_option_docs` and
+`get_datasource_facts` it takes no `runId` — a filename plus the file's contents in, the dependencies
 Renovate would extract out, shaped to feed straight into `simulate`.
+`explain_message` has no subcommand: it explains a validator message, or a known
+line from Renovate's runtime log.
 It speaks the 2026-07-28 protocol and the legacy 2025-era `initialize`
 handshake, chosen per connection.
 

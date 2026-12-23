@@ -167,6 +167,19 @@ declare module "renovate/dist/util/package-rules/matchers.js" {
   export default matchers;
 }
 
+declare module "renovate/dist/config/index.js" {
+  export function applyDatasourceDefaultConfig(config: RenovateConfig): RenovateConfig;
+  export function getManagerConfig(config: RenovateConfig, manager: string): RenovateConfig;
+}
+
+declare module "renovate/dist/config/modules-data.js" {
+  export function getManagerNames(): string[];
+}
+
+declare module "renovate/dist/modules/datasource/common.js" {
+  export function getDefaultVersioning(datasource: string): string;
+}
+
 declare module "renovate/dist/util/package-rules/index.js" {
   export function applyPackageRules(
     inputConfig: RenovateConfig,
@@ -238,7 +251,18 @@ declare module "renovate/dist/modules/manager/swift/range.js" {
   export function getRangeStrategy(config: RenovateConfig): string;
 }
 
+declare module "renovate/dist/util/url.js" {
+  export function parseUrl(url: string | undefined | null): URL | null;
+  export function withoutUrlCredentials(text: string): string;
+}
+
+declare module "renovate/dist/workers/repository/updates/branch-name.js" {
+  /** Writes `branchName`, `groupName` and `groupSlug` onto its argument. */
+  export function generateBranchName(update: Record<string, unknown>): void;
+}
+
 declare module "renovate/dist/workers/repository/updates/flatten.js" {
+  export function sanitizeDepName(depName: string): string;
   export function flattenUpdates(
     config: RenovateConfig,
     packageFiles: Record<string, Record<string, unknown>[]>,
@@ -571,4 +595,30 @@ declare module "renovate/renovate-schema.json" {
 // it from this package).
 declare module "@containerbase/base/tools.json" {
   export const tools: Record<string, { parent?: string; minVersion?: string; type?: string }>;
+}
+
+// Test-only: the code that builds the rules `simulate-vulnerability.ts` copies.
+declare module "renovate/dist/util/vulnerability/ecosystem.js" {
+  export const datasourceToOsvEcosystem: Record<string, string>;
+  export const githubEcosystemToDatasource: Record<string, string[]>;
+}
+
+declare module "renovate/dist/modules/platform/index.js" {
+  export function setPlatformApi(name: string): void;
+}
+
+declare module "renovate/dist/workers/repository/init/vulnerability.js" {
+  export function detectVulnerabilityAlerts(
+    config: Record<string, unknown>,
+  ): Promise<Record<string, unknown>>;
+}
+
+declare module "renovate/dist/workers/repository/process/vulnerabilities.js" {
+  export class Vulnerabilities {
+    constructor(osvOffline: unknown);
+    appendVulnerabilityPackageRules(
+      config: Record<string, unknown>,
+      packageFiles: Record<string, unknown>,
+    ): Promise<void>;
+  }
 }

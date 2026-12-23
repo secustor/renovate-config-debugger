@@ -19,7 +19,11 @@ import {
   parseKeys,
   type WithheldKey,
 } from "../projections/config-view";
-import { parseCompareDetail, type ProjectedComparison } from "../projections/simulate";
+import {
+  parseCompareDetail,
+  type ProjectedComparison,
+  runtimeNoteLines,
+} from "../projections/simulate";
 import { askCompare } from "../questions/compare";
 import { askSimulation } from "../questions/simulate";
 
@@ -205,7 +209,7 @@ export const compareCommand: Command = {
       dep: depB,
       transport: "cli",
     });
-    const { comparison, sideNotes, notes } = askCompare({
+    const { comparison, sideNotes, notes, runtimeNotes } = askCompare({
       simA,
       simB,
       twoConfigs: Boolean(fileB),
@@ -243,6 +247,7 @@ export const compareCommand: Command = {
           evaluationErrors: simB.evaluationErrors,
         },
         ...comparison,
+        ...(runtimeNotes ? { runtimeNotes } : {}),
         // ONE notes array (roadmap 073): the per-side pointers and the
         // detail-level pointer read the same way, so they live in one place.
         ...(notes.length > 0 ? { notes } : {}),
@@ -263,6 +268,7 @@ export const compareCommand: Command = {
           : []),
         ...withheldLines(comparison),
         ...identityLines(comparison),
+        ...runtimeNoteLines(runtimeNotes),
         ...(refusal ? ["", refusal] : []),
       ]);
     }

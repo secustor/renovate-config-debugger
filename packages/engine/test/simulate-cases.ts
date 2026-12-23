@@ -158,4 +158,79 @@ export const SIMULATE_CASES: SimulateCase[] = [
     dep: major,
     expected: { prPriority: 9 },
   },
+  {
+    name: "the manager block is merged before the rules",
+    config: { automerge: false, npm: { automerge: true, labels: ["npm"] } },
+    dep: npmDep,
+    expected: { automerge: true, labels: ["npm"] },
+  },
+  {
+    name: "a rule wins over the manager block, and sees what it set",
+    config: {
+      npm: { automerge: true, groupName: "npm" },
+      packageRules: [{ matchJsonata: ["groupName = 'npm'"], automerge: false }],
+    },
+    dep: npmDep,
+    expected: { automerge: false, groupName: "npm" },
+  },
+  {
+    name: "an update-type block inside the manager block",
+    config: { npm: { major: { labels: ["breaking"] } }, major: { automerge: true } },
+    dep: major,
+    expected: { labels: ["breaking"], automerge: true },
+  },
+  {
+    name: "packageRules of the manager block come after all other rules",
+    config: {
+      npm: { packageRules: [{ matchPackageNames: ["lodash"], groupName: "from block" }] },
+      packageRules: [{ matchPackageNames: ["lodash"], groupName: "from rules" }],
+    },
+    dep: npmDep,
+    expected: { groupName: "from block" },
+  },
+  {
+    name: "matchCategories sees the manager's categories",
+    config: { packageRules: [{ matchCategories: ["js"], labels: ["frontend"] }] },
+    dep: npmDep,
+    expected: { labels: ["frontend"] },
+  },
+  {
+    name: "the datasource's defaults win over the config",
+    config: { commitMessageTopic: "mine", pin: { groupName: "mine" } },
+    dep: {
+      manager: "dockerfile",
+      datasource: "docker",
+      packageName: "node",
+      packageFile: "docker/web/Dockerfile",
+      updateType: "pin",
+    },
+    expected: {
+      commitMessageTopic: "{{{depName}}} Docker tag",
+      groupName: "Docker digests",
+      parentDir: "web",
+      packageFileDir: "docker/web",
+    },
+  },
+  {
+    name: "options for the whole lock file keep the manager's value",
+    config: {
+      minimumReleaseAgePackageManager: null,
+      npm: { minimumReleaseAgePackageManager: "3 days" },
+      patch: { minimumReleaseAgePackageManagerSync: true },
+      minimumReleaseAgePackageManagerSync: false,
+      packageRules: [
+        {
+          matchPackageNames: ["lodash"],
+          minimumReleaseAgePackageManager: "9 days",
+          automerge: true,
+        },
+      ],
+    },
+    dep: npmDep,
+    expected: {
+      minimumReleaseAgePackageManager: "3 days",
+      minimumReleaseAgePackageManagerSync: false,
+      automerge: true,
+    },
+  },
 ];

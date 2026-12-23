@@ -167,6 +167,7 @@ export function renovateShims(): Plugin {
           },
           include: [
             "@breejs/later",
+            "clean-git-ref",
             "croner",
             "cronstrue",
             "handlebars",
@@ -180,6 +181,7 @@ export function renovateShims(): Plugin {
             "semver",
             "semver-stable",
             "semver-utils",
+            "slugify",
             "yaml",
             // Pure-CJS deps of the lazy manager-extraction graphs (roadmap
             // 087). Only prebundling gives them ESM interop in dev: renovate

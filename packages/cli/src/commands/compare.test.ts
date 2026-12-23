@@ -481,3 +481,16 @@ test("compare says that a changed option acts in a stage it did not simulate", a
   );
   expect(run.payload.notes).toContain("effective rangeStrategy: A=update-lockfile, B=replace");
 });
+
+test("says when the two sides land in different branches", async () => {
+  const run = await runJson<{ notes: string[] }>([
+    "compare",
+    fixture("clean.json"),
+    fixture("group-everything.json"),
+    "--dep",
+    '{"depName":"react","currentValue":"18.0.0","newValue":"18.1.0"}',
+    "--format",
+    "json",
+  ]);
+  expect(run.payload.notes).toContain("branch: A=renovate/react-18.x, B=renovate/all");
+});

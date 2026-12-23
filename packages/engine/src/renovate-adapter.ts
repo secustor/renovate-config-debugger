@@ -27,6 +27,10 @@ export {
   groups as internalPresetGroups,
 } from "renovate/dist/config/presets/internal/index.js";
 export { mergeChildConfig } from "renovate/dist/config/utils.js";
+// Both read `config/modules.generated.json.js`, a table that validation.js
+// already bundles, so they do not pull in a manager or datasource.
+export { applyDatasourceDefaultConfig, getManagerConfig } from "renovate/dist/config/index.js";
+export { getManagerNames } from "renovate/dist/config/modules-data.js";
 export { getConfig as getDefaultConfig } from "renovate/dist/config/defaults.js";
 export { GlobalConfig } from "renovate/dist/config/global.js";
 export { InheritConfig } from "renovate/dist/config/inherit.js";
@@ -46,6 +50,10 @@ export {
   compile as compileTemplate,
   exposedConfigOptions as templateConfigOptions,
 } from "renovate/dist/util/template/index.js";
+// Renovate's own branch name code. It is imported from here because the module
+// that calls it upstream, `updates/flatten.js`, imports every manager.
+export { generateBranchName } from "renovate/dist/workers/repository/updates/branch-name.js";
+export { parseUrl, withoutUrlCredentials } from "renovate/dist/util/url.js";
 export * as memCache from "renovate/dist/util/cache/memory/index.js";
 // The simulator's updateType derivation (roadmap 015) needs a versioning
 // scheme's compare functions plus upstream's own major/minor/patch bucketing

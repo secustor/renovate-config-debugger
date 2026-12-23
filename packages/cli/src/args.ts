@@ -100,7 +100,15 @@ export const OPTIONS = {
     flags: "--candidates <a,b,…>",
     description: "the versions to check, as the registry spells them",
   },
-  search: { flags: "--search", description: "list options whose name matches" },
+  search: {
+    flags: "--search",
+    description: "list options whose name, description or documentation matches",
+  },
+  datasource: {
+    flags: "--datasource",
+    description: "read the name as a datasource: timestamps, registries, alert coverage",
+  },
+  full: { flags: "--full", description: "the option's whole documentation text, uncut" },
   verdict: {
     flags: "--verdict <which>",
     description:
