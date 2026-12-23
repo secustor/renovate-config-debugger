@@ -91,10 +91,9 @@ jobs:
       - name: Bundle parity (engine shimmed snapshots vs. the bundle)
         run: pnpm --filter @renovate-config-debugger/cli test:bundle
 
-      - name: Critical-path entry-set sizes (roadmap 031)
-        # Prints the gzip size of everything fetched before first paint (the
-        # entry script + its modulepreload graph + the stylesheet), so a chunk
-        # sliding back into the entry set is visible next to the build.
+      - name: Download size budgets (roadmap 031)
+        # Fails when the entry set (everything fetched before first paint) or
+        # the engine download outgrows its budget; the budgets live in the script.
         run: node packages/app/scripts/report-entry-size.mjs
 
       # Roadmap 088: dist/build-manifest.json — the sha256 of every served
