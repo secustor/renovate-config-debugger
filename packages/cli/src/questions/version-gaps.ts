@@ -146,6 +146,16 @@ function described(kind: AvailabilityKind, name: string): string {
     : `value \`${value}\` of \`${option ?? ""}\``;
 }
 
+/** `=*`: the versions in which the value's option took values the table cannot list. */
+function openRange(
+  table: VersionAvailabilityFile,
+  kind: AvailabilityKind,
+  name: string,
+): string | undefined {
+  const key = `${name.split("=")[0] ?? ""}=*`;
+  return kind === "values" && Object.hasOwn(table.values, key) ? table.values[key] : undefined;
+}
+
 /** The versions that have the name, when `version` is not one of them. */
 function missingRange(
   table: VersionAvailabilityFile,
@@ -153,10 +163,8 @@ function missingRange(
   name: string,
   version: string,
 ): string | undefined {
-  const rangeOf = (key: string) => (Object.hasOwn(table[kind], key) ? table[kind][key] : undefined);
-  const range = rangeOf(name);
-  // `=*`: at that version the option took values the table cannot list.
-  const open = kind === "values" ? rangeOf(`${name.split("=")[0] ?? ""}=*`) : undefined;
+  const range = Object.hasOwn(table[kind], name) ? table[kind][name] : undefined;
+  const open = openRange(table, kind, name);
   return range === undefined ||
     inRange(version, range) ||
     (open !== undefined && inRange(version, open))
@@ -202,9 +210,14 @@ export async function askVersionGaps(
         const renamed =
           range !== undefined && wasRemoved(range, targetVersion) && !kept[kind].has(name);
         if (range !== undefined && !renamed) {
+          const open = openRange(table, kind, name);
           gaps.add(
             `${described(kind, name)} (${where}) does not exist in Renovate ${targetVersion}; ` +
-              `it exists in ${range}`,
+              `it exists in ${range}` +
+              (open === undefined
+                ? ""
+                : `. Renovate ${open} did not check this option's values, so the value may have ` +
+                  "worked there"),
           );
         }
       }
