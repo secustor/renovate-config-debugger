@@ -430,6 +430,8 @@ $ rcd group renovate.json \
 
   "react monorepo" would WAIT: 2 updates of the 3 its minimumGroupSize requires.
     branch renovate/react-monorepo
+    PR title (semantic commits disabled): Update react monorepo to v19.1.0
+    PR title (semantic commits enabled): chore(deps): update react monorepo to v19.1.0
       react (minor)
       react-dom (minor)
 
@@ -470,6 +472,34 @@ supplied — Renovate evaluates `minimumGroupSize` against the repository's real
 pending updates at run time, so "would wait" here means "these updates alone
 don't reach it", never "this group can never form". The MCP `simulate_group`
 tool is the same answer over a held run.
+
+### Commit message and PR title
+
+`simulate` ends with the title Renovate would give the PR, and `group` prints
+one per branch. The JSON has them as `rendered`:
+
+```console
+$ rcd simulate renovate.json --dep '{"depName":"react","manager":"npm","datasource":"npm",
+    "currentValue":"^18.0.0","newValue":"^19.0.0"}'
+...
+Branch: renovate/react-19.x.
+PR title (semantic commits disabled): Update dependency react to v19
+PR title (semantic commits enabled): chore(deps): update dependency react to v19
+```
+
+- `titles` has one entry, or two when `semanticCommits` is `auto`: Renovate then
+  decides from the commits of the repository, which `rcd` does not see.
+- `prTable` is the table of updates in the PR body, without the links Renovate
+  adds to package names. A `Type` column needs `depType`.
+- A value that only a lookup knows is shown as `{newVersion}` or similar, and
+  `missing` names the ones the titles read. Set the field in `--dep`.
+- `notRendered` says why there is no text, for example because `newValue` is unset.
+
+`replacement` is the name and value the `replacement*` options give the
+dependency, or the reason there is none (`skipped`, `error`). Give the update
+`"updateType":"replacement"` to see the title of that PR. A replacement that
+comes from the registry needs `newName` and `newValue`. Whether the manager can
+write the new name into the file is not checked.
 
 ### Version answers: `rcd versions`
 

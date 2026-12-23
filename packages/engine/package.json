@@ -11,6 +11,7 @@
     "./errors": "./src/errors.ts",
     "./json": "./src/json.ts",
     "./node-managers": "./src/node-managers.ts",
+    "./render-branch": "./src/render-branch.ts",
     "./schema": "./src/schema.ts",
     "./simulate-missing-inputs": "./src/simulate-missing-inputs.ts",
     "./text-scan": "./src/text-scan.ts",

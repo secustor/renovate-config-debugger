@@ -38,6 +38,7 @@ const NOT_YET_KNOWN: ReadonlySet<string> = new Set([
   "isBreaking",
   "isBump",
   "mergeConfidenceLevel",
+  "newName",
   "newValue",
   "sourceUrl",
   "updateType",

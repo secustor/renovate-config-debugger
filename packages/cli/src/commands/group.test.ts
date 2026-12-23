@@ -254,4 +254,17 @@ describe("group counts branches", () => {
     expect(run.payload.groups.map(({ size }) => size)).toEqual([1, 1]);
     expect(run.payload.ungrouped).toMatchObject([{ branchName: "renovate/c-replacement" }]);
   });
+
+  test("gives the PR title of a group", async () => {
+    const run = await runCli([
+      "group",
+      fixture("group-everything.json"),
+      "--dep",
+      '{"depName":"a","currentValue":"1.0.0","newValue":"1.1.0"}',
+      "--dep",
+      '{"depName":"b","currentValue":"1.0.0","newValue":"1.2.0"}',
+    ]);
+    expect(run.stdout).toContain("PR title (semantic commits disabled): Update all\n");
+    expect(run.stdout).toContain("PR title (semantic commits enabled): chore(deps): update all\n");
+  });
 });

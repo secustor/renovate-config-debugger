@@ -11,6 +11,10 @@ import type {
   ValidationMessage,
 } from "@renovate-config-debugger/engine";
 import { runtimeNotesFor } from "@renovate-config-debugger/engine";
+import type {
+  RenderOutcome,
+  ReplacementOutcome,
+} from "@renovate-config-debugger/engine/render-branch";
 import { parseChoice } from "../args";
 import {
   evaluationErrorsNote,
@@ -111,6 +115,9 @@ export interface SimulateProjection {
    * turned it off); the verdict itself is answered either way.
    */
   finalConfig?: Record<string, unknown> | undefined;
+  /** The commit message and PR title, when Renovate raises the update. */
+  rendered?: RenderOutcome | undefined;
+  replacement?: ReplacementOutcome | undefined;
 }
 
 /** `full` is the UNPROJECTED escape hatch, so the projection parameters do
@@ -208,6 +215,8 @@ export function simulationPayload(sim: SimulationResult, options: SimulateProjec
   // pointers about the answer, so they belong in the one notes array too.
   const viewNotes = view?.notes ?? [];
   const runtimeNotes = runtimeNotesFor(sim.finalDependencyConfig);
+  const { rendered, replacement } = options;
+  const texts = { ...(rendered ? { rendered } : {}), ...(replacement ? { replacement } : {}) };
   if (options.detail === "full") {
     const extraNotes = [
       ...viewNotes,
@@ -223,6 +232,7 @@ export function simulationPayload(sim: SimulationResult, options: SimulateProjec
       ...sim,
       rules: view ? rules : sim.rules,
       flattened,
+      ...texts,
       ...(runtimeNotes ? { runtimeNotes } : {}),
       ...(view ? ruleFilterPayload(view) : {}),
       ...(extraNotes.length > 0 ? { notes: [...sim.notes, ...extraNotes] } : {}),
@@ -254,6 +264,7 @@ export function simulationPayload(sim: SimulationResult, options: SimulateProjec
     configView: projected.view,
     ...(runtimeNotes ? { runtimeNotes } : {}),
     ...(sim.branch ? { branch: sim.branch } : {}),
+    ...texts,
     ...(sim.effectiveRangeStrategy ? { effectiveRangeStrategy: sim.effectiveRangeStrategy } : {}),
     // The simulator validates the MERGED array (`validateConfig("repo", {
     // packageRules })`), so a `packageRules[N]` here is a merged index — the

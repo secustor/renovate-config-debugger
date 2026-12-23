@@ -3,9 +3,11 @@ import type {
   SimulatedBranch,
   SimulationResult,
 } from "@renovate-config-debugger/engine";
+import type { RenderOutcome } from "@renovate-config-debugger/engine/render-branch";
 import { isNumber } from "@renovate-config-debugger/engine/is";
 import { plural } from "@renovate-config-debugger/app/headless";
 import type { RunTransport } from "../run-input";
+import { renderedLines } from "./render";
 
 /**
  * Roadmap 074: the group-level answer over SEVERAL simulated updates.
@@ -54,6 +56,8 @@ export interface GroupView {
   wouldForm: boolean;
   /** The claim in one citable sentence. */
   verdict: string;
+  /** The commit message and PR title of the branch. */
+  rendered?: RenderOutcome;
 }
 
 /** One `groupName` that did not put its updates in one branch. */
@@ -404,6 +408,7 @@ export function groupTallyLines(tally: GroupTally, gaps: readonly string[] = [])
       "",
       `  ${group.verdict}`,
       ...shown,
+      ...renderedLines(group.rendered).map((line) => `    ${line}`),
       ...group.members.map(memberLine),
       ...held.map((member) => `${memberLine(member)}, pending`),
     );

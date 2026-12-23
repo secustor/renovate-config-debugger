@@ -1,0 +1,10 @@
+{
+  "semanticCommits": "enabled",
+  "packageRules": [
+    {
+      "matchPackageNames": ["lodash"],
+      "replacementName": "lodash-es",
+      "replacementVersion": "4.17.21"
+    }
+  ]
+}

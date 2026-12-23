@@ -685,3 +685,40 @@ test("a vulnerability is simulated as a security update, and a bad one is refuse
   expect(bad.code).toBe(1);
   expect(bad.stderr).toContain("`vulnerability` must be");
 });
+
+test("the PR title and the replacement come in Renovate's words", async () => {
+  const file = fixture("replacement.json");
+  const update = {
+    depName: "lodash",
+    manager: "npm",
+    datasource: "npm",
+    currentValue: "4.17.20",
+  };
+  const patch = JSON.stringify({ ...update, newValue: "4.17.21" });
+  const pretty = await runCli(["simulate", file, "--dep", patch]);
+  expect(pretty.stdout).toContain("Replacement: lodash-es 4.17.21, in a PR of its own.");
+  expect(pretty.stdout).toContain("PR title: chore(deps): update dependency lodash to v4.17.21");
+
+  const dep = JSON.stringify({ ...update, updateType: "replacement" });
+  const run = await runJson<{ rendered: unknown; replacement: unknown }>([
+    "simulate",
+    file,
+    "--dep",
+    dep,
+    "--format",
+    "json",
+  ]);
+  expect(run.payload.replacement).toEqual({ newName: "lodash-es", newValue: "4.17.21" });
+  expect(run.payload.rendered).toMatchObject({
+    titles: [
+      {
+        semanticCommits: "enabled",
+        prTitle: "chore(deps): replace dependency lodash with lodash-es 4.17.21",
+      },
+    ],
+    prTable: expect.stringContaining("lodash → lodash-es"),
+  });
+
+  const blind = await runCli(["simulate", file, "--dep", '{"depName":"react"}']);
+  expect(blind.stdout).toContain("No commit message or PR title: updateType is unknown");
+});

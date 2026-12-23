@@ -91,6 +91,8 @@ export interface DependencyDescriptor {
   newValue?: string;
   /** The version `newValue` stands for, when that is a range. */
   newVersion?: string;
+  /** The package a replacement update switches to. */
+  newName?: string;
   /** Read by branch names. Derived from newVersion or newValue when omitted. */
   newMajor?: number;
   newMinor?: number;
@@ -139,6 +141,7 @@ export const DESCRIPTOR_KEY_SET = {
   lockedVersion: true,
   newValue: true,
   newVersion: true,
+  newName: true,
   newMajor: true,
   newMinor: true,
   sharedVariableName: true,
@@ -512,6 +515,7 @@ const DEPENDENCY_FIELDS = [
   "lockedVersion",
   "newValue",
   "newVersion",
+  "newName",
   "newMajor",
   "newMinor",
   "sharedVariableName",

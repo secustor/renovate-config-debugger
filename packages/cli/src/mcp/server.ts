@@ -8,7 +8,6 @@ import {
   renovateVersion,
   type RuleAttribution,
   runPipeline,
-  type SimulationResult,
   type TraceResult,
   type ValidationMessage,
 } from "@renovate-config-debugger/engine";
@@ -52,6 +51,7 @@ import { postUpgradeNotes } from "../questions/post-upgrade";
 import { buildPipelineInput } from "../questions/pipeline";
 import { askProvenance } from "../questions/provenance";
 import { askResolved } from "../questions/resolved";
+import { askRendered, type SimulatedUpdate } from "../questions/render";
 import { askSimulation, requireFinalConfig } from "../questions/simulate";
 import { askVersions } from "../questions/versions";
 import {
@@ -244,6 +244,7 @@ const DEP = z
     lockedVersion: z.string().optional(),
     newValue: z.string().optional(),
     newVersion: z.string().optional().describe("The version a range in newValue stands for."),
+    newName: z.string().optional().describe("The package a replacement update switches to."),
     newMajor: z
       .number()
       .optional()
@@ -350,7 +351,7 @@ function finalConfigOf(run: HeldRun): Record<string, unknown> {
   return requireFinalConfig(run.result.finalConfig, "mcp", run.runId);
 }
 
-function simulateRun(run: HeldRun, dep: DepInput, ctx: ToolContext): Promise<SimulationResult> {
+function simulateRun(run: HeldRun, dep: DepInput, ctx: ToolContext): Promise<SimulatedUpdate> {
   const finalConfig = finalConfigOf(run);
   throwIfCancelled(ctx);
   return askSimulation({
@@ -901,6 +902,10 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
         "what it read), the options the matching rules set for that dependency " +
         "(`finalDependencyConfig`), the branch it lands in (`branch.branchName`) and " +
         "`verdict.text`, the whole outcome in one sentence. " +
+        "`rendered.titles` are the commit message and PR title in Renovate's own words, and " +
+        "`rendered.prTable` the PR's update table; `{newVersion}` and the like stand for what only " +
+        "a lookup knows (`rendered.missing`), and `notRendered` says why there is no text. " +
+        "`replacement` is what the `replacement*` options give this dependency. " +
         "`dep.vulnerability` simulates the security update for a known vulnerability. " +
         "Set `manager` and `datasource`: the manager's config block and Renovate's defaults for " +
         "both are merged before the rules. " +
@@ -985,6 +990,8 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
         attribution: view.attribution,
         finalConfig: run.result.finalConfig,
         ruleView: view,
+        rendered: await askRendered(run.result.finalConfig, [sim], ctx.mcpReq.signal),
+        replacement: sim.replacement,
         ...(keys ? { keys } : {}),
       });
       return { dep: toDependency(dep), ...payload };
@@ -1004,7 +1011,8 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
         "updates, replacements, lock file maintenance); top-level `verdict` then starts with " +
         "that, and `splits` lists the branches and the reasons. Each group reports its " +
         "`branchName`, members, `size`, the `minimumGroupSize` gate its members carry and `wouldForm` — " +
-        "its `verdict` states the claim in one sentence. Updates alone in their branch are in " +
+        "its `verdict` states the claim in one sentence, and `rendered` has the commit message and " +
+        "PR title. Updates alone in their branch are in " +
         "`ungrouped`, one PR each, and disabled ones in `notRaised`. Set `newValue` on every " +
         "update: branch names contain the new major version. The tally is over the `deps` YOU supplied — Renovate " +
         "evaluates minimumGroupSize against the repository's real pending updates, so " +
@@ -1033,7 +1041,12 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
       for (const dep of deps) {
         simulated.push({ dep: toDependency(dep), sim: await simulateRun(run, dep, ctx) });
       }
-      const { tally, notes, runtimeNotes } = askGroup({ updates: simulated, transport: "mcp" });
+      const { tally, notes, runtimeNotes } = await askGroup({
+        updates: simulated,
+        finalConfig: run.result.finalConfig,
+        transport: "mcp",
+        signal: ctx.mcpReq.signal,
+      });
       return { ...tally, notes, ...(runtimeNotes ? { runtimeNotes } : {}) };
     }, HINTS.group),
   );

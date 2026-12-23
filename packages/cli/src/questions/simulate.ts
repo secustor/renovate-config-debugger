@@ -1,12 +1,10 @@
-import {
-  type DependencyDescriptor,
-  simulatePackageRules,
-  type SimulationResult,
-} from "@renovate-config-debugger/engine";
+import { type DependencyDescriptor, simulatePackageRules } from "@renovate-config-debugger/engine";
+import { resolveReplacement } from "@renovate-config-debugger/engine/render-branch";
 import { CliError } from "../io";
 import type { RunTransport } from "../run-input";
 import { datasourceLimitNotes } from "./datasource-facts";
 import { dependencyDatasourceNotes } from "./datasource-names";
+import { type SimulatedUpdate, withReplacement } from "./render";
 
 /**
  * "Which packageRules match this update?" — behind `rcd simulate`/`compare`/
@@ -40,12 +38,15 @@ export interface SimulationQuestion {
   signal?: AbortSignal | undefined;
 }
 
-export async function askSimulation(question: SimulationQuestion): Promise<SimulationResult> {
+export async function askSimulation(question: SimulationQuestion): Promise<SimulatedUpdate> {
   const config = requireFinalConfig(question.finalConfig, question.transport);
-  const result = await simulatePackageRules({ config, dep: question.dep }, question.signal);
+  const replacement = await resolveReplacement({ config, dep: question.dep }, question.signal);
+  const dep = withReplacement(question.dep, replacement);
+  const result = await simulatePackageRules({ config, dep }, question.signal);
   const { finalDependencyConfig } = result;
   return {
     ...result,
+    ...(replacement ? { replacement } : {}),
     notes: [
       ...result.notes,
       ...dependencyDatasourceNotes(question.dep.datasource),

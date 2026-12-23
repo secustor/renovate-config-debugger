@@ -52,7 +52,7 @@ export function sanitizeDepName(depName: string): string {
 }
 
 /** The template fields upstream `applyUpdateConfig` derives. */
-function derivedFields({ depName, newName, sourceUrl }: Config): Config {
+export function derivedFields({ depName, newName, sourceUrl }: Config): Config {
   const path = isString(sourceUrl) ? parseUrl(sourceUrl)?.pathname : undefined;
   const repo = path?.replace(/^\//, "");
   return {
