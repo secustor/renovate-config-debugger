@@ -64,6 +64,7 @@ export {
   PATTERN_MATCHING_NOTE,
   PATTERN_RULES,
   REQUIRED_IF_NOTE,
+  runtimeNotesFor,
   TEMPLATES_DOCS_URL,
 } from "./option-docs";
 export { listDatasourceNames, listManagerNames } from "./registries";

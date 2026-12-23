@@ -1,4 +1,7 @@
+import { isNullOrUndefined } from "./is";
+import { jsonText } from "./json";
 import { getAllowedParents, getOptions } from "./renovate-adapter";
+import { RUNTIME_NOTES } from "./runtime-notes";
 import { renovateVersion } from "./version";
 
 /**
@@ -84,6 +87,8 @@ export interface OptionDoc {
   patternMatch?: true;
   /** Set where Renovate does NOT follow the shared pattern rule. */
   patternRule?: string;
+  /** Hand-written runtime fact, not upstream metadata — see `runtime-notes.ts`. */
+  runtimeNotes?: string;
   /** An integer option that accepts negative values (`prPriority`). */
   allowNegative?: true;
   /** The value may contain Renovate template expressions. */
@@ -312,6 +317,7 @@ export function getOptionIndex(): OptionIndex {
       placement: placementOf(parents),
       patternMatch: flag(option.patternMatch),
       patternRule: PATTERN_RULES[option.name],
+      runtimeNotes: RUNTIME_NOTES[option.name],
       allowNegative: flag(option.allowNegative),
       supportsTemplating: flag(option.supportsTemplating),
       stage: option.stage,
@@ -348,4 +354,26 @@ export function getOptionIndex(): OptionIndex {
   }
   cached = { options, containers };
   return cached;
+}
+
+/** Unset, or an empty container: Renovate's "nothing configured". */
+function isBlank(value: unknown): boolean {
+  return isNullOrUndefined(value) || ["[]", "{}", '""'].includes(jsonText(value));
+}
+
+/**
+ * The runtime notes for the options whose value a config moved off Renovate's default, in any
+ * of the given per-dependency configs; `undefined` when there are none.
+ */
+export function runtimeNotesFor(
+  ...configs: readonly Record<string, unknown>[]
+): Record<string, string> | undefined {
+  const { options } = getOptionIndex();
+  const entries = Object.entries(RUNTIME_NOTES).filter(([name]) => {
+    const fallback = options.get(name)?.default;
+    return configs.some(
+      (config) => !isBlank(config[name]) && jsonText(config[name]) !== jsonText(fallback),
+    );
+  });
+  return entries.length > 0 ? Object.fromEntries(entries) : undefined;
 }

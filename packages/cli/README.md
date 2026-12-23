@@ -122,6 +122,7 @@ restated prose. Besides type, default, allowed values and deprecation:
 | `placement`   | where the option may appear — including `no restriction`, which is a statement |
 | `container`   | the options RESTRICTED to it; any unrestricted option may appear there too     |
 | `patterns`    | how entries are matched: globs or `/…/` regexes, or the option's own rule      |
+| `runtime`     | a hand-checked runtime fact the option's description leaves out                |
 | `templating`  | the value may carry `{{…}}` template expressions                               |
 | `stage`       | Renovate drops the option once the run passes this stage                       |
 | `mergeable`   | preset and repo values merge rather than replace                               |
@@ -136,6 +137,9 @@ Renovate ships no per-option version history — no `since`, no changelog in the
 package — so neither `rcd docs` nor `get_option_docs` can tell you when an
 option appeared or last changed. They answer only for the version pinned, which
 every header names.
+
+`simulate`, `compare` and `group` repeat that fact under `runtimeNotes` for each
+such option the config moved off its default.
 
 With a global config (`--global-config`, or `run_config`'s `globalConfig`), a
 `postUpgradeTasks` command that no `allowedCommands` entry matches is reported

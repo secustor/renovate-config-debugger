@@ -108,6 +108,7 @@ export function optionDocLines(doc: OptionDoc, renovateVersion: string): string[
         ]
       : []),
     ...(doc.deprecationMsg ? [`deprecated: ${doc.deprecationMsg}`] : []),
+    ...(doc.runtimeNotes ? [`runtime: ${doc.runtimeNotes}`] : []),
     "",
     doc.url,
     `option table: ${optionsSourceUrl}`,
