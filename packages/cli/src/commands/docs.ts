@@ -19,10 +19,12 @@ export const docsCommand: Command = {
   summary: "what does this Renovate option mean? (for the pinned version)",
   usage: ["docs <option> [--full]", "docs <text> --search", "docs <name> --datasource"],
   details: [
-    `Every answer is Renovate ${renovateVersion}'s own option table: type, default, allowed`,
+    `An option's answer is Renovate ${renovateVersion}'s own option table: type, default, allowed`,
     'values, where the option may appear (including "anywhere"), glob/regex and templating',
     "support, and, for a container, the options restricted to it. The text from Renovate's",
     "documentation for that version comes first; a long one is cut unless you pass --full.",
+    "With --datasource the name is a datasource, and the answer says what its code supports:",
+    "release timestamps, vulnerability alerts, default registries and custom registry URLs.",
     `Source, pinned: ${optionsSourceUrl}`,
     "",
     "Renovate ships no per-option version history, so this cannot tell you when an option was",
@@ -37,6 +39,10 @@ export const docsCommand: Command = {
       throw new CliError("name an option, e.g. `rcd docs packageRules`");
     }
     if (boolOption(args, "datasource")) {
+      const unused = (["search", "full"] as const).find((name) => boolOption(args, name));
+      if (unused) {
+        throw new CliError(`--${unused} is for options, and --datasource reads a datasource`);
+      }
       const facts = await askDatasourceFacts(query);
       if (format === "json") {
         emitJson(io, { renovateVersion, ...facts });
