@@ -1,0 +1,1218 @@
+{
+  "renovateVersion": "45.44.5",
+  "datasources": {
+    "apk": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "The release timestamp is determined from the `buildDate` field in the results.",
+      "sourceUrl": "none",
+      "defaultRegistryUrls": [
+        "https://dl-cdn.alpinelinux.org/alpine?branch=latest-stable&components=main&arch=x86_64"
+      ],
+      "customRegistryUrls": true,
+      "registryStrategy": "merge",
+      "defaultVersioning": "apk",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "artifactory": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "The release timestamp is determined from the date-like text, next to the version hyperlink tag in the results.",
+      "sourceUrl": "none",
+      "defaultRegistryUrls": null,
+      "customRegistryUrls": true,
+      "registryStrategy": "merge",
+      "defaultVersioning": "semver-coerced",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "aws-eks-addon": {
+      "releaseTimestamps": "no",
+      "sourceUrl": "none",
+      "defaultRegistryUrls": null,
+      "customRegistryUrls": true,
+      "registryStrategy": "first",
+      "defaultVersioning": "aws-eks-addon",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "aws-machine-image": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "The release timestamp is determined from the `CreationDate` field in the results.",
+      "sourceUrl": "none",
+      "defaultRegistryUrls": null,
+      "customRegistryUrls": true,
+      "registryStrategy": "first",
+      "defaultVersioning": "aws-machine-image",
+      "digests": true,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "aws-rds": {
+      "releaseTimestamps": "no",
+      "sourceUrl": "none",
+      "defaultRegistryUrls": null,
+      "customRegistryUrls": true,
+      "registryStrategy": "first",
+      "defaultVersioning": "semver-coerced",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "azure-bicep-resource": {
+      "releaseTimestamps": "no",
+      "sourceUrl": "none",
+      "defaultRegistryUrls": null,
+      "customRegistryUrls": true,
+      "registryStrategy": "first",
+      "defaultVersioning": "azure-rest-api",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "azure-pipelines-tasks": {
+      "releaseTimestamps": "no",
+      "sourceUrl": "none",
+      "defaultRegistryUrls": null,
+      "customRegistryUrls": false,
+      "registryStrategy": "first",
+      "defaultVersioning": "loose",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "azure-tags": {
+      "releaseTimestamps": "no",
+      "sourceUrl": "none",
+      "defaultRegistryUrls": null,
+      "customRegistryUrls": true,
+      "registryStrategy": "first",
+      "defaultVersioning": "semver-coerced",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "bazel": {
+      "releaseTimestamps": "no",
+      "sourceUrl": "none",
+      "defaultRegistryUrls": [
+        "https://raw.githubusercontent.com/bazelbuild/bazel-central-registry/main"
+      ],
+      "customRegistryUrls": true,
+      "registryStrategy": "hunt",
+      "defaultVersioning": "bazel-module",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "bitbucket-server-tags": {
+      "releaseTimestamps": "no",
+      "sourceUrl": "package",
+      "sourceUrlNote": "The source URL is determined by using the `packageName` and `registryUrl`.",
+      "defaultRegistryUrls": null,
+      "customRegistryUrls": true,
+      "registryStrategy": "first",
+      "defaultVersioning": "semver-coerced",
+      "digests": true,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "bitbucket-tags": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "The release timestamp is determined from the `date` field in the results.",
+      "sourceUrl": "package",
+      "sourceUrlNote": "The source URL is determined by using the `packageName` and `registryUrl`.",
+      "defaultRegistryUrls": [
+        "https://bitbucket.org"
+      ],
+      "customRegistryUrls": true,
+      "registryStrategy": "first",
+      "defaultVersioning": "semver-coerced",
+      "digests": true,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "bitrise": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "The release timestamp is determined from the `published_at` field in the results.",
+      "sourceUrl": "release",
+      "sourceUrlNote": "The source URL is determined from the `source_code_url` field of the release object in the results.",
+      "defaultRegistryUrls": [
+        "https://github.com/bitrise-io/bitrise-steplib.git"
+      ],
+      "customRegistryUrls": true,
+      "registryStrategy": "first",
+      "defaultVersioning": "semver-coerced",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "buildpacks-registry": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "The release timestamp is determined from the `published_at` field in the results.",
+      "sourceUrl": "release",
+      "sourceUrlNote": "The source URL is determined from the `source_code_url` field of the release object in the results.",
+      "defaultRegistryUrls": [
+        "https://registry.buildpacks.io"
+      ],
+      "customRegistryUrls": false,
+      "registryStrategy": "first",
+      "defaultVersioning": "semver-coerced",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "cdnjs": {
+      "releaseTimestamps": "no",
+      "sourceUrl": "package",
+      "sourceUrlNote": "The source URL is determined from the `repository` field in the results.",
+      "defaultRegistryUrls": [
+        "https://api.cdnjs.com/"
+      ],
+      "customRegistryUrls": false,
+      "registryStrategy": "first",
+      "defaultVersioning": "semver-coerced",
+      "digests": true,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "clojure": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "The release timestamp is determined from the `Last-Modified` header or the `lastModified` field in the results.",
+      "sourceUrl": "package",
+      "sourceUrlNote": "The source URL is determined from the `scm` tags in the results.",
+      "defaultRegistryUrls": [
+        "https://clojars.org/repo",
+        "https://repo.maven.apache.org/maven2"
+      ],
+      "customRegistryUrls": true,
+      "registryStrategy": "merge",
+      "defaultVersioning": "maven",
+      "digests": false,
+      "osvEcosystem": "Maven",
+      "githubAlertEcosystem": "maven"
+    },
+    "conan": {
+      "releaseTimestamps": "no",
+      "sourceUrl": "package",
+      "sourceUrlNote": "The source URL is supported only if the package is served from the Artifactory servers. In which case we determine it from the `properties[conan.package.url]` field in the results.",
+      "defaultRegistryUrls": [
+        "https://center2.conan.io/"
+      ],
+      "customRegistryUrls": true,
+      "registryStrategy": "merge",
+      "defaultVersioning": "semver-coerced",
+      "digests": true,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "conda": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "The release timestamp is determined from the `upload_time` field of the files of a version when using the Anaconda.org API, or from the `createdAt` field of the variants of a version when using prefix.dev. All files of a version are assumed to be published at roughly the same time.",
+      "sourceUrl": "package",
+      "sourceUrlNote": "The source URL is determined from the `dev_url` field in the results.",
+      "defaultRegistryUrls": [
+        "https://api.anaconda.org/package/"
+      ],
+      "customRegistryUrls": true,
+      "registryStrategy": "hunt",
+      "defaultVersioning": "semver-coerced",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "cpan": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "The release timestamp is determined from the `date` field in the results.",
+      "sourceUrl": "none",
+      "defaultRegistryUrls": [
+        "https://fastapi.metacpan.org/"
+      ],
+      "customRegistryUrls": false,
+      "registryStrategy": "first",
+      "defaultVersioning": "perl",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "crate": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "The release timestamp is determined from `pubtime` field from crates.io index if available, or `version.created_at` field from crates.io API otherwise.",
+      "sourceUrl": "package",
+      "sourceUrlNote": "The source URL is determined from the `repository` field in the results.",
+      "defaultRegistryUrls": [
+        "sparse+https://index.crates.io/"
+      ],
+      "customRegistryUrls": true,
+      "registryStrategy": "first",
+      "defaultVersioning": "cargo",
+      "digests": false,
+      "osvEcosystem": "crates.io",
+      "githubAlertEcosystem": "rust"
+    },
+    "custom": {
+      "releaseTimestamps": "depends",
+      "releaseTimestampsNote": "Only if your transform returns `releaseTimestamp` per release.",
+      "sourceUrl": "depends",
+      "sourceUrlNote": "Only if your transform returns `sourceUrl`.",
+      "defaultRegistryUrls": null,
+      "customRegistryUrls": true,
+      "registryStrategy": "first",
+      "defaultVersioning": "semver-coerced",
+      "digests": true,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "dart": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "The release timestamp is determined from the `published` field in the results.",
+      "sourceUrl": "package",
+      "sourceUrlNote": "The source URL is determined from the `repository` field of the latest release object in the results.",
+      "defaultRegistryUrls": [
+        "https://pub.dartlang.org/"
+      ],
+      "customRegistryUrls": true,
+      "registryStrategy": "first",
+      "defaultVersioning": "npm",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "dart-version": {
+      "releaseTimestamps": "no",
+      "sourceUrl": "package",
+      "sourceUrlNote": "We use the URL: https://github.com/dart-lang/sdk.",
+      "defaultRegistryUrls": [
+        "https://storage.googleapis.com"
+      ],
+      "customRegistryUrls": false,
+      "registryStrategy": "first",
+      "defaultVersioning": "semver-coerced",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "deb": {
+      "releaseTimestamps": "no",
+      "sourceUrl": "none",
+      "defaultRegistryUrls": [
+        "https://deb.debian.org/debian?suite=stable&components=main,contrib,non-free&binaryArch=amd64"
+      ],
+      "customRegistryUrls": true,
+      "registryStrategy": "merge",
+      "defaultVersioning": "deb",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "deno": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "The release timestamp is determined from the `uploaded_at` field in the results.",
+      "sourceUrl": "release",
+      "sourceUrlNote": "The source URL is determined from the `repository` field in the results.",
+      "defaultRegistryUrls": [
+        "https://apiland.deno.dev"
+      ],
+      "customRegistryUrls": true,
+      "registryStrategy": "first",
+      "defaultVersioning": "semver",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "devbox": {
+      "releaseTimestamps": "yes",
+      "sourceUrl": "none",
+      "defaultRegistryUrls": [
+        "https://www.nixsearch.com/v2/"
+      ],
+      "customRegistryUrls": true,
+      "registryStrategy": "first",
+      "defaultVersioning": "devbox",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "docker": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "Only supported on Docker Hub: The release timestamp is determined from the `tag_last_pushed` field in the results. **NOTE**: Currently, digests will receive the same release timestamp as the `tag_last_pushed`, which means that digests may appear newer than they are - see https://github.com/renovatebot/renovate/issues/38659",
+      "sourceUrl": "package",
+      "sourceUrlNote": "The source URL is determined from the `org.opencontainers.image.source` and `org.label-schema.vcs-url` labels present in the metadata of the **latest stable** image found on the Docker registry.",
+      "defaultRegistryUrls": [
+        "https://index.docker.io"
+      ],
+      "customRegistryUrls": true,
+      "registryStrategy": "first",
+      "defaultVersioning": "docker",
+      "digests": true,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "dotnet-version": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "The release timestamp is determined from the `release-date` field in the results.",
+      "sourceUrl": "package",
+      "sourceUrlNote": "We use the URL https://github.com/dotnet/sdk for the `dotnet-sdk` package and, the https://github.com/dotnet/runtime URL for the `dotnet-runtime` package.",
+      "defaultRegistryUrls": [
+        "https://dotnetcli.blob.core.windows.net/dotnet/release-metadata/releases-index.json"
+      ],
+      "customRegistryUrls": false,
+      "registryStrategy": "first",
+      "defaultVersioning": "semver-coerced",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "elm-package": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "The release timestamp is determined from the Unix timestamp in the results.",
+      "sourceUrl": "package",
+      "sourceUrlNote": "The source URL is determined from the package name using the GitHub pattern.",
+      "defaultRegistryUrls": [
+        "https://package.elm-lang.org"
+      ],
+      "customRegistryUrls": false,
+      "registryStrategy": "first",
+      "defaultVersioning": "elm",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "endoflife-date": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "The release timestamp is determined from the `releaseDate` field in the results.",
+      "sourceUrl": "none",
+      "defaultRegistryUrls": [
+        "https://endoflife.date/api"
+      ],
+      "customRegistryUrls": true,
+      "registryStrategy": "first",
+      "defaultVersioning": "loose",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "flutter-version": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "The release timestamp is determined from the `release_date` field in the results.",
+      "sourceUrl": "package",
+      "sourceUrlNote": "We use the URL: https://github.com/flutter/flutter.",
+      "defaultRegistryUrls": [
+        "https://storage.googleapis.com"
+      ],
+      "customRegistryUrls": false,
+      "registryStrategy": "first",
+      "defaultVersioning": "semver",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "forgejo-releases": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "The release timestamp is determined from the `published_at` field in the results.",
+      "sourceUrl": "package",
+      "sourceUrlNote": "The source URL is determined by using the `packageName` and `registryUrl`.",
+      "defaultRegistryUrls": [
+        "https://code.forgejo.org"
+      ],
+      "customRegistryUrls": true,
+      "registryStrategy": "first",
+      "defaultVersioning": "semver-coerced",
+      "digests": true,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "forgejo-tags": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "The release timestamp is determined from the `created` field in the results.",
+      "sourceUrl": "package",
+      "sourceUrlNote": "The source URL is determined by using the `packageName` and `registryUrl`.",
+      "defaultRegistryUrls": [
+        "https://code.forgejo.org"
+      ],
+      "customRegistryUrls": true,
+      "registryStrategy": "first",
+      "defaultVersioning": "semver-coerced",
+      "digests": true,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "galaxy": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "The release timestamp is determined from the `created` field in the results.",
+      "sourceUrl": "package",
+      "sourceUrlNote": "The source URL is determined from the `github_user` and `github_repo` fields in the results.",
+      "defaultRegistryUrls": [
+        "https://galaxy.ansible.com/"
+      ],
+      "customRegistryUrls": false,
+      "registryStrategy": "first",
+      "defaultVersioning": "pep440",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "galaxy-collection": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "The release timestamp is determined from the `created_at` field in the results.",
+      "sourceUrl": "release",
+      "sourceUrlNote": "The `sourceUrl` is determined from the `repository` field in the results.",
+      "defaultRegistryUrls": [
+        "https://galaxy.ansible.com/api/"
+      ],
+      "customRegistryUrls": true,
+      "registryStrategy": "hunt",
+      "defaultVersioning": "pep440",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "git-refs": {
+      "releaseTimestamps": "no",
+      "sourceUrl": "package",
+      "sourceUrlNote": "The source URL is determined by using the `packageName` and `registryUrl`.",
+      "defaultRegistryUrls": null,
+      "customRegistryUrls": false,
+      "registryStrategy": "first",
+      "defaultVersioning": "semver-coerced",
+      "digests": true,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "git-tags": {
+      "releaseTimestamps": "depends",
+      "releaseTimestampsNote": "Only for repositories on a git platform Renovate recognizes (not Azure DevOps or Bitbucket Server), whose tags it reads through the platform's API. Plain git gives none.",
+      "sourceUrl": "package",
+      "sourceUrlNote": "The source URL is determined by using the `packageName` and `registryUrl`.",
+      "defaultRegistryUrls": null,
+      "customRegistryUrls": false,
+      "registryStrategy": "first",
+      "defaultVersioning": "semver-coerced",
+      "digests": true,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "gitea-releases": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "The release timestamp is determined from the `published_at` field in the results.",
+      "sourceUrl": "package",
+      "sourceUrlNote": "The source URL is determined by using the `packageName` and `registryUrl`.",
+      "defaultRegistryUrls": [
+        "https://gitea.com"
+      ],
+      "customRegistryUrls": true,
+      "registryStrategy": "first",
+      "defaultVersioning": "semver-coerced",
+      "digests": true,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "gitea-tags": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "The release timestamp is determined from the `created` field in the results.",
+      "sourceUrl": "package",
+      "sourceUrlNote": "The source URL is determined by using the `packageName` and `registryUrl`.",
+      "defaultRegistryUrls": [
+        "https://gitea.com"
+      ],
+      "customRegistryUrls": true,
+      "registryStrategy": "first",
+      "defaultVersioning": "semver-coerced",
+      "digests": true,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "github-digest": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "The release timestamp is determined from the commit date.",
+      "sourceUrl": "package",
+      "sourceUrlNote": "The source URL is determined by using the `packageName` and `registryUrl`.",
+      "defaultRegistryUrls": [
+        "https://github.com"
+      ],
+      "customRegistryUrls": true,
+      "registryStrategy": "hunt",
+      "defaultVersioning": "exact",
+      "digests": true,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "github-release-attachments": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "The release timestamp is determined from the `releaseTimestamp` field from the response.",
+      "sourceUrl": "package",
+      "sourceUrlNote": "The source URL is determined by using the `packageName` and `registryUrl`.",
+      "defaultRegistryUrls": [
+        "https://github.com"
+      ],
+      "customRegistryUrls": true,
+      "registryStrategy": "first",
+      "defaultVersioning": "semver-coerced",
+      "digests": true,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "github-releases": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "The release timestamp is determined from the `releaseTimestamp` field from the response.",
+      "sourceUrl": "package",
+      "sourceUrlNote": "The source URL is determined by using the `packageName` and `registryUrl`.",
+      "defaultRegistryUrls": [
+        "https://github.com"
+      ],
+      "customRegistryUrls": true,
+      "registryStrategy": "first",
+      "defaultVersioning": "semver-coerced",
+      "digests": true,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "github-runners": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "The release timestamp is manually specified in Renovate's code, based on the date GitHub announced the runner image as generally available on [their changelog](https://github.blog/changelog/label/actions/)",
+      "sourceUrl": "package",
+      "sourceUrlNote": "We use the URL: https://github.com/actions/runner-images.",
+      "defaultRegistryUrls": null,
+      "customRegistryUrls": true,
+      "registryStrategy": "first",
+      "defaultVersioning": "docker",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "github-tags": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "The get release timestamp is determined from the `releaseTimestamp` field in the results.",
+      "sourceUrl": "package",
+      "sourceUrlNote": "The source URL is determined by using the `packageName` and `registryUrl`.",
+      "defaultRegistryUrls": [
+        "https://github.com"
+      ],
+      "customRegistryUrls": true,
+      "registryStrategy": "hunt",
+      "defaultVersioning": "semver-coerced",
+      "digests": true,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": "actions"
+    },
+    "gitlab-packages": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "The release timestamp is determined from the `created_at` field in the results.",
+      "sourceUrl": "none",
+      "defaultRegistryUrls": [
+        "https://gitlab.com"
+      ],
+      "customRegistryUrls": true,
+      "registryStrategy": "first",
+      "defaultVersioning": "semver-coerced",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "gitlab-releases": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "The release timestamp is determined from the `released_at` field in the results.",
+      "sourceUrl": "package",
+      "sourceUrlNote": "The source URL is determined by using the `packageName` and `registryUrl`.",
+      "defaultRegistryUrls": [
+        "https://gitlab.com"
+      ],
+      "customRegistryUrls": true,
+      "registryStrategy": "first",
+      "defaultVersioning": "semver-coerced",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "gitlab-tags": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "To get release timestamp we use the `created_at` field from the response.",
+      "sourceUrl": "package",
+      "sourceUrlNote": "The source URL is determined by using the `packageName` and `registryUrl`.",
+      "defaultRegistryUrls": [
+        "https://gitlab.com"
+      ],
+      "customRegistryUrls": true,
+      "registryStrategy": "first",
+      "defaultVersioning": "semver-coerced",
+      "digests": true,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "glasskube-packages": {
+      "releaseTimestamps": "no",
+      "sourceUrl": "package",
+      "sourceUrlNote": "Renovate's metadata does not declare this, but the datasource's code returns it.",
+      "defaultRegistryUrls": [
+        "https://packages.dl.glasskube.dev/packages"
+      ],
+      "customRegistryUrls": true,
+      "registryStrategy": "first",
+      "defaultVersioning": "glasskube",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "go": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "If the release timestamp is not returned from the respective datasoure used to fetch the releases, then Renovate uses the `Time` field in the results instead. For modules hosted on GitHub, a later GitHub Release publication time or git tag creation time takes precedence over both.",
+      "sourceUrl": "package",
+      "sourceUrlNote": "The source URL is determined from the `packageName` and `registryUrl`.",
+      "defaultRegistryUrls": null,
+      "registryNote": "Uses the GOPROXY environment variable (default `https://proxy.golang.org,direct`); `registryUrls` are ignored.",
+      "customRegistryUrls": false,
+      "registryStrategy": "first",
+      "defaultVersioning": "semver",
+      "digests": true,
+      "osvEcosystem": "Go",
+      "githubAlertEcosystem": "go"
+    },
+    "golang-version": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "The release timestamp is determined from the `Date` field in the results.",
+      "sourceUrl": "package",
+      "sourceUrlNote": "We use the URL: https://github.com/golang/go.",
+      "defaultRegistryUrls": [
+        "https://raw.githubusercontent.com/golang/website"
+      ],
+      "customRegistryUrls": true,
+      "registryStrategy": "first",
+      "defaultVersioning": "semver",
+      "digests": false,
+      "osvEcosystem": "Go",
+      "githubAlertEcosystem": null
+    },
+    "gradle-version": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "The release timestamp is determined from the `buildTime` field in the results.",
+      "sourceUrl": "package",
+      "sourceUrlNote": "We use the URL: https://github.com/gradle/gradle.",
+      "defaultRegistryUrls": [
+        "https://services.gradle.org/versions/all"
+      ],
+      "customRegistryUrls": true,
+      "registryStrategy": "merge",
+      "defaultVersioning": "gradle",
+      "digests": false,
+      "osvEcosystem": "Maven",
+      "githubAlertEcosystem": null
+    },
+    "hackage": {
+      "releaseTimestamps": "no",
+      "sourceUrl": "none",
+      "defaultRegistryUrls": [
+        "https://hackage.haskell.org/"
+      ],
+      "customRegistryUrls": false,
+      "registryStrategy": "first",
+      "defaultVersioning": "pvp",
+      "digests": false,
+      "osvEcosystem": "Hackage",
+      "githubAlertEcosystem": null
+    },
+    "helm": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "The release timstamp is determined from the `created` field in the results.",
+      "sourceUrl": "package",
+      "sourceUrlNote": "The source URL is determined from the `home` field or the `sources` field in the results.",
+      "defaultRegistryUrls": [
+        "https://charts.helm.sh/stable"
+      ],
+      "customRegistryUrls": true,
+      "registryStrategy": "first",
+      "defaultVersioning": "helm",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "hermit": {
+      "releaseTimestamps": "no",
+      "sourceUrl": "release",
+      "sourceUrlNote": "The source URL is determined from the `Repository` field in the results.",
+      "defaultRegistryUrls": [
+        "https://github.com/cashapp/hermit-packages"
+      ],
+      "customRegistryUrls": true,
+      "registryStrategy": "first",
+      "defaultVersioning": "hermit",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "hex": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "The release timestamp is determined the `inserted_at` field in the results.",
+      "sourceUrl": "package",
+      "sourceUrlNote": "The source URL is determined from the `Github` field in the results.",
+      "defaultRegistryUrls": [
+        "https://hex.pm"
+      ],
+      "customRegistryUrls": true,
+      "registryStrategy": "first",
+      "defaultVersioning": "hex",
+      "digests": false,
+      "osvEcosystem": "Hex",
+      "githubAlertEcosystem": null
+    },
+    "hexpm-bob": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "The release timestamp is determined from the `buildDate` field in the results.",
+      "sourceUrl": "package",
+      "sourceUrlNote": "We use the URL https://github.com/elixir-lang/elixir.git for the `elixir` package and the https://github.com/erlang/otp.git URL for the `erlang` package.",
+      "defaultRegistryUrls": [
+        "https://builds.hex.pm"
+      ],
+      "customRegistryUrls": true,
+      "registryStrategy": "first",
+      "defaultVersioning": "semver",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "java-version": {
+      "releaseTimestamps": "no",
+      "sourceUrl": "depends",
+      "sourceUrlNote": "Only for `oracle-graalvm` packages.",
+      "defaultRegistryUrls": [
+        "https://api.adoptium.net/"
+      ],
+      "registryNote": "Depends on the package name: `oracle-graalvm` packages use https://mise-java.jdx.dev/ and accept `registryUrls`, all others use Adoptium only.",
+      "customRegistryUrls": false,
+      "registryStrategy": "first",
+      "defaultVersioning": "semver-coerced",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "jenkins-plugins": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "The releaseTimestamp is determined from the `releaseTimestamp` or `buildDate` field in the results.",
+      "sourceUrl": "package",
+      "sourceUrlNote": "The source URL is determined from the `scm` field in the results.",
+      "defaultRegistryUrls": [
+        "https://updates.jenkins.io"
+      ],
+      "customRegistryUrls": true,
+      "registryStrategy": "hunt",
+      "defaultVersioning": "semver-coerced",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "jsr": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "The release timestamp is determined from the `createdAt` field in the results. For packages without explicit timestamps, defaults to 2025-09-18.",
+      "sourceUrl": "none",
+      "defaultRegistryUrls": [
+        "https://jsr.io/"
+      ],
+      "customRegistryUrls": false,
+      "registryStrategy": "first",
+      "defaultVersioning": "semver",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "julia": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "For General, the release timestamp is the `registered` time from GeneralMetadata.jl. For a cloned registry, it is the commit time of the commit that added the version to `Versions.toml`.",
+      "sourceUrl": "package",
+      "sourceUrlNote": "For General, the source URL and source directory come from GeneralMetadata.jl, as with the `julia-general-metadata` datasource. For a cloned registry, the source URL is determined from the `repo` field in the package's `Package.toml`.",
+      "defaultRegistryUrls": [
+        "General"
+      ],
+      "customRegistryUrls": true,
+      "registryStrategy": "hunt",
+      "defaultVersioning": "julia",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "julia-general-metadata": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "The release timestamp is determined from the `registered` field in the results.",
+      "sourceUrl": "package",
+      "sourceUrlNote": "The source URL is determined from the `repo` field of the package info, and the source directory from its `subdir` field.",
+      "defaultRegistryUrls": [
+        "https://juliaregistries.github.io/GeneralMetadata.jl/"
+      ],
+      "customRegistryUrls": false,
+      "registryStrategy": "first",
+      "defaultVersioning": "julia",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "kubernetes-api": {
+      "releaseTimestamps": "no",
+      "sourceUrl": "none",
+      "defaultRegistryUrls": null,
+      "customRegistryUrls": true,
+      "registryStrategy": "first",
+      "defaultVersioning": "kubernetes-api",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "maven": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "The release timestamp is determined from the `Last-Modified` header or the `lastModified` field in the results.",
+      "sourceUrl": "package",
+      "sourceUrlNote": "The source URL is determined from the `scm` tags in the results.",
+      "defaultRegistryUrls": [
+        "https://repo.maven.apache.org/maven2"
+      ],
+      "customRegistryUrls": true,
+      "registryStrategy": "merge",
+      "defaultVersioning": "maven",
+      "digests": false,
+      "osvEcosystem": "Maven",
+      "githubAlertEcosystem": "maven"
+    },
+    "nextcloud": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "Renovate's metadata does not declare this, but the datasource's code returns it.",
+      "sourceUrl": "depends",
+      "sourceUrlNote": "Only when the app's website is a repository URL.",
+      "defaultRegistryUrls": null,
+      "customRegistryUrls": true,
+      "registryStrategy": "first",
+      "defaultVersioning": "semver",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "node-version": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "The release timestamp is determined from the `date` field.",
+      "sourceUrl": "package",
+      "sourceUrlNote": "We use the URL: https://github.com/nodejs/node",
+      "defaultRegistryUrls": [
+        "https://nodejs.org/dist"
+      ],
+      "customRegistryUrls": true,
+      "registryStrategy": "first",
+      "defaultVersioning": "node",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "npm": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "The release timestamp is determined from the `time` field in the results.",
+      "sourceUrl": "release",
+      "sourceUrlNote": "The source URL is determined from the `repository` field in the results.",
+      "defaultRegistryUrls": [
+        "https://registry.npmjs.org"
+      ],
+      "registryNote": "Without `registryUrls`, a registry set in `.npmrc` for the package replaces this default.",
+      "customRegistryUrls": true,
+      "registryStrategy": "first",
+      "defaultVersioning": "npm",
+      "digests": false,
+      "osvEcosystem": "npm",
+      "githubAlertEcosystem": "npm"
+    },
+    "nuget": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "For the v2 API, the release timestamp is determined from the `Published` tag. And, for the v3 API, the release timestamp is determined from the `published` field in the results.",
+      "sourceUrl": "package",
+      "sourceUrlNote": "For the v2 API, the source URL is determined from the `ProjectUrl` tag. And, for the v3 API, the source URL is determined from the `metadata.repository@url` field in the results.",
+      "defaultRegistryUrls": [
+        "https://api.nuget.org/v3/index.json"
+      ],
+      "customRegistryUrls": true,
+      "registryStrategy": "merge",
+      "defaultVersioning": "nuget",
+      "digests": false,
+      "osvEcosystem": "NuGet",
+      "githubAlertEcosystem": "nuget"
+    },
+    "orb": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "The release timestamp is determined from the `created_at` field in the results.",
+      "sourceUrl": "none",
+      "defaultRegistryUrls": [
+        "https://circleci.com/"
+      ],
+      "customRegistryUrls": true,
+      "registryStrategy": "hunt",
+      "defaultVersioning": "semver-coerced",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "packagist": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "The release timestamp is determined from the `time` field in the results.",
+      "sourceUrl": "package",
+      "sourceUrlNote": "The source URL is determined from `source` field in the results.",
+      "defaultRegistryUrls": [
+        "https://repo.packagist.org"
+      ],
+      "customRegistryUrls": true,
+      "registryStrategy": "hunt",
+      "defaultVersioning": "composer",
+      "digests": false,
+      "osvEcosystem": "Packagist",
+      "githubAlertEcosystem": "composer"
+    },
+    "pod": {
+      "releaseTimestamps": "no",
+      "sourceUrl": "none",
+      "defaultRegistryUrls": [
+        "https://cdn.cocoapods.org"
+      ],
+      "customRegistryUrls": true,
+      "registryStrategy": "hunt",
+      "defaultVersioning": "semver-coerced",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "puppet-forge": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "The release timestamp is determined from the `created_at` field from the response.",
+      "sourceUrl": "none",
+      "defaultRegistryUrls": [
+        "https://forgeapi.puppet.com"
+      ],
+      "customRegistryUrls": true,
+      "registryStrategy": "first",
+      "defaultVersioning": "semver-coerced",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "pypi": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "The release timestamp is determined from the earliest `upload_time` field of the files of a version. When using the Simple API, timestamps are available if the server supports the JSON-based Simple API (PEP 691).",
+      "sourceUrl": "release",
+      "sourceUrlNote": "The source URL is determined from the `homepage` field if it is a github repository, else we use the `project_urls` field.",
+      "defaultRegistryUrls": [
+        "https://pypi.org/pypi/"
+      ],
+      "customRegistryUrls": true,
+      "registryStrategy": "merge",
+      "defaultVersioning": "pep440",
+      "digests": false,
+      "osvEcosystem": "PyPI",
+      "githubAlertEcosystem": "pip"
+    },
+    "python-version": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "Renovate's metadata does not declare this, but the datasource's code returns it.",
+      "sourceUrl": "package",
+      "sourceUrlNote": "Renovate's metadata does not declare this, but the datasource's code returns it.",
+      "defaultRegistryUrls": [
+        "https://www.python.org/api/v2/downloads/release"
+      ],
+      "customRegistryUrls": false,
+      "registryStrategy": "first",
+      "defaultVersioning": "python",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "repology": {
+      "releaseTimestamps": "no",
+      "sourceUrl": "none",
+      "defaultRegistryUrls": [
+        "https://repology.org/"
+      ],
+      "customRegistryUrls": true,
+      "registryStrategy": "hunt",
+      "defaultVersioning": "semver-coerced",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "rpm": {
+      "releaseTimestamps": "no",
+      "sourceUrl": "none",
+      "defaultRegistryUrls": null,
+      "customRegistryUrls": true,
+      "registryStrategy": "merge",
+      "defaultVersioning": "semver-coerced",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "ruby-version": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "The release timestamp is determined from the `release-list` table in the results.",
+      "sourceUrl": "package",
+      "sourceUrlNote": "We use the URL: https://github.com/ruby/ruby.",
+      "defaultRegistryUrls": [
+        "https://www.ruby-lang.org/"
+      ],
+      "customRegistryUrls": false,
+      "registryStrategy": "first",
+      "defaultVersioning": "ruby",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "rubygems": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "The release timestamp is determined from the `created_at` field in the results.",
+      "sourceUrl": "release",
+      "sourceUrlNote": "The source URL is determined from the `source_code_uri` field in the results.",
+      "defaultRegistryUrls": [
+        "https://rubygems.org"
+      ],
+      "customRegistryUrls": true,
+      "registryStrategy": "hunt",
+      "defaultVersioning": "ruby",
+      "digests": false,
+      "osvEcosystem": "RubyGems",
+      "githubAlertEcosystem": "rubygems"
+    },
+    "rust-version": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "The release timestamp is parsed from the release manifest URL.",
+      "sourceUrl": "package",
+      "defaultRegistryUrls": [
+        "https://static.rust-lang.org"
+      ],
+      "customRegistryUrls": false,
+      "registryStrategy": "first",
+      "defaultVersioning": "rust-release-channel",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "sbt-package": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "The release timestamp is determined from the `Last-Modified` header or the `lastModified` field in the results.",
+      "sourceUrl": "package",
+      "sourceUrlNote": "The source URL is determined from the `scm` tags in the results.",
+      "defaultRegistryUrls": [
+        "https://repo.maven.apache.org/maven2"
+      ],
+      "customRegistryUrls": true,
+      "registryStrategy": "hunt",
+      "defaultVersioning": "ivy",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "sbt-plugin": {
+      "releaseTimestamps": "no",
+      "sourceUrl": "package",
+      "sourceUrlNote": "The source URL is determined from the `scm` tags in the results.",
+      "defaultRegistryUrls": [
+        "https://repo.scala-sbt.org/scalasbt/sbt-plugin-releases",
+        "https://repo.maven.apache.org/maven2"
+      ],
+      "customRegistryUrls": true,
+      "registryStrategy": "merge",
+      "defaultVersioning": "ivy",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "swift-package-registry": {
+      "releaseTimestamps": "no",
+      "sourceUrl": "none",
+      "defaultRegistryUrls": [],
+      "customRegistryUrls": true,
+      "registryStrategy": "hunt",
+      "defaultVersioning": "swift",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "terraform-module": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "For `registry.terraform.io` and `registry.opentofu.org` (via `api.opentofu.org`), release timestamps are available for all versions. For `app.terraform.io`, only the latest version is annotated, using the `published_at` field from the extended module endpoint.",
+      "sourceUrl": "package",
+      "sourceUrlNote": "For `registry.terraform.io` and `app.terraform.io`, the source URL is taken from the `source` field of the registry response. For `registry.opentofu.org`, it is derived from the package name following the OpenTofu registry policy of `github.com/NAMESPACE/terraform-TARGETSYSTEM-NAME`.",
+      "defaultRegistryUrls": [
+        "https://registry.terraform.io"
+      ],
+      "customRegistryUrls": true,
+      "registryStrategy": "first",
+      "defaultVersioning": "hashicorp",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "terraform-provider": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "The release timestamp is only available for `registry.terraform.io` (v2 API) and `registry.opentofu.org` (via `api.opentofu.org`). Other registries using the Provider Registry Protocol do not provide timestamps.",
+      "sourceUrl": "package",
+      "sourceUrlNote": "For `registry.terraform.io`, the source URL is taken from the `source` field of the v2 API response. For `registry.opentofu.org`, it is derived from the package name following the OpenTofu registry policy of `github.com/NAMESPACE/terraform-provider-NAME`.",
+      "defaultRegistryUrls": [
+        "https://registry.terraform.io",
+        "https://releases.hashicorp.com"
+      ],
+      "customRegistryUrls": true,
+      "registryStrategy": "hunt",
+      "defaultVersioning": "hashicorp",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "typst": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "Renovate's metadata does not declare this, but the datasource's code returns it.",
+      "sourceUrl": "package",
+      "sourceUrlNote": "Renovate's metadata does not declare this, but the datasource's code returns it.",
+      "defaultRegistryUrls": [
+        "https://packages.typst.org/preview/index.json"
+      ],
+      "customRegistryUrls": false,
+      "registryStrategy": "first",
+      "defaultVersioning": "semver-coerced",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "unity3d": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "The release timestamp is determined from the `releaseDate` field in the results.",
+      "sourceUrl": "none",
+      "defaultRegistryUrls": [
+        "https://services.api.unity.com/unity/editor/release/v1/releases?stream=LTS"
+      ],
+      "customRegistryUrls": true,
+      "registryStrategy": "merge",
+      "defaultVersioning": "unity3d",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "unity3d-packages": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "Renovate's metadata does not declare this, but the datasource's code returns it.",
+      "sourceUrl": "package",
+      "sourceUrlNote": "Renovate's metadata does not declare this, but the datasource's code returns it.",
+      "defaultRegistryUrls": [
+        "https://packages.unity.com"
+      ],
+      "customRegistryUrls": true,
+      "registryStrategy": "first",
+      "defaultVersioning": "unity3d-packages",
+      "digests": false,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    },
+    "unpkg": {
+      "releaseTimestamps": "yes",
+      "releaseTimestampsNote": "Renovate's metadata does not declare this, but the datasource's code returns it. It reads the releases of the same package on npmjs.org.",
+      "sourceUrl": "none",
+      "defaultRegistryUrls": [
+        "https://unpkg.com/"
+      ],
+      "customRegistryUrls": false,
+      "registryStrategy": "first",
+      "defaultVersioning": "semver-coerced",
+      "digests": true,
+      "osvEcosystem": null,
+      "githubAlertEcosystem": null
+    }
+  }
+}

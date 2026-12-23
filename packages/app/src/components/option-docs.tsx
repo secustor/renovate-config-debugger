@@ -106,6 +106,19 @@ function placementScope(placement: { parents: readonly string[]; topLevel: boole
 
 /** What an option's card SAYS — the `.option-card` surface around it is the
  *  shared one's, whichever of the two paths opened it. */
+function PatternRow({ rule }: { rule: string | undefined }) {
+  return (
+    <p className="option-card-row">
+      <strong>Patterns:</strong>{" "}
+      {rule ?? (
+        <>
+          globs, or regexes written <code>/…/</code>; a leading <code>!</code> negates an entry.
+        </>
+      )}
+    </p>
+  );
+}
+
 function OptionCardBody({ name, doc }: { name: string; doc?: OptionDoc }) {
   return (
     <>
@@ -162,12 +175,7 @@ function OptionCardBody({ name, doc }: { name: string; doc?: OptionDoc }) {
               option with no placement restriction.
             </p>
           ) : null}
-          {doc.patternMatch ? (
-            <p className="option-card-row">
-              <strong>Patterns:</strong> globs, or regexes written <code>/…/</code>; a leading{" "}
-              <code>!</code> negates an entry.
-            </p>
-          ) : null}
+          {doc.patternMatch ? <PatternRow rule={doc.patternRule} /> : null}
           {doc.supportsTemplating ? (
             <p className="option-card-row">
               <strong>Templating:</strong> supported (<code>{"{{depName}}"}</code> and friends).
