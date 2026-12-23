@@ -1,5 +1,6 @@
 import {
   compareSimulations,
+  runtimeNotesFor,
   notModelledNote,
   type SimulationResult,
 } from "@renovate-config-debugger/engine";
@@ -48,6 +49,8 @@ export interface CompareAnswer {
   /** The side notes and the comparison's own, as the ONE notes array roadmap
    *  073 asked for. Empty when the answer withheld nothing. */
   notes: string[];
+  /** For options either side set off its default. */
+  runtimeNotes: Record<string, string> | undefined;
 }
 
 /** What a changed key does not prove: its later stage was not run. Keys a side's
@@ -112,5 +115,10 @@ export function askCompare(question: CompareQuestion): CompareAnswer {
     ],
     ...(question.keys ? { keys: question.keys } : {}),
   });
-  return { comparison, sideNotes, notes: [...sideNotes, ...(comparison.notes ?? [])] };
+  return {
+    comparison,
+    sideNotes,
+    notes: [...sideNotes, ...(comparison.notes ?? [])],
+    runtimeNotes: runtimeNotesFor(simA.finalDependencyConfig, simB.finalDependencyConfig),
+  };
 }

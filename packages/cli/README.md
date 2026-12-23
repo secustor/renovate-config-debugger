@@ -109,19 +109,23 @@ The rest belong to one command each.
 | `run`        | `--select <a,b,…>`           | `status\|errors\|warnings\|final\|events\|tree\|layers\|platform\|all`  |
 |              | `--keys <a,b,…>`             | only these options of `--select final`                                  |
 |              | `--config-scope <which>`     | `full` (default) \| `package-rules`                                     |
-| `docs`       | `--search`                   | list options whose name matches                                         |
+| `docs`       | `--search`                   | list options whose name, description or documentation matches           |
+|              | `--datasource`               | what a datasource delivers: timestamps, registries, alert coverage      |
+|              | `--full`                     | the whole documentation text (cut after 4000 characters otherwise)      |
 | `extract`    | `--manager <name>`           | force this manager — the only door for a pattern-less manager           |
 
 ### What `docs` answers
 
-Renovate's own option table for the pinned version, projected — nothing here is
-restated prose. Besides type, default, allowed values and deprecation:
+The text of Renovate's official documentation, then Renovate's own option table,
+both for the pinned version. An option without a text there says so. Besides
+type, default, allowed values and deprecation, the table gives:
 
 | line          | says                                                                           |
 | ------------- | ------------------------------------------------------------------------------ |
 | `placement`   | where the option may appear — including `no restriction`, which is a statement |
 | `container`   | the options RESTRICTED to it; any unrestricted option may appear there too     |
-| `patterns`    | values are matched as globs, or regexes when written `/…/`; `!` negates        |
+| `patterns`    | how entries are matched: globs or `/…/` regexes, or the option's own rule      |
+| `runtime`     | a hand-checked runtime fact the option's description leaves out                |
 | `templating`  | the value may carry `{{…}}` template expressions                               |
 | `stage`       | Renovate drops the option once the run passes this stage                       |
 | `mergeable`   | preset and repo values merge rather than replace                               |
@@ -136,6 +140,30 @@ Renovate ships no per-option version history — no `since`, no changelog in the
 package — so neither `rcd docs` nor `get_option_docs` can tell you when an
 option appeared or last changed. They answer only for the version pinned, which
 every header names.
+
+`rcd docs java-version --datasource` (`get_datasource_facts` over MCP) says what a
+datasource can deliver: release timestamps, `sourceUrl`, default registries,
+versioning, digests, and whether OSV or GitHub alerts cover it. `simulate` adds a
+note where a config relies on something the datasource cannot give, such as
+`minimumReleaseAge` without timestamps.
+
+The documentation text (from the renovate git tag of the pinned version) and the
+datasource facts are committed under `src/data/`. After changing the pin by hand,
+run `pnpm --filter @renovate-config-debugger/engine generate:registries`;
+the build fails when they are for another version.
+
+`simulate`, `compare` and `group` repeat the `runtime` fact under `runtimeNotes` for each
+such option the config moved off its default.
+
+With a global config (`--global-config`, or `run_config`'s `globalConfig`), a
+`postUpgradeTasks` command that no `allowedCommands` entry matches is reported
+as a warning (on stderr, or in `run_config`'s `notes`). Commands containing a
+template are not checked.
+
+A datasource name that does not exist in `datasourceTemplate`,
+`overrideDatasource` or `matchDatasources` is reported the same way, with the
+closest real name; Renovate's own validation accepts it. `simulate` does the same
+for the dependency's `datasource`.
 
 ### Narrowing a config answer
 
@@ -551,9 +579,11 @@ Both are Node's own variables. Answers are the same with or without the cache.
 `rcd mcp` speaks MCP over stdio — the same answers as the subcommands, better
 economics for a session. It takes no arguments and writes nothing but the
 protocol to stdout, so point any MCP-capable client at it as a stdio server.
-`extract` is `extract_deps` there: the one tool besides `get_option_docs` that
-takes no `runId` — a filename plus the file's contents in, the dependencies
+`extract` is `extract_deps` there: like `get_option_docs` and
+`get_datasource_facts` it takes no `runId` — a filename plus the file's contents in, the dependencies
 Renovate would extract out, shaped to feed straight into `simulate`.
+`explain_message` has no subcommand: it explains a validator message, or a known
+line from Renovate's runtime log.
 It speaks the 2026-07-28 protocol and the legacy 2025-era `initialize`
 handshake, chosen per connection.
 

@@ -22,6 +22,7 @@ const FLAG_LINES: readonly {
   contains: string;
 }[] = [
   { flag: (d) => d.patternMatch, contains: "patterns:" },
+  { flag: (d) => d.runtimeNotes, contains: "runtime:" },
   { flag: (d) => d.supportsTemplating, contains: "templating: supported" },
   { flag: (d) => d.allowNegative, contains: "negative integers: allowed" },
   { flag: (d) => d.allowString, contains: "string shorthand:" },
