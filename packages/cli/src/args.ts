@@ -96,7 +96,11 @@ export const OPTIONS = {
   },
   "dep-b": { flags: "--dep-b <json>", description: "the B-side dependency to compare" },
   "dep-b-file": { flags: "--dep-b-file <file>", description: "--dep-b, read from a file" },
-  search: { flags: "--search", description: "list options whose name matches" },
+  search: {
+    flags: "--search",
+    description: "list options whose name, description or documentation matches",
+  },
+  full: { flags: "--full", description: "the option's whole documentation text, uncut" },
   verdict: {
     flags: "--verdict <which>",
     description:

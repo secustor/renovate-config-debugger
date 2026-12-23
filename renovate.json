@@ -23,6 +23,7 @@
         ],
         "executionMode": "update",
         "fileFilters": [
+          "packages/cli/src/data/option-docs.generated.json",
           "packages/engine/src/registry-names.generated.ts",
           "packages/engine/test/__snapshots__/**"
         ]
