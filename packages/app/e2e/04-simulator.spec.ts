@@ -190,6 +190,36 @@ test("the merge replay lists every stop, in merge order", async ({ page }) => {
   await expect(replay).toHaveCount(0);
 });
 
+/** A rule wins over the update-type block because Renovate evaluates the rules
+ *  twice, and an override template compiles in the real browser bundle. */
+test("the merge replay shows a rule that writes again in the second pass", async ({ page }) => {
+  await simulateFromLink(
+    page,
+    JSON.stringify({
+      patch: { automerge: false },
+      packageRules: [
+        {
+          matchPackageNames: ["lodash"],
+          overridePackageName: "mirror/{{packageName}}",
+        },
+        { matchManagers: ["npm"], automerge: true },
+      ],
+    }),
+  );
+  await expect(page.locator(".sim-verdict-block")).toContainText("lodash → mirror/lodash");
+
+  const mergeDrawer = drawer(page, "How the final config was built");
+  await mergeDrawer.getByText("How the final config was built").click();
+  await expect(page.locator(".sim-merge-stops .migration-step-counter")).toHaveText([
+    "Start",
+    "Step 1 of 3",
+    "Step 2 of 3",
+    "After the rules",
+    "Step 3 of 3 · second pass",
+    "Result",
+  ]);
+});
+
 /**
  * Roadmap 047/054 — a cross-link opens what it targets. The stop link lives
  * inside a THREAD (054: the ledger row expands into that key's causal story),
