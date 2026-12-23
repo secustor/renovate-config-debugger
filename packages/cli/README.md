@@ -153,6 +153,11 @@ With a global config (`--global-config`, or `run_config`'s `globalConfig`), a
 as a warning (on stderr, or in `run_config`'s `notes`). Commands containing a
 template are not checked.
 
+A datasource name that does not exist in `datasourceTemplate`,
+`overrideDatasource` or `matchDatasources` is reported the same way, with the
+closest real name; Renovate's own validation accepts it. `simulate` does the same
+for the dependency's `datasource`.
+
 ### Narrowing a config answer
 
 Three commands answer with a config document, and two flags project it. Both

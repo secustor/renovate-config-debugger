@@ -1389,6 +1389,16 @@ describe("simulate_group", () => {
     expect(await call("simulate", { runId: plain, dep })).not.toHaveProperty("runtimeNotes");
   });
 
+  test("a datasource that does not exist is named by run_config and simulate", async () => {
+    const content = '{"packageRules":[{"matchDatasources":["git-tag"],"labels":["x"]}]}';
+    const summary = (await call("run_config", { content })) as { runId: string };
+    const noted = { notes: [expect.stringContaining("Closest: git-tags") as unknown] };
+    expect(summary).toMatchObject(noted);
+    const dep = { depName: "x", packageName: "x", datasource: "git-tag" };
+    const simulated = await call("simulate", { runId: summary.runId, dep });
+    expect(JSON.stringify(simulated)).toContain("Closest: git-tags");
+  });
+
   test("run_config warns about a command allowedCommands never matches", async () => {
     const summary = await call("run_config", {
       content: '{"postUpgradeTasks":{"commands":["echo hi"]}}',

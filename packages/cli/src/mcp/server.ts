@@ -41,6 +41,7 @@ import { COMPARE_DETAIL, SIMULATE_DETAIL, simulationPayload } from "../projectio
 import { entryView, indexView } from "../projections/provenance";
 import { RULE_DIGEST_PLANS } from "../projections/rule-provenance";
 import { askCompare } from "../questions/compare";
+import { datasourceNameNotes } from "../questions/datasource-names";
 import { finishDescriptor } from "../questions/dependency";
 import { askExtraction } from "../questions/extract";
 import { askGroup, type GroupUpdate } from "../questions/group";
@@ -629,7 +630,11 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
       });
       throwIfCancelled(ctx);
       const result: TraceResult = await runPipeline(input, ctx.mcpReq.signal);
-      const allNotes = [...notes, ...postUpgradeNotes(result.finalConfig, args.globalConfig)];
+      const allNotes = [
+        ...notes,
+        ...postUpgradeNotes(result.finalConfig, args.globalConfig),
+        ...datasourceNameNotes(result, input),
+      ];
       return runSummary(store.put(result, input), allNotes, store);
     }),
   );

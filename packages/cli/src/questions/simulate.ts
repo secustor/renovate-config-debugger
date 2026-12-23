@@ -5,6 +5,7 @@ import {
 } from "@renovate-config-debugger/engine";
 import { CliError } from "../io";
 import type { RunTransport } from "../run-input";
+import { dependencyDatasourceNotes } from "./datasource-names";
 
 /**
  * "Which packageRules match this update?" — behind `rcd simulate`/`compare`/
@@ -38,7 +39,11 @@ export interface SimulationQuestion {
   signal?: AbortSignal | undefined;
 }
 
-export function askSimulation(question: SimulationQuestion): Promise<SimulationResult> {
+export async function askSimulation(question: SimulationQuestion): Promise<SimulationResult> {
   const config = requireFinalConfig(question.finalConfig, question.transport);
-  return simulatePackageRules({ config, dep: question.dep }, question.signal);
+  const result = await simulatePackageRules({ config, dep: question.dep }, question.signal);
+  return {
+    ...result,
+    notes: [...result.notes, ...dependencyDatasourceNotes(question.dep.datasource)],
+  };
 }
