@@ -21,6 +21,7 @@
   "internalHostAccess": "warn",
   "useCloudMetadataServices": true,
   "userAgent": "Renovate/{{renovateVersion}} (https://github.com/renovatebot/renovate)",
+  "urlReplacements": [],
   "allowedCommands": [],
   "bumpVersions": [],
   "postUpgradeTasks": {
@@ -106,7 +107,7 @@
   "customDatasources": {},
   "dockerChildPrefix": "renovate_",
   "dockerCliOptions": null,
-  "dockerSidecarImage": "ghcr.io/renovatebot/base-image:14.16.3",
+  "dockerSidecarImage": "ghcr.io/renovatebot/base-image:14.16.12",
   "dockerUser": "12021",
   "composerIgnorePlatformReqs": [],
   "goGetDirs": [
@@ -10529,17 +10530,6 @@
       "replacementVersion": "2.0.0"
     },
     {
-      "matchCurrentVersion": ">=5.0.1",
-      "matchDatasources": [
-        "maven"
-      ],
-      "matchPackageNames": [
-        "net.sf.ucanaccess:ucanaccess"
-      ],
-      "replacementName": "io.github.spannm:ucanaccess",
-      "replacementVersion": "5.1.0"
-    },
-    {
       "matchCurrentVersion": ">=0.32.0",
       "matchDatasources": [
         "npm"
@@ -11074,6 +11064,26 @@
         "https://android.googlesource.com/**"
       ],
       "versioning": "regex:^android-(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)_r(?<build>\\d+)$"
+    },
+    {
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "ghcr.io/mend/renovate-ce",
+        "ghcr.io/mend/renovate-ee-server",
+        "ghcr.io/mend/renovate-ee-worker",
+        "ghcr.io/mend/renovate-web-server",
+        "mend/renovate-ce",
+        "mend/renovate-ee-server",
+        "mend/renovate-ee-worker",
+        "mend/renovate-web-server",
+        "docker.io/mend/renovate-ce",
+        "docker.io/mend/renovate-ee-server",
+        "docker.io/mend/renovate-ee-worker",
+        "docker.io/mend/renovate-web-server"
+      ],
+      "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(?:-(?<prerelease>beta\\d+))?(?<compatibility>-full)?$"
     },
     {
       "enabled": false,
