@@ -14,6 +14,10 @@
     "test": "pnpm -r test && pnpm test:tools",
     "test:tools": "vitest run --config vitest.tools.config.ts",
     "build": "pnpm -r build",
+    "evals:build": "node tools/plugin-evals/build-cases.ts",
+    "evals:compare": "node tools/plugin-evals/compare.ts",
+    "evals:prepare": "node tools/plugin-evals/prepare.ts",
+    "evals:run": "node tools/plugin-evals/run.ts",
     "release": "semantic-release"
   },
   "devDependencies": {
