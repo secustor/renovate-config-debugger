@@ -1,9 +1,12 @@
 import { optionsSourceUrl, renovateVersion } from "@renovate-config-debugger/engine";
+import { isString } from "@renovate-config-debugger/engine/is";
 import { boolOption, outputFormat } from "../args";
 import type { Command } from "../command";
 import { CliError, EXIT_OK } from "../io";
+import { jsonLiteral } from "@renovate-config-debugger/engine/json";
 import { emitJson, emitLines } from "../output";
 import { optionDocLines } from "../projections/option-doc";
+import { askDatasourceFacts } from "../questions/datasource-facts";
 import { askOptionDocs } from "../questions/option-docs";
 import { rejectExtraPositionals } from "../run-input";
 
@@ -14,41 +17,68 @@ import { rejectExtraPositionals } from "../run-input";
 export const docsCommand: Command = {
   name: "docs",
   summary: "what does this Renovate option mean? (for the pinned version)",
-  usage: ["docs <option>", "docs <substring> --search"],
+  usage: ["docs <option> [--full]", "docs <text> --search", "docs <name> --datasource"],
   details: [
     `Every answer is Renovate ${renovateVersion}'s own option table: type, default, allowed`,
     'values, where the option may appear (including "anywhere"), glob/regex and templating',
-    "support, and, for a container, the options restricted to it.",
+    "support, and, for a container, the options restricted to it. The text from Renovate's",
+    "documentation for that version comes first; a long one is cut unless you pass --full.",
     `Source, pinned: ${optionsSourceUrl}`,
     "",
     "Renovate ships no per-option version history, so this cannot tell you when an option was",
     "added, changed or last worked differently — only what it means in the pinned version.",
   ],
-  options: ["search", "format"],
-  run(args, io) {
+  options: ["search", "full", "datasource", "format"],
+  async run(args, io) {
     const format = outputFormat(args);
     rejectExtraPositionals(args, "docs", 0);
     const query = args.positionals[0];
     if (!query) {
       throw new CliError("name an option, e.g. `rcd docs packageRules`");
     }
-    const answer = askOptionDocs({
+    if (boolOption(args, "datasource")) {
+      const facts = await askDatasourceFacts(query);
+      if (format === "json") {
+        emitJson(io, { renovateVersion, ...facts });
+      } else {
+        emitLines(io, [
+          `${query} (datasource) — Renovate ${renovateVersion}`,
+          "",
+          ...Object.entries(facts)
+            .filter(([key]) => key !== "datasource")
+            .map(([key, value]) => `${key}: ${isString(value) ? value : jsonLiteral(value)}`),
+        ]);
+      }
+      return EXIT_OK;
+    }
+    const answer = await askOptionDocs({
       name: query,
       search: boolOption(args, "search"),
+      full: boolOption(args, "full"),
       transport: "cli",
     });
 
     if (answer.kind === "search") {
-      const { matches, total } = answer;
+      const { matches, total, notes } = answer;
       if (format === "json") {
-        emitJson(io, { renovateVersion, optionsSourceUrl, query, matches });
+        emitJson(io, {
+          renovateVersion,
+          optionsSourceUrl,
+          query,
+          matches,
+          ...(notes.length > 0 ? { notes } : {}),
+        });
       } else {
         emitLines(io, [
           `${matches.length} of ${total} options in Renovate ${renovateVersion} match "${query}":`,
-          ...matches.map((doc) => `  ${doc.name.padEnd(32)} ${doc.type}`),
+          ...matches.map((doc) => {
+            const where = doc.matchedIn === "name" ? "" : `  (in its ${doc.matchedIn})`;
+            return `  ${doc.name.padEnd(32)} ${doc.type}${where}`;
+          }),
+          ...notes,
         ]);
       }
-      return Promise.resolve(EXIT_OK);
+      return EXIT_OK;
     }
 
     if (format === "json") {
@@ -56,6 +86,6 @@ export const docsCommand: Command = {
     } else {
       emitLines(io, optionDocLines(answer.doc, renovateVersion));
     }
-    return Promise.resolve(EXIT_OK);
+    return EXIT_OK;
   },
 };

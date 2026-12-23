@@ -41,7 +41,8 @@
   },
   "scripts": {
     "rcd": "node ./bin/rcd-dev.mjs",
-    "build": "node scripts/check-compat.ts && vite build",
+    "build": "node scripts/check-compat.ts && node scripts/generate-option-docs.ts --check && node ../engine/scripts/generate-datasource-facts.mjs --check && vite build",
+    "generate:option-docs": "node scripts/generate-option-docs.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --project cli",
     "test:bundle": "vitest run --project bundle"

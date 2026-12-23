@@ -41,6 +41,7 @@ function sim(
     // Roadmap 044: the merge step-through's snapshots — a fixture that leaves
     // them empty is honestly saying NO step wrote any of its final config, so
     // every value in it reads as an inherited default (replay-02 N8).
+    layers: [],
     mergeSteps: [],
     errors: [],
     warnings: [],

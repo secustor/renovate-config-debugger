@@ -247,3 +247,46 @@ git+https://user:s3cret@git.example.com/acme/tool.git@v1.0.0
     },
   },
 ];
+
+/** Registries that a support file sets, each URL with credentials in it. */
+export const SUPPORT_REGISTRY_CASES: {
+  manager: string;
+  fileName: string;
+  content: string;
+  support: { fileName: string; content: string };
+  registryUrls: string[];
+}[] = [
+  {
+    manager: "nuget",
+    fileName: "src/App.csproj",
+    content:
+      '<Project><ItemGroup><PackageReference Include="Serilog" Version="3.1.1" /></ItemGroup></Project>',
+    support: {
+      fileName: "NuGet.config",
+      content: `<configuration><packageSources><clear />
+<add key="private" value="https://user:s3cret@nuget.example.com/v3/index.json" />
+</packageSources></configuration>`,
+    },
+    registryUrls: ["https://nuget.example.com/v3/index.json"],
+  },
+  {
+    manager: "cargo",
+    fileName: "Cargo.toml",
+    content: '[dependencies]\nacme = { version = "1.0.0", registry = "private" }\n',
+    support: {
+      fileName: ".cargo/config.toml",
+      content: '[registries.private]\nindex = "https://user:s3cret@crates.example.com/git/index"\n',
+    },
+    registryUrls: ["https://crates.example.com/git/index"],
+  },
+  {
+    manager: "npm",
+    fileName: "packages/web/package.json",
+    content: JSON.stringify({ dependencies: { react: "17.0.0" } }),
+    support: {
+      fileName: ".yarnrc.yml",
+      content: "npmRegistryServer: https://user:s3cret@npm.example.com/\n",
+    },
+    registryUrls: ["https://npm.example.com/"],
+  },
+];

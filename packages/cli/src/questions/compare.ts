@@ -1,4 +1,9 @@
-import { compareSimulations, type SimulationResult } from "@renovate-config-debugger/engine";
+import {
+  compareSimulations,
+  runtimeNotesFor,
+  notModelledNote,
+  type SimulationResult,
+} from "@renovate-config-debugger/engine";
 import type { ConfigScope } from "../projections/config-view";
 import {
   type CompareDetail,
@@ -44,6 +49,37 @@ export interface CompareAnswer {
   /** The side notes and the comparison's own, as the ONE notes array roadmap
    *  073 asked for. Empty when the answer withheld nothing. */
   notes: string[];
+  /** For options either side set off its default. */
+  runtimeNotes: Record<string, string> | undefined;
+}
+
+/** What a changed key does not prove: its later stage was not run. Keys a side's
+ *  rules wrote are already covered by that side's own notes. */
+function laterStageNote(
+  sims: readonly SimulationResult[],
+  delta: readonly { key: string }[],
+): string[] {
+  const written = new Set(
+    sims.flatMap((sim) => sim.mergeSteps.flatMap((step) => step.merged.map(({ key }) => key))),
+  );
+  const note = notModelledNote(delta.map(({ key }) => key).filter((key) => !written.has(key)));
+  return note === undefined ? [] : [note];
+}
+
+/** The same config value can mean another strategy for another manager. */
+function rangeStrategyNote(simA: SimulationResult, simB: SimulationResult): string[] {
+  const a = simA.effectiveRangeStrategy?.effective;
+  const b = simB.effectiveRangeStrategy?.effective;
+  return a !== undefined && b !== undefined && a !== b
+    ? [`effective rangeStrategy: A=${a}, B=${b}`]
+    : [];
+}
+
+/** The branch is not a config key, so the delta alone would miss a move. */
+function branchNote(simA: SimulationResult, simB: SimulationResult): string[] {
+  const a = simA.branch?.branchName ?? "none";
+  const b = simB.branch?.branchName ?? "none";
+  return a === b ? [] : [`branch: A=${a}, B=${b}`];
 }
 
 export function askCompare(question: CompareQuestion): CompareAnswer {
@@ -67,22 +103,30 @@ export function askCompare(question: CompareQuestion): CompareAnswer {
     // reads) — a typo'd descriptor is exactly what makes two sides agree.
     ...sides.flatMap(({ label, sim }) => sim.notes.map((note) => `${label} — ${note}`)),
   ];
-  const comparison = comparisonPayload(
-    compareSimulations(simA, simB, {
-      mode: comparisonMode(question.twoConfigs, question.twoDeps),
-    }),
-    {
-      scope: question.scope,
-      detail: question.detail,
-      transport,
-      sideKeys: [
-        ...new Set([
-          ...Object.keys(simA.finalDependencyConfig),
-          ...Object.keys(simB.finalDependencyConfig),
-        ]),
-      ],
-      ...(question.keys ? { keys: question.keys } : {}),
-    },
+  const compared = compareSimulations(simA, simB, {
+    mode: comparisonMode(question.twoConfigs, question.twoDeps),
+  });
+  sideNotes.push(
+    ...laterStageNote([simA, simB], compared.configDelta),
+    ...rangeStrategyNote(simA, simB),
+    ...branchNote(simA, simB),
   );
-  return { comparison, sideNotes, notes: [...sideNotes, ...(comparison.notes ?? [])] };
+  const comparison = comparisonPayload(compared, {
+    scope: question.scope,
+    detail: question.detail,
+    transport,
+    sideKeys: [
+      ...new Set([
+        ...Object.keys(simA.finalDependencyConfig),
+        ...Object.keys(simB.finalDependencyConfig),
+      ]),
+    ],
+    ...(question.keys ? { keys: question.keys } : {}),
+  });
+  return {
+    comparison,
+    sideNotes,
+    notes: [...sideNotes, ...(comparison.notes ?? [])],
+    runtimeNotes: runtimeNotesFor(simA.finalDependencyConfig, simB.finalDependencyConfig),
+  };
 }

@@ -1,4 +1,8 @@
-import type { DependencyDescriptor, SimulationResult } from "@renovate-config-debugger/engine";
+import {
+  type DependencyDescriptor,
+  runtimeNotesFor,
+  type SimulationResult,
+} from "@renovate-config-debugger/engine";
 import { blindTallyNote, type GroupTally, groupTally, inputGaps } from "../projections/group";
 import type { RunTransport } from "../run-input";
 
@@ -8,11 +12,11 @@ import type { RunTransport } from "../run-input";
  */
 
 /** One simulated pending update: the union of the slices the answer needs —
- *  the tally's `finalDependencyConfig`, the gap notes' `missingInputs`, and the
+ *  the tally's `finalDependencyConfig` and `branch`, the gap notes' `missingInputs`, and the
  *  simulation's own input notes. */
 export interface GroupUpdate {
   dep: DependencyDescriptor;
-  sim: Pick<SimulationResult, "finalDependencyConfig" | "missingInputs" | "notes">;
+  sim: Pick<SimulationResult, "finalDependencyConfig" | "branch" | "missingInputs" | "notes">;
 }
 
 export interface GroupAnswer {
@@ -26,6 +30,8 @@ export interface GroupAnswer {
   /** The blind-tally correction, the tally's own notes, the member notes and
    *  the gaps, as the ONE notes array roadmap 073 asked for. */
   notes: string[];
+  /** For options any member's config set off its default. */
+  runtimeNotes: Record<string, string> | undefined;
 }
 
 /**
@@ -51,5 +57,6 @@ export function askGroup(question: {
     gaps,
     inputNotes,
     notes: [...(blind ? [blind] : []), ...tally.notes, ...inputNotes, ...gaps],
+    runtimeNotes: runtimeNotesFor(...updates.map(({ sim }) => sim.finalDependencyConfig)),
   };
 }

@@ -15,6 +15,7 @@ import { runCommand } from "./commands/run";
 import { simulateCommand } from "./commands/simulate";
 import { treeCommand } from "./commands/tree";
 import { validateCommand } from "./commands/validate";
+import { versionsCommand } from "./commands/versions";
 import { errorMessage } from "@renovate-config-debugger/engine/errors";
 import { CliError, type CliIo, EXIT_ERROR, EXIT_OK } from "./io";
 
@@ -47,6 +48,7 @@ export const COMMANDS: readonly Command[] = [
   simulateCommand,
   compareCommand,
   groupCommand,
+  versionsCommand,
   docsCommand,
   extractCommand,
   mcpCommand,

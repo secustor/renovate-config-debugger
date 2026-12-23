@@ -1,0 +1,10 @@
+resources:
+  - github.com/acme/base//deploy?ref=v1.4.0
+  - https://git.example.com/acme/other.git?ref=v2.0.0
+images:
+  - name: nginx
+    newTag: 1.25.0
+helmCharts:
+  - name: redis
+    repo: https://user:s3cret@charts.example.com/stable
+    version: 18.1.0

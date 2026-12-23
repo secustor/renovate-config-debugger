@@ -18,6 +18,8 @@
 import { join, normalize, parse } from "pathe";
 
 const files = new Map<string, string>();
+/** Which of `files` a manager looked up, so a support file nobody asked for can be named. */
+const lookedUp = new Set<string>();
 
 function keyOf(fileName: string): string {
   return normalize(fileName).replace(/^\.\//, "");
@@ -39,6 +41,19 @@ export function isValidLocalPath(path: string): boolean {
 
 export function resetLocalFiles(): void {
   files.clear();
+  lookedUp.clear();
+}
+
+export function wasLookedUp(fileName: string): boolean {
+  return lookedUp.has(keyOf(fileName));
+}
+
+function lookUp(key: string): boolean {
+  const found = files.has(key);
+  if (found) {
+    lookedUp.add(key);
+  }
+  return found;
 }
 
 /**
@@ -63,7 +78,8 @@ export function readLocalFile(fileName: string, _encoding?: string): Promise<str
   if (!isValidLocalPath(fileName)) {
     return Promise.resolve(null);
   }
-  return Promise.resolve(files.get(keyOf(fileName)) ?? null);
+  const key = keyOf(fileName);
+  return Promise.resolve(lookUp(key) ? (files.get(key) ?? null) : null);
 }
 
 export function writeLocalFile(fileName: string, fileContent: string): Promise<void> {
@@ -79,12 +95,12 @@ export function deleteLocalFile(fileName: string): Promise<void> {
 export function localPathExists(pathName: string): Promise<boolean> {
   const key = keyOf(pathName);
   const asDir = `${key}/`;
-  const exists = files.has(key) || [...files.keys()].some((k) => k.startsWith(asDir));
+  const exists = lookUp(key) || [...files.keys()].some((k) => k.startsWith(asDir));
   return Promise.resolve(exists);
 }
 
 export function localPathIsFile(pathName: string): Promise<boolean> {
-  return Promise.resolve(files.has(keyOf(pathName)));
+  return Promise.resolve(lookUp(keyOf(pathName)));
 }
 
 export function localPathIsSymbolicLink(_pathName: string): Promise<boolean> {
@@ -123,7 +139,7 @@ export async function findUpLocal(
   for (;;) {
     for (const name of names) {
       const candidate = current === "." || current === "" ? name : join(current, name);
-      if (files.has(keyOf(candidate))) {
+      if (lookUp(keyOf(candidate))) {
         return keyOf(candidate);
       }
     }

@@ -1,0 +1,69 @@
+{
+  "file": {
+    "manager": "gradle",
+    "fileName": "build.gradle",
+    "deps": [
+      {
+        "depName": "org.slf4j:slf4j-api",
+        "currentValue": "2.0.13",
+        "managerData": {
+          "fileReplacePosition": 82,
+          "packageFile": "build.gradle"
+        },
+        "fileReplacePosition": 82,
+        "datasource": "maven",
+        "registryUrls": [
+          "https://maven.example.com/releases"
+        ],
+        "depType": "dependencies"
+      }
+    ],
+    "datasource": "maven"
+  },
+  "otherFiles": [
+    {
+      "manager": "gradle",
+      "fileName": "gradle.properties",
+      "deps": [
+        {
+          "depName": "com.squareup.okio:okio",
+          "currentValue": "3.9.0",
+          "managerData": {
+            "fileReplacePosition": 12,
+            "packageFile": "gradle.properties"
+          },
+          "sharedVariableName": "okioVersion",
+          "fileReplacePosition": 12,
+          "datasource": "maven",
+          "registryUrls": [
+            "https://maven.example.com/releases"
+          ],
+          "depType": "dependencies"
+        }
+      ],
+      "datasource": "maven"
+    },
+    {
+      "manager": "gradle",
+      "fileName": "gradle/libs.versions.toml",
+      "deps": [
+        {
+          "currentValue": "33.2.0-jre",
+          "managerData": {
+            "fileReplacePosition": 20,
+            "packageFile": "gradle/libs.versions.toml"
+          },
+          "depName": "com.google.guava:guava",
+          "sharedVariableName": "guava",
+          "fileReplacePosition": 20,
+          "datasource": "maven",
+          "registryUrls": [
+            "https://maven.example.com/releases"
+          ],
+          "depType": "dependencies"
+        }
+      ],
+      "datasource": "maven"
+    }
+  ]
+}

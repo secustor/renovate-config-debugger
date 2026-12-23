@@ -500,6 +500,22 @@ describe("simulate answers in one sentence", () => {
     expect(payload.flattened.note).toBe("the `minor` block merged up and set: `automerge`");
   });
 
+  test("a rule that wins over the block in the second pass is reported as winning", async () => {
+    const run = await runCli([
+      "simulate",
+      fixture("automerge-block-overruled.json"),
+      "--format",
+      "json",
+      "--dep",
+      '{"depName":"react","currentValue":"17.0.0","newValue":"17.1.0"}',
+    ]);
+    const payload = run.json() as VerdictJson;
+    expect(payload.verdict.text).toBe(
+      "This minor update WOULD NOT automerge (your `minor` block enables it, but a matching rule turns it off again).",
+    );
+    expect(payload.flattened.note).toContain("Matching rules then set `automerge` again");
+  });
+
   /** The disambiguation: `merged` is empty for a major update, and used to be
    *  the whole story. The block exists — it is Renovate's own — and the
    *  authored `minor` block is the one that was dropped without applying. */
@@ -613,4 +629,59 @@ describe("simulate on a rule the tool cannot evaluate", () => {
     expect(run.stdout).toContain("could not be EVALUATED");
     expect(run.stdout).toContain("may not reflect a real Renovate run");
   });
+});
+
+test("simulate says which strategy `auto` means and that bun cannot bump the version", async () => {
+  const run = await runCli([
+    "simulate",
+    fixture("later-stages.json"),
+    "--dep",
+    '{"depName":"react","manager":"bun","currentValue":"^17.0.0","newValue":"^18.0.0"}',
+  ]);
+  expect(run.stdout).toContain(
+    "rangeStrategy: `auto` means `update-lockfile` here. bun also reads",
+  );
+  expect(run.stdout).toContain("`bumpVersion` has no effect for bun; use `bumpVersions`");
+});
+
+test("names the branch, and what the update lacks for it", async () => {
+  const file = fixture("group-everything.json");
+  const full = await runCli([
+    "simulate",
+    file,
+    "--dep",
+    '{"depName":"react","updateType":"major","newValue":"19.0.0"}',
+  ]);
+  expect(full.stdout).toContain("Branch: renovate/major-all.");
+  const unset = '{"depName":"react","updateType":"major"}';
+  const ungrouped = await runCli(["simulate", fixture("clean.json"), "--dep", unset]);
+  expect(ungrouped.stdout).toContain(
+    "Branch: renovate/react-{newMajor}.x (this update leaves newMajor unset).",
+  );
+});
+
+const lodashFix = (vulnerability: unknown) =>
+  JSON.stringify({
+    depName: "lodash",
+    manager: "npm",
+    datasource: "npm",
+    currentValue: "4.17.20",
+    newValue: "4.17.21",
+    vulnerability,
+  });
+
+test("a vulnerability is simulated as a security update, and a bad one is refused", async () => {
+  const file = fixture("group-everything.json");
+  const run = await runCli([
+    "simulate",
+    file,
+    "--dep",
+    lodashFix({ fixedVersion: "4.17.21", source: "osv" }),
+  ]);
+  expect(run.stdout).toContain("Branch: renovate/npm-lodash-vulnerability.");
+  expect(run.stdout).toContain("replaced `groupName`");
+  expect(run.stdout).not.toContain("global-only");
+  const bad = await runCli(["simulate", file, "--dep", lodashFix({ fixedVersion: "4.17.21" })]);
+  expect(bad.code).toBe(1);
+  expect(bad.stderr).toContain("`vulnerability` must be");
 });

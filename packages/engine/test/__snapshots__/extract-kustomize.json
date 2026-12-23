@@ -1,0 +1,37 @@
+{
+  "manager": "kustomize",
+  "fileName": "deploy/kustomization.yaml",
+  "deps": [
+    {
+      "currentValue": "v1.4.0",
+      "datasource": "github-tags",
+      "depName": "acme/base",
+      "depType": "Kustomization"
+    },
+    {
+      "datasource": "git-tags",
+      "depName": "git.example.com/acme/other",
+      "packageName": "https://git.example.com/acme/other.git",
+      "currentValue": "v2.0.0",
+      "depType": "Kustomization"
+    },
+    {
+      "depName": "nginx",
+      "packageName": "nginx",
+      "currentValue": "1.25.0",
+      "datasource": "docker",
+      "replaceString": "1.25.0",
+      "autoReplaceStringTemplate": "{{newValue}}{{#if newDigest}}@{{newDigest}}{{/if}}",
+      "depType": "Kustomization"
+    },
+    {
+      "depName": "redis",
+      "currentValue": "18.1.0",
+      "registryUrls": [
+        "https://charts.example.com/stable"
+      ],
+      "datasource": "helm",
+      "depType": "HelmChart"
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 import {
   EXTRACTABLE_MANAGERS,
   type CustomManagerInput,
+  type ExtractFile,
   extractCustomDeps,
   extractDeps,
   type ExtractionPlan,
@@ -15,6 +16,7 @@ import {
 } from "@renovate-config-debugger/engine";
 import { isPlainObject, isTruthy } from "@renovate-config-debugger/engine/is";
 import { jsonText } from "@renovate-config-debugger/engine/json";
+import { NODE_MANAGERS } from "@renovate-config-debugger/engine/node-managers";
 import { CliError } from "../io";
 import {
   customSectionNotes,
@@ -24,11 +26,14 @@ import {
   notRunMessage,
   notRunNote,
   offByDefaultNote,
+  NPM_LOCK_NOTE,
   packageJsonTakeoverNote,
+  repositoryNote,
   sectionOf,
   supersededNote,
   supersedingNote,
   unrunnableNotes,
+  unusedFilesNote,
 } from "../projections/extract";
 import { wouldRefuse } from "../run-input";
 
@@ -54,6 +59,8 @@ export interface ExtractionQuestion {
   /** The path as Renovate sees it: relative to the repository root. */
   fileName: string;
   content: string;
+  /** Other files of the repository, for the managers that read more than one. */
+  files?: readonly ExtractFile[] | undefined;
   manager?: string | undefined;
   run?: ExtractionRun | undefined;
   /** One `customManagers` block to try, in `run`'s config or in the defaults. */
@@ -95,61 +102,141 @@ function withNotes(section: ExtractSection, notes: readonly string[]): ExtractSe
   return notes.length === 0 ? section : { ...section, notes: [...(section.notes ?? []), ...notes] };
 }
 
-/** Upstream's supersedes step, for a repository without lock files. */
+/** `manager` and the managers whose result decides whether its rows survive. */
+function withRivals(manager: string, candidates: readonly string[]): string[] {
+  const rivals = [...supersedersOf(manager), ...(SUPERSEDES_MANAGERS[manager] ?? [])];
+  return [manager, ...rivals.filter((name) => candidates.includes(name))];
+}
+
+function lockFilesOf(section: ExtractSection | undefined): string[] {
+  if (section === undefined) {
+    return [];
+  }
+  return (section.ok ? section.file.lockFiles : section.lockFiles) ?? [];
+}
+
+/** Upstream's supersedes step: the superseding manager wins, unless the other one
+ *  has a lock file for this package file. */
 function markSuperseded(sections: readonly ExtractSection[]): ExtractSection[] {
-  const extracted = (name: string) =>
-    sections.some((section) => section.ok && section.manager === name);
+  const sectionFor = (name: string) => sections.find((section) => section.manager === name);
   return sections.map((section) => {
     const { manager } = section;
     if (!section.ok || manager === undefined) {
       return section;
     }
-    const by = supersedersOf(manager).find(extracted);
-    if (by !== undefined) {
-      return withNotes({ ...section, supersededBy: by }, [supersededNote(manager, by)]);
+    for (const over of SUPERSEDES_MANAGERS[manager] ?? []) {
+      const other = sectionFor(over);
+      const locks = lockFilesOf(other);
+      if (locks.length > 0) {
+        const note = supersededNote(manager, over, locks);
+        return withNotes({ ...section, supersededBy: over }, [note]);
+      }
+      if (other?.ok) {
+        return withNotes(section, [supersedingNote(manager, over)]);
+      }
     }
-    const over = SUPERSEDES_MANAGERS[manager]?.find(extracted);
-    return over === undefined ? section : withNotes(section, [supersedingNote(manager, over)]);
+    const by = supersedersOf(manager).find((name) => sectionFor(name)?.ok);
+    if (by === undefined) {
+      return section;
+    }
+    const locks = lockFilesOf(section);
+    return locks.length > 0
+      ? withNotes(section, [supersedingNote(manager, by, locks)])
+      : withNotes({ ...section, supersededBy: by }, [supersededNote(manager, by)]);
   });
 }
 
+/** Lock files that decide who keeps the package.json next to them: bun and deno
+ *  supersede npm, unless npm has a lock file of its own. */
+const TAKEOVER_LOCKS: Readonly<Record<string, readonly string[]>> = {
+  bun: ["bun.lock", "bun.lockb"],
+  deno: ["deno.lock"],
+};
+const NPM_LOCKS = ["package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml"];
+
+/** The first of `names` that was supplied for the asked file's directory. */
+function suppliedSibling(
+  { fileName, files = [] }: ExtractionQuestion,
+  names: readonly string[],
+): string | undefined {
+  const dir = fileName.slice(0, fileName.lastIndexOf("/") + 1);
+  return names.map((name) => dir + name).find((path) => files.some((f) => f.fileName === path));
+}
+
 /** bun and deno, unless the config keeps them from running. */
-function takeoverNotes({ question, config }: Scope): string[] {
+function markTakeover({ question, config }: Scope, section: ExtractSection): ExtractSection {
   if (question.fileName.split("/").at(-1) !== "package.json") {
-    return [];
+    return section;
   }
-  const takers = ["bun", "deno"].filter(
+  const takers = Object.keys(TAKEOVER_LOCKS).filter(
     (name) =>
       config === undefined ||
       planManager(question.fileName, config, name).notRunBecause.every(
         (reason) => reason === "no-pattern-match",
       ),
   );
-  return takers.length === 0 ? [] : [packageJsonTakeoverNote(takers)];
+  if (takers.length === 0) {
+    return section;
+  }
+  const npmLock = suppliedSibling(question, NPM_LOCKS);
+  if (npmLock !== undefined) {
+    return withNotes(section, [
+      supersedingNote("npm", takers.join(" or "), [npmLock]),
+      NPM_LOCK_NOTE,
+    ]);
+  }
+  for (const by of takers) {
+    const lock = suppliedSibling(question, TAKEOVER_LOCKS[by] ?? []);
+    if (lock !== undefined) {
+      const note = supersededNote("npm", by, [lock]);
+      return withNotes({ ...section, supersededBy: by }, [note]);
+    }
+  }
+  return withNotes(section, [packageJsonTakeoverNote(takers)]);
+}
+
+/** The files a repository-wide manager gets: those its file patterns and the path
+ *  options select, or all of them when it is forced on a file they do not. */
+function packageFilesFor({ question, config }: Scope, manager: string): string[] {
+  const { fileName, files = [] } = question;
+  const claims = (path: string) =>
+    config === undefined
+      ? matchManagersForFile(path).includes(manager)
+      : planManager(path, config, manager).notRunBecause.length === 0;
+  const paths = [fileName, ...files.map((file) => file.fileName)];
+  return claims(fileName) ? paths.filter(claims) : paths;
+}
+
+function isRepositoryWide(manager: string): boolean {
+  return Object.hasOwn(NODE_MANAGERS.repository, manager);
 }
 
 async function runBuiltIn(scope: Scope, manager: string): Promise<ExtractSection> {
   const { question, config } = scope;
-  const { fileName, content, signal } = question;
+  const { fileName, content, files = [], signal } = question;
   const outcome = await extractDeps(
     {
       fileName,
       content,
+      supportFiles: [...files],
       manager,
+      extraManagers: NODE_MANAGERS,
+      ...(isRepositoryWide(manager) ? { packageFiles: packageFilesFor(scope, manager) } : {}),
       ...(config === undefined ? {} : { config: managerExtractConfig(config, manager) }),
     },
     signal,
   );
   if (!outcome.ok) {
     const why = outcome.reason === "unsupported-manager" ? unrunnableNotes(manager) : [];
-    return withNotes({ manager, ...outcome }, why);
+    return withNotes({ manager, ...sectionOf(outcome) }, [...why, ...repositoryNote(manager)]);
   }
+  const section: ExtractSection = { manager, ...sectionOf(outcome) };
   return withNotes(
-    { manager, ...sectionOf(outcome) },
+    manager === "npm" ? markTakeover(scope, section) : section,
     [
-      ...(manager === "npm" ? takeoverNotes(scope) : []),
       ...(config === undefined ? [offByDefaultNote(manager)] : []),
-      noRegistryNote(outcome.file),
+      noRegistryNote(outcome.file, outcome.supportFilesRead),
+      ...repositoryNote(manager),
     ].filter(isTruthy),
   );
 }
@@ -188,7 +275,11 @@ async function inOrder(
 }
 
 function isExtractable(manager: string): boolean {
-  return EXTRACTABLE_MANAGERS.includes(manager);
+  return (
+    EXTRACTABLE_MANAGERS.includes(manager) ||
+    Object.hasOwn(NODE_MANAGERS.file, manager) ||
+    isRepositoryWide(manager)
+  );
 }
 
 /** No config: the default patterns pick the managers. */
@@ -204,11 +295,7 @@ async function askDefaults(scope: Scope): Promise<ExtractReport> {
     const section = withNotes(sectionOf(outcome), matchedManagers.flatMap(unrunnableNotes));
     return { ...base, results: [section] };
   }
-  // A forced manager's superseders run too: whether its rows survive depends on them.
-  const wanted =
-    manager === undefined
-      ? claimants
-      : [manager, ...supersedersOf(manager).filter((name) => claimants.includes(name))];
+  const wanted = manager === undefined ? claimants : withRivals(manager, claimants);
   const results = markSuperseded(
     await inOrder(wanted.map((name) => () => runBuiltIn(scope, name))),
   );
@@ -243,9 +330,7 @@ async function askRun(scope: Scope, config: Config, plan: ExtractionPlan): Promi
     );
   let builtIn = running.filter((c) => c.customManager === undefined).map((c) => c.manager);
   if (manager !== undefined) {
-    builtIn = custom
-      ? []
-      : [manager, ...supersedersOf(manager).filter((name) => runningNames.includes(name))];
+    builtIn = custom ? [] : withRivals(manager, runningNames);
   }
   let results = markSuperseded(
     await inOrder([...builtIn.map((name) => () => runBuiltIn(scope, name)), ...blocks]),
@@ -339,8 +424,44 @@ async function askInlineBlock(question: ExtractionQuestion): Promise<ExtractRepo
   };
 }
 
+function repositoryPath(fileName: string): string {
+  return fileName.replace(/^(?:\.\/)+/, "");
+}
+
+/** The supplied files, one spelling per path; a second text for a path is an error. */
+function normalizedFiles({ fileName, files = [] }: ExtractionQuestion): ExtractFile[] {
+  const seen = new Set([repositoryPath(fileName)]);
+  return files.map((file) => {
+    const path = repositoryPath(file.fileName);
+    if (seen.has(path)) {
+      throw new CliError(`${path} is passed twice; pass each file once`);
+    }
+    seen.add(path);
+    return { ...file, fileName: path };
+  });
+}
+
+/** The supplied files without any effect: a wrong path would otherwise go unnoticed. */
+function unusedFiles(question: ExtractionQuestion, sections: readonly ExtractSection[]): string[] {
+  const used = new Set(sections.flatMap((section) => section.supportFilesRead ?? []));
+  const lock = suppliedSibling(question, Object.values(TAKEOVER_LOCKS).flat());
+  if (lock !== undefined && sections.some((section) => section.manager === "npm")) {
+    used.add(lock);
+  }
+  return (question.files ?? []).map(({ fileName }) => fileName).filter((path) => !used.has(path));
+}
+
 export async function askExtraction(asked: ExtractionQuestion): Promise<ExtractReport> {
-  const question = { ...asked, fileName: asked.fileName.replace(/^(?:\.\/)+/, "") };
+  const files = normalizedFiles(asked);
+  const question = { ...asked, fileName: repositoryPath(asked.fileName), files };
+  const report = await answer(question);
+  const unused = unusedFiles(question, report.results);
+  return unused.length === 0
+    ? report
+    : { ...report, notes: [...report.notes, unusedFilesNote(unused)] };
+}
+
+async function answer(question: ExtractionQuestion): Promise<ExtractReport> {
   const { fileName, manager, customManager, run } = question;
   if (manager !== undefined && customManager !== undefined) {
     throw new CliError("pass either a manager or a customManager block, not both");
@@ -367,5 +488,5 @@ export async function askExtraction(asked: ExtractionQuestion): Promise<ExtractR
 
 /** Whether at least one section actually produced dependencies. */
 export function anySucceeded(report: ExtractReport): boolean {
-  return report.results.some((outcome) => outcome.ok);
+  return report.results.some((outcome) => outcome.ok || outcome.otherFiles !== undefined);
 }

@@ -13,7 +13,7 @@ import { crossRuleIndex } from "@/lib/rule-cross-index";
 import { hasEvaluationError, isFailingClause, isNoInputNoMatch } from "@/lib/rule-verdict";
 import { jsonSnippet } from "@/lib/value-preview";
 import { buildNoInputCaveat } from "@/lib/verdict-sentence";
-import { overridingStopIndex } from "./merge-override";
+import { lastWrites, overridingStopIndex } from "./merge-override";
 import { clauseEvaluated, ruleLabel } from "./rule-format";
 import { ruleRef } from "@/lib/rule-ref";
 
@@ -197,12 +197,11 @@ function buildWrites(
   ruleIndex: number,
   mergeSteps: MergeStep[],
 ): Pick<PinMatchedRule, "writes" | "wroteSummary" | "conflictNote"> {
-  const stopIndex = mergeSteps.findIndex((s) => s.kind === "rule" && s.ruleIndex === ruleIndex);
-  const step = stopIndex === -1 ? undefined : mergeSteps[stopIndex];
-  if (!step || step.merged.length === 0) {
+  const written = lastWrites(mergeSteps, ruleIndex);
+  if (written.length === 0) {
     return { writes: [], wroteSummary: "no writes" };
   }
-  const writes: PinWrite[] = step.merged.map((entry) => {
+  const writes: PinWrite[] = written.map(({ entry, stopIndex }) => {
     // The same walk `rule-evidence.ts` does, and now literally the same code:
     // the popover and this card must agree on which step won a key.
     const overriderAt = overridingStopIndex(mergeSteps, stopIndex, entry.key);
@@ -231,9 +230,11 @@ function buildWrites(
       conflictNote: `${lost.overriddenBy} runs later and rewrote ${lost.key}.`,
     };
   }
-  const beaten = mergeSteps
-    .slice(0, stopIndex)
-    .findLast((earlier) => earlier.merged.some((m) => writes.some((w) => w.key === m.key)));
+  const beaten = mergeSteps.findLast(
+    (earlier, at) =>
+      earlier.ruleIndex !== ruleIndex &&
+      earlier.merged.some((m) => written.some((w) => at < w.stopIndex && w.entry.key === m.key)),
+  );
   if (beaten) {
     const key = writes.find((w) => beaten.merged.some((m) => m.key === w.key));
     return {

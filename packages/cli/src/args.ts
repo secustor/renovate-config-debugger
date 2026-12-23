@@ -96,7 +96,19 @@ export const OPTIONS = {
   },
   "dep-b": { flags: "--dep-b <json>", description: "the B-side dependency to compare" },
   "dep-b-file": { flags: "--dep-b-file <file>", description: "--dep-b, read from a file" },
-  search: { flags: "--search", description: "list options whose name matches" },
+  candidates: {
+    flags: "--candidates <a,b,…>",
+    description: "the versions to check, as the registry spells them",
+  },
+  search: {
+    flags: "--search",
+    description: "list options whose name, description or documentation matches",
+  },
+  datasource: {
+    flags: "--datasource",
+    description: "read the name as a datasource: timestamps, registries, alert coverage",
+  },
+  full: { flags: "--full", description: "the option's whole documentation text, uncut" },
   verdict: {
     flags: "--verdict <which>",
     description:
@@ -139,6 +151,13 @@ export const OPTIONS = {
     description:
       "run the managers of this Renovate config on the file: its managerFilePatterns, " +
       "enabledManagers, ignorePaths and customManagers",
+  },
+  file: {
+    flags: "--file <path>",
+    multiple: true,
+    description:
+      "another file of the repository that the manager may read, such as a lock file or " +
+      ".npmrc (repeatable)",
   },
   manager: {
     flags: "--manager <name>",

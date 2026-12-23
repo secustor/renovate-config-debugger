@@ -4,7 +4,7 @@ import type {
   RuleEvaluation,
   SimulationResult,
 } from "@renovate-config-debugger/engine";
-import { overridingStopIndex } from "./merge-override";
+import { lastWrites, overridingStopIndex } from "./merge-override";
 import type { MergeStop } from "./merge-stops";
 import type { RuleDescriptionNote } from "./rule-descriptions";
 import { stopLabels } from "./verdict-threads";
@@ -91,8 +91,8 @@ export function buildRuleEvidence(
     return base;
   }
   const label = labels[stopIndex];
-  const writes: RuleWrite[] = (mergeStops[stopIndex]?.merged ?? []).map((entry) => {
-    const overriddenAt = overridingStopIndex(mergeStops, stopIndex, entry.key);
+  const writes: RuleWrite[] = lastWrites(mergeStops, ruleIndex).map(({ entry, stopIndex: at }) => {
+    const overriddenAt = overridingStopIndex(mergeStops, at, entry.key);
     const overrider = overriddenAt === undefined ? undefined : labels[overriddenAt];
     return {
       key: entry.key,

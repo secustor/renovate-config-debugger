@@ -32,6 +32,16 @@ describe("docs", () => {
     expect(run.stdout).toContain("placement: no restriction");
   });
 
+  test("the official documentation text comes with the metadata, cut unless --full", async () => {
+    const short = await runCli(["docs", "allowedCommands"]);
+    expect(short.stdout).toContain("^tslint --fix$");
+    const cut = await runCli(["docs", "hostRules"]);
+    expect(cut.stdout).toContain("`--full` returns all of it");
+    const full = await runCli(["docs", "hostRules", "--full"]);
+    expect(full.stdout).not.toContain("returns all of it");
+    expect(full.stdout.length).toBeGreaterThan(cut.stdout.length);
+  });
+
   test("--search lists candidates", async () => {
     const run = await runJson<{ matches: { name: string }[]; optionsSourceUrl: string }>([
       "docs",
@@ -52,6 +62,18 @@ describe("docs", () => {
     expect(run.stdout).toMatch(
       /^\d+ of \d+ options in Renovate \d+\.\d+\.\d+ match "matchPackage"/,
     );
+  });
+
+  test("--search also finds text, below the names, and says where it matched", async () => {
+    const run = await runCli(["docs", "tslint --fix", "--search"]);
+    expect(run.stdout).toMatch(/allowedCommands .*\(in its documentation\)/);
+  });
+
+  test("--datasource answers about a datasource", async () => {
+    const run = await runCli(["docs", "docker", "--datasource"]);
+    expect(run.stdout).toContain("releaseTimestamps: yes");
+    expect(run.stdout).toContain("osvEcosystem: null");
+    expect((await runCli(["docs", "git-tag", "--datasource"])).stderr).toContain("git-tags");
   });
 
   test("--help states the version-history ceiling rather than leaving a gap", async () => {

@@ -1,5 +1,5 @@
 import { type PackageDependency, runPipeline } from "@renovate-config-debugger/engine";
-import { outputFormat, type ParsedArgs, stringOption } from "../args";
+import { listOption, outputFormat, type ParsedArgs, stringOption } from "../args";
 import type { Command } from "../command";
 import { CliError, type CliIo, EXIT_ERROR, EXIT_OK, EXIT_REFUSED } from "../io";
 import { emitJson, emitLines, writeNotes } from "../output";
@@ -35,7 +35,13 @@ function sectionLines(section: ExtractSection, fileName: string): string[] {
   const block = section.customManager;
   const name =
     block === undefined ? section.manager : `${section.manager} (customManagers[${block}])`;
-  const notes = (section.notes ?? []).map((note) => `  note: ${note}`);
+  const notes = [
+    ...(section.otherFiles ?? []).flatMap((file) => [
+      `  in ${file.fileName}:`,
+      ...file.deps.map((dep) => depLine(dep, file.datasource)),
+    ]),
+    ...(section.notes ?? []).map((note) => `  note: ${note}`),
+  ];
   if (!section.ok) {
     return [`✗ ${block === undefined ? "" : `${name}: `}${section.message}`, ...notes];
   }
@@ -98,7 +104,7 @@ async function loadRun(
 export const extractCommand: Command = {
   name: "extract",
   summary: "which dependencies would Renovate extract from this file?",
-  usage: ["extract <file> [--config <renovate.json>] [--manager <name>]"],
+  usage: ["extract <file> [--file <path>]… [--config <renovate.json>] [--manager <name>]"],
   details: [
     "Reads the file locally and runs Renovate's own extraction, the same code",
     "path the app's From-repository tab uses — not a guess at the shape of a",
@@ -117,10 +123,16 @@ export const extractCommand: Command = {
     "--format json says why a manager does not run. Name the file relative to the",
     "repository root and run from there: that is what the paths are matched to.",
     "",
-    "Only the curated manager set the browser engine ships runs here; a matched",
-    "manager outside it reports an honest 'not supported' rather than a guess.",
+    "--file adds another file of the repository, at its real path: a lock file",
+    "(it can decide which manager keeps its rows, and give `lockedVersion`) or one",
+    "that sets registries (.npmrc, .cargo/config.toml, NuGet.config). gradle, maven",
+    "and flux read many files together: pass the version catalog, the parent pom or",
+    "the HelmRepository too, and see which file Renovate lists each dependency under.",
+    "",
+    "Not every manager of Renovate runs here; a matched one that does not reports",
+    "an honest 'not supported' rather than a guess.",
   ],
-  options: ["config", "manager", "format"],
+  options: ["file", "config", "manager", "format"],
   async run(args, io) {
     const format = outputFormat(args);
     rejectExtraPositionals(args, "extract", 0);
@@ -138,7 +150,13 @@ export const extractCommand: Command = {
           "against the path as given, not against its path in the repository",
       ]);
     }
-    const report = await askExtraction({ fileName, content, manager, run });
+    const files = await Promise.all(
+      listOption(args, "file").map(async (path) => ({
+        fileName: repositoryPath(path),
+        content: await readTextFile(path, "--file"),
+      })),
+    );
+    const report = await askExtraction({ fileName, content, files, manager, run });
     const ok = anySucceeded(report);
 
     if (format === "json") {

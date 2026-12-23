@@ -4,6 +4,7 @@ import { jsonText } from "@renovate-config-debugger/engine/json";
 import { pluralWord } from "./format";
 import { ruleOriginLayer } from "./rule-filters";
 import { isFailingClause } from "./rule-verdict";
+import { UPDATE_TYPE_KEYS } from "./update-type-keys";
 
 /** A config value in a plain-language sentence: `[a, b]`, `"x"`, `42`. */
 function plainValue(value: unknown): string {
@@ -66,6 +67,81 @@ function automergeScopeSource(
   return origin?.kind === "preset" ? origin.name : undefined;
 }
 
+/** Keys the sentence never names: prose, bookkeeping, or a consequence of
+ *  another key it does name. */
+const UNNAMED_KEYS: ReadonlySet<string> = new Set([
+  ...UPDATE_TYPE_KEYS,
+  "description",
+  "groupSlug",
+  "skipReason",
+  "skipStage",
+]);
+
+/** The fields an `override*` option rewrites; the new name is the point. */
+const IDENTITY_KEYS: ReadonlySet<string> = new Set(["depName", "packageName", "datasource"]);
+
+/** How many further keys are named before the sentence starts counting. */
+const NAMED_KEY_LIMIT = 5;
+
+/**
+ * What the config set for this update beyond the options the sentence has a
+ * clause for. A key only one of Renovate's own default blocks changed is left out.
+ */
+function otherSettings(
+  sim: SimulationResult,
+  changed: ReadonlySet<string>,
+  covered: ReadonlySet<string>,
+): { subject: string; verb: string; list: string } | undefined {
+  const { updateType, authoredBlocks } = sim.flattened;
+  const authored = updateType !== undefined && authoredBlocks.includes(updateType);
+  const manager = sim.layers.find((layer) => layer.source === "manager");
+  const steps = [
+    {
+      kind: "manager" as const,
+      merged: manager?.merged.filter(({ key }) => manager.authored.includes(key)) ?? [],
+    },
+    ...sim.mergeSteps.filter((step) => step.kind === "rule" || authored),
+  ];
+  // The rule Renovate builds from a vulnerability alert is not the user's.
+  const alert = sim.rules.find((rule) => rule.synthetic)?.merged ?? [];
+  const alertKeys = new Set(alert.map(({ key }) => key));
+  const before = new Map<string, unknown>();
+  const kinds = new Set<string>();
+  for (const step of steps) {
+    for (const entry of step.merged) {
+      if (
+        !changed.has(entry.key) ||
+        covered.has(entry.key) ||
+        alertKeys.has(entry.key) ||
+        UNNAMED_KEYS.has(entry.key)
+      ) {
+        continue;
+      }
+      kinds.add(step.kind);
+      if (!before.has(entry.key)) {
+        before.set(entry.key, entry.before);
+      }
+    }
+  }
+  if (before.size === 0) {
+    return undefined;
+  }
+  const names = [...before].map(([key, value]) =>
+    IDENTITY_KEYS.has(key) && value !== undefined
+      ? `${key}: ${plainValue(value)} → ${plainValue(sim.finalDependencyConfig[key])}`
+      : key,
+  );
+  const more = names.length - NAMED_KEY_LIMIT;
+  const byRule = kinds.has("rule");
+  const block = kinds.has("manager") ? manager?.name : updateType;
+  const mixed = kinds.has("manager") && kinds.size > 1;
+  return {
+    subject: mixed ? "Your config" : byRule ? "Your matched rules" : `Your \`${block}\` block`,
+    verb: byRule && !mixed ? "set" : "sets",
+    list: names.slice(0, NAMED_KEY_LIMIT).join(", ") + (more > 0 ? ` and ${more} more` : ""),
+  };
+}
+
 /**
  * The plain-language outcome sentence (roadmap 012). Covers the high-signal
  * options — enabled/skipReason, automerge (with update-type scoping and,
@@ -81,6 +157,9 @@ function automergeScopeSource(
  * THIS config — `automerge` is a perfectly valid top-level option, and "is
  * scoped to" taught a false general rule when quoted.
  *
+ * Any other option the config set is named in a closing sentence, so "no special
+ * handling" is only said when nothing was set.
+ *
  * Roadmap 046: returned as SEGMENTS rather than one string, so the verdict
  * card can set the modal verbs — the single most information-bearing words the
  * simulator produces — as badges, while `verdictText` below keeps the plain
@@ -95,25 +174,35 @@ export function buildVerdictSegments(
   ruleAttribution: RuleAttribution[] | null | undefined,
 ): VerdictSegment[] {
   const c = sim.finalDependencyConfig;
-  const subject = `This ${updateType ? `${updateType} ` : ""}update`;
+  const security = c.isVulnerabilityAlert === true ? "security " : "";
+  const subject = `This ${security}${updateType ? `${updateType} ` : ""}update`;
   const changed = new Set(changedKeys);
   const positives: string[] = [];
   const negatives: string[] = [];
+  const covered = new Set<string>();
 
   // Strongest signal first: will the PR even be raised?
   const skipReason = isString(c.skipReason) ? c.skipReason : undefined;
-  if (c.enabled === false || skipReason !== undefined) {
+  const raised = c.enabled !== false && skipReason === undefined;
+  if (!raised) {
     negatives.push(
       skipReason ? `be raised at all (skipReason: ${skipReason})` : "be raised (disabled)",
     );
   }
 
+  const clauses = () => positives.length + negatives.length;
+  const beforeAutomerge = clauses();
   // automerge, aware of update-type scoping (the flattened blocks).
   const scopedAutomerge = Object.entries(sim.flattened.blocks)
     .filter(([, block]) => block?.automerge === true)
     .map(([type]) => type);
   if (c.automerge === true) {
     positives.push("automerge");
+  } else if (updateType !== undefined && scopedAutomerge.includes(updateType)) {
+    // Renovate evaluates the rules again after it merges the block.
+    negatives.push(
+      `automerge (your \`${updateType}\` block enables it, but a matching rule turns it off again)`,
+    );
   } else if (scopedAutomerge.length > 0) {
     const sources = scopedAutomerge.map((type) => automergeScopeSource(sim, type, ruleAttribution));
     // Only cite a source when every scoped type traces to the SAME preset —
@@ -128,23 +217,42 @@ export function buildVerdictSegments(
     negatives.push("automerge");
   }
 
+  if (clauses() > beforeAutomerge) {
+    covered.add("automerge");
+  }
+
   if (Array.isArray(c.labels) && c.labels.length > 0) {
+    covered.add("labels");
     positives.push(`get labels ${plainValue(c.labels)}`);
   }
   if (Array.isArray(c.addLabels) && c.addLabels.length > 0) {
+    covered.add("addLabels");
     positives.push(`add labels ${plainValue(c.addLabels)}`);
   }
   if (c.autoApprove === true) {
+    covered.add("autoApprove");
     positives.push("get auto-approval");
   }
-  if (isNonEmptyString(c.groupName)) {
+  if (isNonEmptyString(c.groupName) && sim.flattened.updateType === "replacement") {
+    covered.add("groupName");
+    negatives.push(`be grouped as "${c.groupName}" (Renovate ignores groupName for a replacement)`);
+  } else if (isNonEmptyString(c.groupName)) {
+    covered.add("groupName");
     positives.push(`be grouped as "${c.groupName}"`);
   }
   if (Array.isArray(c.schedule) && c.schedule.length > 0 && !isNoopSchedule(c.schedule)) {
+    covered.add("schedule");
     positives.push(`only run on schedule ${plainValue(c.schedule)}`);
   }
 
-  if (positives.length === 0 && negatives.length === 0) {
+  // What else was set says nothing about an update that is never raised.
+  const others = raised ? otherSettings(sim, changed, covered) : undefined;
+  if (clauses() === 0 && others) {
+    return [
+      `${others.subject} ${others.verb} ${others.list} for this ${updateType ? `${updateType} ` : ""}update.`,
+    ];
+  }
+  if (clauses() === 0) {
     return [`${subject} gets no special handling from your matched rules — the defaults apply.`];
   }
   const segments: VerdictSegment[] = [`${subject} `];
@@ -158,6 +266,9 @@ export function buildVerdictSegments(
     segments.push({ modal: "would not" }, ` ${joinClauses(negatives)}`);
   }
   segments.push(".");
+  if (others) {
+    segments.push(` ${others.subject} also ${others.verb} ${others.list}.`);
+  }
   return segments;
 }
 

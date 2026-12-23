@@ -157,9 +157,11 @@ describe("tool surface", () => {
   test("advertises every tool the roadmap names, with its domain hints", async () => {
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).toSorted()).toEqual([
+      "check_versions",
       "compare_simulations",
       "explain_message",
       "extract_deps",
+      "get_datasource_facts",
       "get_final_config",
       "get_option_docs",
       "get_preset_node",
@@ -213,9 +215,11 @@ describe("tool surface", () => {
 
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).toSorted()).toEqual([
+      "check_versions",
       "compare_simulations",
       "explain_message",
       "extract_deps",
+      "get_datasource_facts",
       "get_final_config",
       "get_option_docs",
       "get_preset_node",
@@ -1046,17 +1050,17 @@ describe("simulate and compare", () => {
    * for it; it is not the shape to spend a call on by accident.
    */
   test('detail: "full" asks for the merge trace, and pays for it', async () => {
-    const runId = await runConfig(GROUPED);
+    const runId = await runConfig(RECOMMENDED);
     const dep = { depName: "react", packageName: "react" };
     const full = (await call("simulate", { runId, dep, detail: "full" })) as {
       truncated?: boolean;
-      omittedKeys?: string[];
+      mergeSteps?: unknown;
       notes?: string[];
     };
     expect(full.notes?.join(" ") ?? "").not.toContain('detail: "full"');
     expect(full.truncated).toBe(true);
-    expect(full.omittedKeys).toContain("mergeSteps");
-    // The default answer for the same question never got that big.
+    expect(full.mergeSteps).toBeDefined();
+    // The default answer for the same question leaves it out and fits.
     const verdict = (await call("simulate", { runId, dep })) as { truncated?: boolean };
     expect(verdict.truncated).toBeUndefined();
   });
@@ -1086,14 +1090,9 @@ describe("simulate and compare", () => {
     expect(sim.flattened.appliedBlock).toMatchObject({ key: "minor", authored: true });
     expect(sim.flattened.note).toBe("the `minor` block merged up and set: `automerge`");
 
-    // `full` asks for the merge trace and a merge step is a whole config
-    // snapshot, so this answer is elided — and the sentence is exactly what
-    // has to outlive that.
     const full = (await call("simulate", { runId, dep, detail: "full" })) as {
       verdict: { text: string };
-      omittedKeys?: string[];
     };
-    expect(full.omittedKeys).toContain("mergeSteps");
     expect(full.verdict.text).toBe(sim.verdict.text);
   });
 
@@ -1323,6 +1322,25 @@ describe("simulate and compare", () => {
   });
 });
 
+describe("check_versions", () => {
+  test("names the filter that dropped a version and the value of the one that is left", async () => {
+    const runId = await runConfig('{"packageRules":[{"allowedVersions":"<2"}]}');
+    const dep = { depName: "a", manager: "npm", datasource: "npm", currentValue: "1.0.0" };
+    const answer = await call("check_versions", { runId, dep, candidates: ["1.1.0", "2.0.0"] });
+    expect(answer).toMatchObject({
+      dep,
+      versioning: "npm",
+      candidates: [
+        { version: "1.1.0", outcome: "update", updateType: "minor", newValue: "1.1.0" },
+        { version: "2.0.0", outcome: "dropped", droppedBy: "allowedVersions" },
+      ],
+    });
+    await expect(call("check_versions", { runId, dep, candidates: [] })).rejects.toThrow(
+      /candidates/,
+    );
+  });
+});
+
 /**
  * Roadmap 074: the batch-level question `simulate` cannot answer one
  * dependency at a time — both replay-03 entry sessions on the 44529 scenario
@@ -1373,6 +1391,40 @@ describe("simulate_group", () => {
     // The scope caveat is part of the answer: this tally is over the supplied
     // deps, never the repository's real pending updates.
     expect(tally.notes.join(" ")).toContain("updates YOU supplied");
+  });
+
+  test("runtime notes ride on every simulate answer that sets the option", async () => {
+    const runId = await runConfig(MINIMUM_GROUP);
+    const plain = await runConfig(CONFIG);
+    const dep = { depName: "react", packageName: "react", updateType: "minor" };
+    const noted = { runtimeNotes: { minimumGroupSize: expect.any(String) as unknown } };
+
+    expect(await call("simulate", { runId, dep })).toMatchObject(noted);
+    expect(await call("compare_simulations", { runId: plain, runIdB: runId, dep })).toMatchObject(
+      noted,
+    );
+    expect(await call("simulate_group", { runId, deps: [dep, dep] })).toMatchObject(noted);
+    expect(await call("simulate", { runId: plain, dep })).not.toHaveProperty("runtimeNotes");
+  });
+
+  test("a datasource that does not exist is named by run_config and simulate", async () => {
+    const content = '{"packageRules":[{"matchDatasources":["git-tag"],"labels":["x"]}]}';
+    const summary = (await call("run_config", { content })) as { runId: string };
+    const noted = { notes: [expect.stringContaining("Closest: git-tags") as unknown] };
+    expect(summary).toMatchObject(noted);
+    const dep = { depName: "x", packageName: "x", datasource: "git-tag" };
+    const simulated = await call("simulate", { runId: summary.runId, dep });
+    expect(JSON.stringify(simulated)).toContain("Closest: git-tags");
+  });
+
+  test("run_config warns about a command allowedCommands never matches", async () => {
+    const summary = await call("run_config", {
+      content: '{"postUpgradeTasks":{"commands":["echo hi"]}}',
+      globalConfig: { allowedCommands: ["/^echo hi$/"] },
+    });
+    expect(summary).toMatchObject({
+      notes: [expect.stringContaining("Remove the slashes") as unknown],
+    });
   });
 
   test("one dep is refused by the schema — simulate is that question", async () => {
@@ -1628,6 +1680,15 @@ describe("explain_message and get_option_docs", () => {
     ).rejects.toThrow(/carries the run's own topic/);
   });
 
+  test("a runtime log line is explained as one, an unknown line as neither", async () => {
+    const known = await call("explain_message", {
+      message: "External host error causing abort - skipping",
+    });
+    expect(known).toMatchObject({ topic: "Runtime log", configCanFix: "sometimes" });
+    const unknown = await call("explain_message", { message: "Something nobody wrote" });
+    expect(unknown).toMatchObject({ topic: null, translationKnown: false });
+  });
+
   test("option docs are for the pinned Renovate, and misses point at search", async () => {
     const doc = (await call("get_option_docs", { name: "packageRules" })) as {
       name: string;
@@ -1668,7 +1729,7 @@ describe("explain_message and get_option_docs", () => {
         truncated?: boolean;
       };
       expect(doc.placement.kind, name).toBe("restricted");
-      expect(doc.placement.parents.length, name).toBeGreaterThan(100);
+      expect(doc.placement.parents, name).toContain("(every manager block)");
       expect(doc.truncated, name).toBeUndefined();
       expect(text.length, name).toBeLessThan(50_000);
     }
@@ -1804,6 +1865,116 @@ describe("extract_deps", () => {
     await expect(
       call("extract_deps", { ...VERSIONS, manager: "npm", customManager: BLOCK }),
     ).rejects.toThrow(/not both/);
+  });
+
+  describe("files", () => {
+    const POETRY = {
+      fileName: "app/pyproject.toml",
+      content:
+        '[project]\nname = "app"\ndependencies = ["requests==2.31.0"]\n' +
+        '[tool.poetry.dependencies]\nflask = "3.0.0"\n',
+    };
+    interface Sections {
+      results: { ok: boolean; manager?: string; supersededBy?: string; notes?: string[] }[];
+      notes: string[];
+    }
+    const supersededBy = ({ results }: Sections) =>
+      Object.fromEntries(results.map((r) => [r.manager, r.supersededBy]));
+
+    test("a lock file decides between pep621 and poetry", async () => {
+      const without = (await call("extract_deps", POETRY)) as Sections;
+      expect(supersededBy(without)).toMatchObject({ pep621: "poetry", poetry: undefined });
+      // uv.lock counts in a parent directory too, and its existence is enough.
+      const files = [{ fileName: "./uv.lock", content: "" }];
+      const locked = (await call("extract_deps", { ...POETRY, files })) as Sections;
+      expect(supersededBy(locked)).toMatchObject({ pep621: undefined, poetry: "pep621" });
+      expect(locked.notes.join()).not.toContain("uv.lock");
+      const forced = (await call("extract_deps", {
+        ...POETRY,
+        files,
+        manager: "poetry",
+      })) as Sections;
+      expect(forced.results).toMatchObject([{ manager: "poetry", supersededBy: "pep621" }]);
+    });
+
+    test("pep621's lock file wins even when pep621 has no rows of its own", async () => {
+      const report = (await call("extract_deps", {
+        fileName: "pyproject.toml",
+        content: '[tool.poetry.dependencies]\nflask = "3.0.0"\n',
+        files: [{ fileName: "uv.lock", content: "" }],
+      })) as Sections;
+      expect(report.results).toMatchObject([
+        { manager: "pep621", ok: false, lockFiles: ["uv.lock"] },
+        {},
+        { manager: "poetry", ok: true, supersededBy: "pep621" },
+      ]);
+    });
+
+    test("npm keeps a package.json that has an npm lock file besides bun's", async () => {
+      const report = (await call("extract_deps", {
+        fileName: "package.json",
+        content: PACKAGE_JSON,
+        files: ["bun.lock", "package-lock.json"].map((fileName) => ({ fileName, content: "{}" })),
+      })) as Sections;
+      expect(supersededBy(report)).toEqual({ npm: undefined });
+      expect(report.results[0]?.notes?.join()).toContain("Because of package-lock.json");
+    });
+
+    test("runs managers the browser set lacks, with their lock file", async () => {
+      const report = (await call("extract_deps", {
+        fileName: "gleam.toml",
+        content: 'name = "app"\n[dependencies]\ngleam_stdlib = "~> 0.34"\n',
+        files: [
+          {
+            fileName: "manifest.toml",
+            content:
+              'packages = [{ name = "gleam_stdlib", version = "0.34.5", requirements = [] }]',
+          },
+        ],
+      })) as { results: { manager: string; file: { deps: { dep: unknown }[] } }[] };
+      expect(report.results).toMatchObject([
+        { manager: "gleam", file: { deps: [{ dep: { lockedVersion: "0.34.5" } }] } },
+      ]);
+    });
+
+    test("gives a repository-wide manager the files its patterns match", async () => {
+      const release =
+        "apiVersion: helm.toolkit.fluxcd.io/v2\nkind: HelmRelease\nmetadata: {name: app, " +
+        "namespace: a}\nspec: {chart: {spec: {chart: app, version: 1.0.0, " +
+        "sourceRef: {kind: HelmRepository, name: r}}}}\n";
+      const repository =
+        "apiVersion: source.toolkit.fluxcd.io/v1\nkind: HelmRepository\n" +
+        "metadata: {name: r, namespace: a}\nspec: {url: https://user:s3cret@charts.example.com}\n";
+      const args = {
+        fileName: "clusters/app.yaml",
+        content: release,
+        files: [{ fileName: "sources/r.yaml", content: repository }],
+      };
+      interface Flux extends Sections {
+        results: { ok: true; notes?: string[]; file: { deps: Record<string, unknown>[] } }[];
+      }
+      // Forced: flux's default patterns match neither file, so they cannot choose.
+      const forced = (await call("extract_deps", { ...args, manager: "flux" })) as Flux;
+      expect(forced.results[0]?.file.deps).toMatchObject([
+        { registryUrls: ["https://charts.example.com"] },
+      ]);
+      expect(JSON.stringify(forced)).not.toContain("s3cret");
+
+      const run = (await call("run_config", {
+        content: JSON.stringify({ flux: { managerFilePatterns: ["/^clusters\\//"] } }),
+      })) as { runId: string };
+      const picked = (await call("extract_deps", { ...args, runId: run.runId })) as Flux;
+      expect(picked.results[0]?.file.deps).toMatchObject([{ skipReason: "unknown-registry" }]);
+      expect(picked.notes.join()).toContain("looked at sources/r.yaml");
+    });
+
+    test("names a file that nothing looked at, and refuses one passed twice", async () => {
+      const file = { fileName: "docs/.npmrc", content: "registry=https://r.example.com/" };
+      const args = { fileName: "package.json", content: PACKAGE_JSON };
+      const report = (await call("extract_deps", { ...args, files: [file] })) as Sections;
+      expect(report.notes.join()).toContain("looked at docs/.npmrc");
+      await expect(call("extract_deps", { ...args, files: [args] })).rejects.toThrow(/twice/);
+    });
   });
 
   test("a typo'd argument is a schema rejection naming the key", async () => {

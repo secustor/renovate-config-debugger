@@ -167,6 +167,19 @@ declare module "renovate/dist/util/package-rules/matchers.js" {
   export default matchers;
 }
 
+declare module "renovate/dist/config/index.js" {
+  export function applyDatasourceDefaultConfig(config: RenovateConfig): RenovateConfig;
+  export function getManagerConfig(config: RenovateConfig, manager: string): RenovateConfig;
+}
+
+declare module "renovate/dist/config/modules-data.js" {
+  export function getManagerNames(): string[];
+}
+
+declare module "renovate/dist/modules/datasource/common.js" {
+  export function getDefaultVersioning(datasource: string): string;
+}
+
 declare module "renovate/dist/util/package-rules/index.js" {
   export function applyPackageRules(
     inputConfig: RenovateConfig,
@@ -174,17 +187,114 @@ declare module "renovate/dist/util/package-rules/index.js" {
   ): Promise<RenovateConfig>;
 }
 
+declare module "renovate/dist/util/template/index.js" {
+  export const allowedFields: Record<string, string>;
+  export const exposedConfigOptions: readonly string[];
+  export function compile(template: string, input: RenovateConfig, filterFields?: boolean): string;
+}
+
+declare module "renovate/dist/modules/manager/index.js" {
+  export const allManagersList: readonly string[];
+  export function get(manager: string, name: string): unknown;
+  export function getRangeStrategy(config: RenovateConfig): string | null;
+}
+
+declare module "renovate/dist/modules/manager/cargo/range.js" {
+  export function getRangeStrategy(config: RenovateConfig): string;
+}
+
+declare module "renovate/dist/modules/manager/circleci/range.js" {
+  export function getRangeStrategy(config: RenovateConfig): string;
+}
+
+declare module "renovate/dist/modules/manager/composer/range.js" {
+  export function getRangeStrategy(config: RenovateConfig): string;
+}
+
+declare module "renovate/dist/modules/manager/conan/range.js" {
+  export function getRangeStrategy(config: RenovateConfig): string;
+}
+
+declare module "renovate/dist/modules/manager/gleam/range.js" {
+  export function getRangeStrategy(config: RenovateConfig): string;
+}
+
+declare module "renovate/dist/modules/manager/julia/range.js" {
+  export function getRangeStrategy(config: RenovateConfig): string;
+}
+
+declare module "renovate/dist/modules/manager/mix/range.js" {
+  export function getRangeStrategy(config: RenovateConfig): string;
+}
+
+declare module "renovate/dist/modules/manager/nix/range.js" {
+  export function getRangeStrategy(config: RenovateConfig): string;
+}
+
+declare module "renovate/dist/modules/manager/npm/range.js" {
+  export function getRangeStrategy(config: RenovateConfig): string;
+}
+
+declare module "renovate/dist/modules/manager/paket/range.js" {
+  export function getRangeStrategy(config: RenovateConfig): string;
+}
+
+declare module "renovate/dist/modules/manager/pep621/range.js" {
+  export function getRangeStrategy(config: RenovateConfig): string;
+}
+
+declare module "renovate/dist/modules/manager/puppet/range.js" {
+  export function getRangeStrategy(config: RenovateConfig): string;
+}
+
+declare module "renovate/dist/modules/manager/swift/range.js" {
+  export function getRangeStrategy(config: RenovateConfig): string;
+}
+
+declare module "renovate/dist/util/url.js" {
+  export function parseUrl(url: string | undefined | null): URL | null;
+  export function withoutUrlCredentials(text: string): string;
+}
+
+declare module "renovate/dist/workers/repository/updates/branch-name.js" {
+  /** Writes `branchName`, `groupName` and `groupSlug` onto its argument. */
+  export function generateBranchName(update: Record<string, unknown>): void;
+}
+
+declare module "renovate/dist/workers/repository/updates/flatten.js" {
+  export function sanitizeDepName(depName: string): string;
+  export function flattenUpdates(
+    config: RenovateConfig,
+    packageFiles: Record<string, Record<string, unknown>[]>,
+  ): Promise<RenovateConfig[]>;
+}
+
 declare module "renovate/dist/modules/versioning/index.js" {
   /**
-   * The subset of Renovate's VersioningApi the simulator's updateType
-   * derivation (roadmap 015) reads. `getMajor`/`getMinor` return null when
-   * the input isn't a version the scheme can parse.
+   * The subset of Renovate's VersioningApi the engine reads. `getMajor`/
+   * `getMinor` return null when the input isn't a version the scheme can parse.
    */
   export interface VersioningApi {
+    isValid(input: string): boolean;
     isVersion(input: string | undefined | null): boolean;
+    isSingleVersion(input: string): boolean;
+    isCompatible(version: string, current?: string): boolean;
+    isBreaking?(current: string, version: string): boolean;
     equals(version: string, other: string): boolean;
+    isGreaterThan(version: string, other: string): boolean;
+    matches(version: string, range: string): boolean;
+    sortVersions(version: string, other: string): number;
     getMajor(version: string): number | null;
     getMinor(version: string): number | null;
+    getPatch(version: string): number | null;
+    getPinnedValue?(newVersion: string): string;
+    getNewValue(config: {
+      currentValue: string;
+      rangeStrategy: string | null;
+      currentVersion?: string;
+      newVersion: string;
+      allVersions?: ReadonlySet<string>;
+    }): string | null;
     isSame?(type: "major" | "minor" | "patch", a: string, b: string): boolean;
   }
   /** Looks up a versioning scheme by name; defaults to semver-coerced when
@@ -203,6 +313,72 @@ declare module "renovate/dist/workers/repository/process/lookup/update-type.js" 
     currentVersion: string,
     newVersion: string,
   ): "major" | "minor" | "patch";
+}
+
+declare module "renovate/dist/workers/repository/process/lookup/bucket.js" {
+  import type { VersioningApi } from "renovate/dist/modules/versioning/index.js";
+  /** Releases in one bucket compete for one update; null when there is no major. */
+  export function getBucket(
+    config: RenovateConfig,
+    currentVersion: string,
+    newVersion: string,
+    versioningApi: VersioningApi,
+  ): string | null;
+}
+
+declare module "renovate/dist/workers/repository/process/lookup/current.js" {
+  import type { VersioningApi } from "renovate/dist/modules/versioning/index.js";
+  import type { LookupRelease } from "renovate/dist/workers/repository/process/lookup/filter.js";
+  export function resolveCurrentVersion(
+    compareValue: string | undefined,
+    lockedVersion: string | undefined,
+    versioningApi: VersioningApi,
+    rangeStrategy: string | null,
+    latestVersion: string | undefined,
+    releases: readonly LookupRelease[],
+  ): string | undefined;
+}
+
+declare module "renovate/dist/workers/repository/process/lookup/filter.js" {
+  import type { VersioningApi } from "renovate/dist/modules/versioning/index.js";
+  export interface LookupRelease {
+    version: string;
+  }
+  /** Throws `config-validation` for an `allowedVersions` it cannot parse. */
+  export function filterVersions<T extends LookupRelease>(
+    config: RenovateConfig,
+    currentVersion: string,
+    latestVersion: string | undefined,
+    releases: readonly T[],
+    versioningApi: VersioningApi,
+  ): T[];
+}
+
+declare module "renovate/dist/workers/repository/process/lookup/version-compatibility.js" {
+  export function matchVersionCompatibility(
+    config: RenovateConfig,
+  ): { compareValue: string | undefined; currentCompatibility: string | undefined } | null;
+  export function restoreVersionCompatibility(
+    config: RenovateConfig,
+    compareValue: string | undefined,
+    updates: { newValue?: string | null }[],
+  ): void;
+}
+
+declare module "renovate/dist/workers/repository/process/fetch.js" {
+  export function fetchUpdates(
+    config: RenovateConfig,
+    packageFiles: Record<string, Record<string, unknown>[]>,
+  ): Promise<void>;
+}
+
+declare module "renovate/dist/util/string-match.js" {
+  /** The predicate of a `/regex/` or `!/regex/` value, or null for anything else. */
+  export function getRegexPredicate(input: string): ((value: string) => boolean) | null;
+}
+
+declare module "renovate/dist/config/index.js" {
+  export function getManagerConfig(config: RenovateConfig, manager: string): RenovateConfig;
 }
 
 declare module "renovate/dist/util/cache/memory/index.js" {
@@ -227,10 +403,14 @@ declare module "renovate/dist/config/app-strings.js" {
 }
 
 declare module "renovate/dist/modules/datasource/api.js" {
-  // The real value is `Map<name, DatasourceImplementation>`; only the key set
-  // (roadmap 047's `listDatasourceNames`) is ever read through this type, so
-  // the implementation is modelled as `unknown`.
-  const datasources: ReadonlyMap<string, unknown>;
+  // The names and `defaultVersioning` are read; the lookup oracle test stubs the
+  // two methods.
+  interface Datasource {
+    defaultVersioning?: string;
+    getReleases(config: unknown): Promise<unknown>;
+    postprocessRelease?(config: unknown, release: unknown): Promise<unknown>;
+  }
+  const datasources: ReadonlyMap<string, Datasource>;
   export default datasources;
 }
 
@@ -287,6 +467,10 @@ declare module "renovate/dist/modules/manager/types.js" {
     npmrc?: string;
     repository?: string;
     skipInstalls?: boolean | null;
+  }
+  /** One entry of an `extractAllPackageFiles` result. */
+  export interface PackageFile extends PackageFileContent {
+    packageFile: string;
   }
 }
 
@@ -389,8 +573,32 @@ declare module "renovate/dist/modules/manager/custom/jsonata/index.js" {
   ): Promise<PackageFileContent | null>;
 }
 
+declare module "renovate/dist/modules/manager/flux/extract.js" {
+  import type { ExtractConfig, PackageFile } from "renovate/dist/modules/manager/types.js";
+  export function extractAllPackageFiles(
+    config: ExtractConfig,
+    packageFiles: string[],
+  ): Promise<PackageFile[] | null>;
+}
+
+declare module "renovate/dist/modules/manager/gradle/extract.js" {
+  import type { ExtractConfig, PackageFile } from "renovate/dist/modules/manager/types.js";
+  export function extractAllPackageFiles(
+    config: ExtractConfig,
+    packageFiles: string[],
+  ): Promise<PackageFile[] | null>;
+}
+
 declare module "renovate/dist/modules/manager/maven/extract.js" {
-  import type { ExtractConfig, PackageFileContent } from "renovate/dist/modules/manager/types.js";
+  import type {
+    ExtractConfig,
+    PackageFile,
+    PackageFileContent,
+  } from "renovate/dist/modules/manager/types.js";
+  export function extractAllPackageFiles(
+    config: ExtractConfig,
+    packageFiles: string[],
+  ): Promise<PackageFile[] | null>;
   /** The pure single-file function — the api's extractAllPackageFiles wraps it
    *  with parent-POM resolution the single-file path deliberately skips. */
   export function extractPackage(
@@ -480,4 +688,30 @@ declare module "renovate/renovate-schema.json" {
 // it from this package).
 declare module "@containerbase/base/tools.json" {
   export const tools: Record<string, { parent?: string; minVersion?: string; type?: string }>;
+}
+
+// Test-only: the code that builds the rules `simulate-vulnerability.ts` copies.
+declare module "renovate/dist/util/vulnerability/ecosystem.js" {
+  export const datasourceToOsvEcosystem: Record<string, string>;
+  export const githubEcosystemToDatasource: Record<string, string[]>;
+}
+
+declare module "renovate/dist/modules/platform/index.js" {
+  export function setPlatformApi(name: string): void;
+}
+
+declare module "renovate/dist/workers/repository/init/vulnerability.js" {
+  export function detectVulnerabilityAlerts(
+    config: Record<string, unknown>,
+  ): Promise<Record<string, unknown>>;
+}
+
+declare module "renovate/dist/workers/repository/process/vulnerabilities.js" {
+  export class Vulnerabilities {
+    constructor(osvOffline: unknown);
+    appendVulnerabilityPackageRules(
+      config: Record<string, unknown>,
+      packageFiles: Record<string, unknown>,
+    ): Promise<void>;
+  }
 }

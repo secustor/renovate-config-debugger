@@ -13,6 +13,7 @@
  */
 import type {
   ClauseEvaluation,
+  MergeStep,
   RuleAttribution,
   RuleEvaluation,
   SimulationResult,
@@ -48,6 +49,97 @@ function noMatchRule(index: number, clauses: ClauseEvaluation[]): RuleEvaluation
 
 const REPO_ATTRIBUTION = (indices: number[]): RuleAttribution[] =>
   indices.map((index) => ({ index, sourceIndex: index, layer: { kind: "repo" } }));
+
+/** A rule step (or the flatten step) that set each key from undefined. */
+function step(kind: MergeStep["kind"], keys: string[], before?: unknown): MergeStep {
+  return { kind, before: {}, after: {}, merged: keys.map((key) => ({ key, before })) };
+}
+
+function sentence(sim: SimulationResult): string {
+  return verdictText(
+    buildVerdictSegments(sim, "minor", Object.keys(sim.finalDependencyConfig), null),
+  );
+}
+
+/** The sentence for a `minor` block that set one option. */
+function blockSentence(authoredBlocks: string[]): string {
+  return sentence(
+    simFixture(
+      { rebaseWhen: "never" },
+      {
+        flattened: { updateType: "minor", merged: [], blocks: {}, authoredBlocks },
+        mergeSteps: [step("flatten", ["rebaseWhen"])],
+      },
+    ),
+  );
+}
+
+describe("settings the sentence has no clause for", () => {
+  test("are named instead of claiming no special handling", () => {
+    const sim = simFixture(
+      { sourceDirectory: "packages/a", reviewers: ["me"], prConcurrentLimit: 3 },
+      { mergeSteps: [step("rule", ["sourceDirectory", "reviewers", "prConcurrentLimit"])] },
+    );
+    expect(sentence(sim)).toBe(
+      "Your matched rules set sourceDirectory, reviewers, prConcurrentLimit for this minor update.",
+    );
+  });
+
+  test("leave out what the vulnerability alert's own rule set", () => {
+    const keys = [{ key: "force" }, { key: "rangeStrategy" }];
+    const sim = simFixture(
+      {
+        isVulnerabilityAlert: true,
+        automerge: true,
+        force: {},
+        rangeStrategy: "bump",
+        reviewers: ["me"],
+      },
+      {
+        rules: [
+          { index: 1, verdict: "matched", clauses: [], notes: [], merged: keys, synthetic: true },
+        ],
+        mergeSteps: [step("rule", ["reviewers"]), step("rule", ["force", "rangeStrategy"])],
+      },
+    );
+    expect(sentence(sim)).toBe(
+      "This security minor update WOULD automerge. Your matched rules also set reviewers.",
+    );
+  });
+
+  test("follow the clauses, with an overridden name spelled out", () => {
+    const sim = simFixture(
+      { automerge: true, packageName: "b" },
+      { mergeSteps: [step("rule", ["automerge", "packageName"], "a")] },
+    );
+    expect(sentence(sim)).toBe(
+      "This minor update WOULD automerge. Your matched rules also set packageName: a → b.",
+    );
+  });
+
+  test("are counted past five", () => {
+    const keys = ["a", "b", "c", "d", "e", "f", "g"];
+    const sim = simFixture(Object.fromEntries(keys.map((key) => [key, 1])), {
+      mergeSteps: [step("rule", keys)],
+    });
+    expect(sentence(sim)).toContain("set a, b, c, d, e and 2 more for");
+  });
+
+  test("count an authored update-type block, but not one of Renovate's own", () => {
+    expect(blockSentence(["minor"])).toBe(
+      "Your `minor` block sets rebaseWhen for this minor update.",
+    );
+    expect(blockSentence([])).toContain("gets no special handling");
+  });
+
+  test("are left out for an update that is not raised", () => {
+    const sim = simFixture(
+      { enabled: false, reviewers: ["me"] },
+      { mergeSteps: [step("rule", ["enabled", "reviewers"])] },
+    );
+    expect(sentence(sim)).toBe("This minor update WOULD NOT be raised (disabled).");
+  });
+});
 
 describe("buildVerdictSegments", () => {
   test("the shared WOULD distributes over every positive, auto-approval included", () => {
@@ -134,6 +226,33 @@ describe("buildVerdictSegments", () => {
     );
     expect(verdictText(buildVerdictSegments(sim, "major", [], null))).toBe(
       "This major update WOULD NOT automerge (your config enables automerge only for minor updates).",
+    );
+  });
+
+  test("names what the manager block set", () => {
+    const layers: SimulationResult["layers"] = [
+      {
+        source: "manager",
+        name: "npm",
+        merged: [{ key: "rangeStrategy" }, { key: "prBodyDefinitions" }],
+        authored: ["rangeStrategy"],
+      },
+    ];
+    const config = { rangeStrategy: "bump", prBodyDefinitions: {} };
+    expect(sentence(simFixture(config, { layers }))).toBe(
+      "Your `npm` block sets rangeStrategy for this minor update.",
+    );
+    const mergeSteps = [step("rule", ["reviewers"])];
+    expect(sentence(simFixture({ ...config, reviewers: ["a"] }, { layers, mergeSteps }))).toBe(
+      "Your config sets rangeStrategy, reviewers for this minor update.",
+    );
+  });
+
+  test("a replacement is not grouped, whatever groupName says", () => {
+    const flattened = { updateType: "replacement", merged: [], blocks: {}, authoredBlocks: [] };
+    const sim = simFixture({ groupName: "all" }, { flattened });
+    expect(verdictText(buildVerdictSegments(sim, "replacement", ["groupName"], null))).toBe(
+      'This replacement update WOULD NOT be grouped as "all" (Renovate ignores groupName for a replacement).',
     );
   });
 

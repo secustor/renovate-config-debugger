@@ -11,6 +11,7 @@ import {
   type RuleMessageIndexKind,
   ruleIndexInMessage,
 } from "@renovate-config-debugger/app/headless";
+import { findRuntimeLog, type RuntimeLogEntry } from "./runtime-log";
 
 /**
  * A validator message with everything roadmap 014 knows about it — shared by
@@ -197,6 +198,54 @@ export function describeMessage(
         }
       : { note: noteFor(translated !== null, config) }),
   };
+}
+
+/** A line of Renovate's runtime log: no config was validated, so there is no severity or fix. */
+export interface ReportedLogLine {
+  topic: "Runtime log";
+  message: string;
+  translationKnown: true;
+  explanation: string;
+  configCanFix: RuntimeLogEntry["configCanFix"];
+  workaround: string;
+  source: string;
+}
+
+/** Nothing says where the text came from, so there is no topic to report. */
+export type UnknownMessage = Omit<ReportedMessage, "topic"> & { topic: null };
+
+const UNKNOWN_MESSAGE_NOTE =
+  "Not recognized: this tool has no entry for it, neither as a validator message nor as a " +
+  "runtime log line, so it does not show that the config is wrong. Do not guess from the " +
+  "wording. For a message from run_config pass the runId and its index; for a log line read the " +
+  "lines before it and `err` on the same line.";
+
+/**
+ * A quoted text that came with no topic and is in no run's lists. Only the wording can say
+ * what it is, so an unrecognized one is not filed under "Configuration Error".
+ */
+export function describeQuote(
+  message: string,
+  config: Record<string, unknown> | null,
+  text: string | null,
+): ReportedMessage | ReportedLogLine | UnknownMessage {
+  const validator = describeMessage({ topic: "Configuration Error", message }, null, config, text);
+  if (validator.translationKnown) {
+    return validator;
+  }
+  const entry = findRuntimeLog(message);
+  if (entry) {
+    return {
+      topic: "Runtime log",
+      message,
+      translationKnown: true,
+      explanation: entry.meaning,
+      configCanFix: entry.configCanFix,
+      workaround: entry.workaround,
+      source: entry.source,
+    };
+  }
+  return { ...validator, topic: null, note: UNKNOWN_MESSAGE_NOTE };
 }
 
 function noteFor(known: boolean, config: Record<string, unknown> | null): string {

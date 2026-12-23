@@ -37,6 +37,7 @@ const SIM: SimulationResult = {
   },
   missingInputs: { rules: 0, groups: [] },
   evaluationErrors: { rules: 0, selectors: [], messages: [], sampleRuleIndexes: [] },
+  layers: [],
   mergeSteps: [],
   errors: [],
   warnings: [],
