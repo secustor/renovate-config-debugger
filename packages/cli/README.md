@@ -528,6 +528,18 @@ inspection chooses the endpoint, the CLI withholds tokens and says so on stderr.
 the two endpoints wins, so it releases the tokens only when you named an
 `--endpoint` of your own (or the global config sets just a `platform`).
 
+## Compile cache
+
+To start faster, `rcd` lets Node cache its compiled code on disk. The cache goes
+to `node-compile-cache` in the system's temp directory.
+
+| Variable                       | Effect                      |
+| ------------------------------ | --------------------------- |
+| `NODE_DISABLE_COMPILE_CACHE=1` | Turns the cache off         |
+| `NODE_COMPILE_CACHE=<dir>`     | Stores the cache in `<dir>` |
+
+Both are Node's own variables. Answers are the same with or without the cache.
+
 ## MCP server
 
 `rcd mcp` speaks MCP over stdio — the same answers as the subcommands, better
