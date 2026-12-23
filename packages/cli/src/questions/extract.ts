@@ -1,24 +1,25 @@
 import {
   EXTRACTABLE_MANAGERS,
-  type ExtractOutcome,
   extractDeps,
   matchManagersForFile,
+  SUPERSEDES_MANAGERS,
 } from "@renovate-config-debugger/engine";
+import {
+  type ExtractSection,
+  packageJsonTakeoverNote,
+  supersededNote,
+  supersedingNote,
+} from "../projections/extract";
 
 /**
  * "What would Renovate extract from this file?" — behind `rcd extract` and the
- * MCP server's `extract_deps` (see `./pipeline` for what this layer is). No
- * held run is involved: the answer depends only on the file's content and the
- * pinned Renovate's own managers. Mirrors 087's engine surface exactly —
- * `matchManagersForFile` for filename detection, `extractDeps` per matched
- * manager — so this layer adds no logic of its own beyond running one over the
- * other and reporting both.
+ * MCP server's `extract_deps` (see `./pipeline` for what this layer is).
  *
- * Several managers can legitimately claim one filename (`pyproject.toml` is
- * pep621's, pixi's and poetry's): with no `manager`, every EXTRACTABLE match
- * runs and gets its own section. `manager` forces one — the only door for a
- * pattern-less manager (empty `managerFilePatterns`), and how to pick among
- * several claimants.
+ * Several managers can claim one filename (`pyproject.toml` is pep621's,
+ * pixi's and poetry's): with no `manager`, every EXTRACTABLE match runs and
+ * gets its own section. That is more than Renovate keeps, so a section whose
+ * rows Renovate would drop says so in `supersededBy`. `manager` forces one —
+ * the only door for a pattern-less manager (empty `managerFilePatterns`).
  */
 
 export interface ExtractionQuestion {
@@ -34,38 +35,82 @@ export interface ExtractReport {
   /** Every manager whose file patterns matched, extractable or not. */
   matchedManagers: string[];
   requestedManager?: string;
-  results: ExtractOutcome[];
+  results: ExtractSection[];
+}
+
+/** The managers that would drop `manager`'s rows if they extract the same file. */
+function supersedersOf(manager: string): string[] {
+  return Object.keys(SUPERSEDES_MANAGERS).filter((name) =>
+    SUPERSEDES_MANAGERS[name]?.includes(manager),
+  );
+}
+
+function withNote(section: ExtractSection, note: string): ExtractSection {
+  return { ...section, notes: [...(section.notes ?? []), note] };
+}
+
+/** Upstream's supersedes step, for a repository without lock files. */
+function markSuperseded(sections: readonly ExtractSection[]): ExtractSection[] {
+  const extracted = (name: string) =>
+    sections.some((section) => section.ok && section.manager === name);
+  return sections.map((section) => {
+    const { manager } = section;
+    if (!section.ok || manager === undefined) {
+      return section;
+    }
+    const by = supersedersOf(manager).find(extracted);
+    if (by !== undefined) {
+      return withNote({ ...section, supersededBy: by }, supersededNote(manager, by));
+    }
+    const over = SUPERSEDES_MANAGERS[manager]?.find(extracted);
+    return over === undefined ? section : withNote(section, supersedingNote(manager, over));
+  });
+}
+
+function isPackageJson(fileName: string): boolean {
+  return fileName.split("/").at(-1) === "package.json";
 }
 
 export async function askExtraction(question: ExtractionQuestion): Promise<ExtractReport> {
   const { fileName, content, manager, signal } = question;
   const matchedManagers = matchManagersForFile(fileName);
-  if (manager) {
-    return {
-      fileName,
-      matchedManagers,
-      requestedManager: manager,
-      results: [await extractDeps({ fileName, content, manager }, signal)],
-    };
-  }
-  const extractable = matchedManagers.filter((m) => EXTRACTABLE_MANAGERS.includes(m));
-  if (extractable.length === 0) {
-    // Either nothing matched (`no-manager`) or everything that did is
-    // unmapped (`unsupported-manager`) — one call with no override reports
-    // exactly which, in the engine's own words.
+  const run = async (name: string): Promise<ExtractSection> => {
+    const outcome = await extractDeps({ fileName, content, manager: name }, signal);
+    const section: ExtractSection = { manager: name, ...outcome };
+    return outcome.ok && name === "npm" && isPackageJson(fileName)
+      ? withNote(section, packageJsonTakeoverNote(["bun", "deno"]))
+      : section;
+  };
+  const claimants = matchedManagers.filter((name) => EXTRACTABLE_MANAGERS.includes(name));
+  if (manager === undefined && claimants.length === 0) {
+    // Nothing matched (`no-manager`) or nothing that did can run
+    // (`unsupported-manager`): the engine says which.
     return {
       fileName,
       matchedManagers,
       results: [await extractDeps({ fileName, content }, signal)],
     };
   }
-  const results: ExtractOutcome[] = [];
+  // A forced manager's superseders run too: whether its rows survive depends on them.
+  const wanted =
+    manager === undefined
+      ? claimants
+      : [manager, ...supersedersOf(manager).filter((name) => claimants.includes(name))];
+  const sections: ExtractSection[] = [];
   // Sequential on purpose: the engine serializes its queue anyway, and a
   // cancelled call must stop enqueuing.
-  for (const candidate of extractable) {
-    results.push(await extractDeps({ fileName, content, manager: candidate }, signal));
+  for (const name of wanted) {
+    sections.push(await run(name));
   }
-  return { fileName, matchedManagers, results };
+  const results = markSuperseded(sections);
+  return manager === undefined
+    ? { fileName, matchedManagers, results }
+    : {
+        fileName,
+        matchedManagers,
+        requestedManager: manager,
+        results: results.filter((section) => section.manager === manager),
+      };
 }
 
 /** Whether at least one section actually produced dependencies. */

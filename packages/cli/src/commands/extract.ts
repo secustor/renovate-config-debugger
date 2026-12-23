@@ -1,8 +1,9 @@
-import type { ExtractOutcome, PackageDependency } from "@renovate-config-debugger/engine";
+import type { PackageDependency } from "@renovate-config-debugger/engine";
 import { outputFormat, stringOption } from "../args";
 import type { Command } from "../command";
 import { CliError, EXIT_ERROR, EXIT_OK } from "../io";
 import { emitJson, emitLines } from "../output";
+import type { ExtractSection } from "../projections/extract";
 import { anySucceeded, askExtraction, type ExtractReport } from "../questions/extract";
 import { readTextFile, rejectExtraPositionals } from "../run-input";
 
@@ -25,14 +26,18 @@ function depLine(dep: PackageDependency, fileDatasource: string | undefined): st
   return `    ${bits.join(" ")}`;
 }
 
-function sectionLines(outcome: ExtractOutcome, fileName: string): string[] {
-  if (!outcome.ok) {
-    return [`✗ ${outcome.message}`];
+function sectionLines(section: ExtractSection, fileName: string): string[] {
+  const notes = (section.notes ?? []).map((note) => `  note: ${note}`);
+  if (!section.ok) {
+    return [`✗ ${section.message}`, ...notes];
   }
-  const { manager, deps, datasource } = outcome.file;
+  const { manager, deps, datasource, unreadKeys } = section.file;
+  const superseded = section.supersededBy ? ` — superseded by ${section.supersededBy}` : "";
   return [
-    `${manager} — ${deps.length} dependenc${deps.length === 1 ? "y" : "ies"} in ${fileName}`,
+    `${manager} — ${deps.length} dependenc${deps.length === 1 ? "y" : "ies"} in ${fileName}${superseded}`,
     ...deps.map((dep) => depLine(dep, datasource)),
+    ...(unreadKeys ? [`  note: top-level keys it does not read: ${unreadKeys.join(", ")}`] : []),
+    ...notes,
   ];
 }
 
@@ -57,9 +62,10 @@ export const extractCommand: Command = {
     "",
     "With no --manager, every manager whose file patterns match the filename",
     "runs and gets its own section — pyproject.toml is pep621's, pixi's and",
-    "poetry's, and all three are reported. --manager forces one: the only door",
-    "for a pattern-less manager (argocd, kubernetes, tekton, pep723, …), and how",
-    "to pick among several claimants.",
+    "poetry's, and all three are reported. Renovate keeps fewer: a section",
+    "marked `superseded by` is one whose rows it drops. --manager forces one:",
+    "the only door for a pattern-less manager (argocd, kubernetes, tekton,",
+    "pep723, …), and how to pick among several claimants.",
     "",
     "Only the curated manager set the browser engine ships runs here; a matched",
     "manager outside it reports an honest 'not supported' rather than a guess.",

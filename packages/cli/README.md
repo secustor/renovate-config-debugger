@@ -492,6 +492,11 @@ re-embed all of it on both sides. An append is now stated as what it appended
 One section per manager that claims the file name, each with the rows Renovate's
 own extractor returns: `depName`, `currentValue`, `datasource`, `depType`, ….
 
+Renovate does not keep every section. `supersededBy` marks one whose rows it
+drops for this file: poetry wins over pep621, unless the repository has a
+`pdm.lock`, `uv.lock` or `pixi.lock`. A `package.json` carries a note about bun
+and deno, which can take it over from npm but cannot run here.
+
 Besides `package.json`, the npm manager reads two more files:
 
 | file                  | `depType`                                                 |

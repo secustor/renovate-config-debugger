@@ -1214,7 +1214,9 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
         "app's From-repository tab runs, not a guess at the file's shape. The filename drives " +
         "manager matching, and several managers can legitimately claim one name (pyproject.toml " +
         "is pep621's, pixi's and poetry's) — with no `manager`, every extractable claimant runs " +
-        "and gets its own section in `results`. `manager` forces one: the only door for a " +
+        "and gets its own section in `results`. Renovate keeps fewer: a section with " +
+        "`supersededBy` is one whose rows it drops, so do not write a rule for that manager. Read " +
+        "each section's `notes`. `manager` forces one: the only door for a " +
         "pattern-less manager (argocd, kubernetes, tekton, pep723, …), and how to pick among " +
         "several claimants. Only the curated manager set the browser engine ships runs here; a " +
         "matched manager outside it reports an honest 'not supported' rather than a guess, and " +

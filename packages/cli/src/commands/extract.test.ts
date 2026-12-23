@@ -72,6 +72,40 @@ describe("extract", () => {
     expect(pep621?.ok).toBe(true);
   });
 
+  test("marks the rows Renovate drops because poetry supersedes pep621", async () => {
+    const path = await materialize("poetry.pyproject.toml", "pyproject.toml");
+    interface Payload {
+      results: { ok: boolean; manager: string; supersededBy?: string; notes?: string[] }[];
+    }
+    const all = await runJson<Payload>(["extract", path, "--format", "json"]);
+    const of = (name: string) => all.payload.results.find((r) => r.manager === name);
+    expect(of("pep621")).toMatchObject({ ok: true, supersededBy: "poetry" });
+    expect(of("pep621")?.notes?.join()).toContain('`matchManagers: ["pep621"]` matches nothing');
+    expect(of("poetry")?.supersededBy).toBeUndefined();
+    expect(of("poetry")?.notes?.join()).toContain("uv.lock");
+
+    // Forcing pep621 must not hide that its rows are dropped.
+    const forced = await runJson<Payload>([
+      "extract",
+      path,
+      "--manager",
+      "pep621",
+      "--format",
+      "json",
+    ]);
+    expect(forced.payload.results).toHaveLength(1);
+    expect(forced.payload.results[0]).toMatchObject({ manager: "pep621", supersededBy: "poetry" });
+
+    const pretty = await runCli(["extract", path]);
+    expect(pretty.stdout).toMatch(/^pep621 — .* — superseded by poetry$/m);
+  });
+
+  test("a package.json says that bun or deno can take it over", async () => {
+    const path = await materialize("package.json", "package.json");
+    const run = await runCli(["extract", path]);
+    expect(run.stdout).toContain("take this file over from npm: bun, when a bun.lock");
+  });
+
   test("--manager forces one, the only door for a pattern-less manager", async () => {
     const path = await materialize("deployment.yaml", "k8s-deployment.yaml");
     const run = await runJson<{
