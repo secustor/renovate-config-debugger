@@ -1,7 +1,7 @@
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { fixture, runCli, runJson } from "../../test/harness";
 
 /**
@@ -15,6 +15,7 @@ import { fixture, runCli, runJson } from "../../test/harness";
 let dir: string | null = null;
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   if (dir !== null) {
     await rm(dir, { recursive: true, force: true });
     dir = null;
@@ -128,7 +129,17 @@ describe("extract", () => {
   test("names the unread files that could hold a registry", async () => {
     const path = await materialize("package.json", "package.json");
     const run = await runCli(["extract", path]);
-    expect(run.stdout).toContain("No registry found in this file. .npmrc");
+    expect(run.stdout).toContain("for Renovate too: .npmrc, .yarnrc");
+  });
+
+  test("--file adds a lock file, which can decide whose rows Renovate keeps", async () => {
+    const path = await materialize("package.json", "package.json");
+    const lock = join(path, "..", "bun.lock");
+    await writeFile(lock, "{}", "utf8");
+    vi.spyOn(process, "cwd").mockReturnValue(join(path, ".."));
+    const run = await runCli(["extract", path, "--file", lock]);
+    expect(run.stdout).toMatch(/^npm — .* in package\.json — superseded by bun$/m);
+    expect(run.stdout).toContain("Because of bun.lock, Renovate drops these npm rows");
   });
 
   test("a package.json says that bun or deno can take it over", async () => {

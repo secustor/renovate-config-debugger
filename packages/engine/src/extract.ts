@@ -36,7 +36,7 @@ import {
   withoutUrlCredentials,
   writeLocalFile,
 } from "./renovate-adapter";
-import { resetLocalFiles } from "./shims/fs";
+import { resetLocalFiles, wasLookedUp } from "./shims/fs";
 import { setCurrentCollector, TraceCollector, withCollectorSuppressed } from "./trace/collector";
 
 export interface ExtractFile {
@@ -90,6 +90,8 @@ export interface ExtractedPackageFile {
 export type ExtractOutcome = ExtractResult & {
   /** Custom managers only, on request. */
   explanation?: CustomExtractionReport;
+  /** The `supportFiles` the manager looked up. Known in the shimmed graph only. */
+  supportFilesRead?: string[];
 };
 
 type ExtractResult =
@@ -103,6 +105,9 @@ type ExtractResult =
       message: string;
       /** As on {@link ExtractedPackageFile}: often why there are no dependencies. */
       unreadKeys?: string[];
+      /** Lock files found although there are no dependencies. Renovate still keeps
+       *  such a file, so it can supersede another manager's. */
+      lockFiles?: string[];
     };
 
 /** The managers the browser engine can run — the curated 078 launch set. */
@@ -487,14 +492,19 @@ async function runExtract(request: ExtractRequest): Promise<ExtractOutcome> {
     { fileName: request.fileName, content: request.content },
     ...(request.supportFiles ?? []),
   ];
+  let supportFilesRead: string[] = [];
   try {
-    return await withSeededFiles<ExtractOutcome>(files, async () => {
+    const outcome = await withSeededFiles<ExtractOutcome>(files, async () => {
       const extract = manager === "npm" ? extractNpmFile : await loadExtractor();
       const result: NpmFileContent | null = await extract(
         request.content,
         request.fileName,
         request.config ?? EXTRACT_CONFIG,
       );
+      supportFilesRead = files
+        .slice(1)
+        .map(({ fileName }) => fileName)
+        .filter(wasLookedUp);
       if (!result || !Array.isArray(result.deps) || result.deps.length === 0) {
         const unreadKeys = result?.unreadKeys ?? [];
         return {
@@ -506,11 +516,12 @@ async function runExtract(request: ExtractRequest): Promise<ExtractOutcome> {
             (unreadKeys.length === 0
               ? ""
               : ` — it does not read these top-level keys: ${unreadKeys.join(", ")}`),
-          ...(unreadKeys.length === 0 ? {} : { unreadKeys }),
+          ...stated({ unreadKeys, lockFiles: result?.lockFiles }),
         };
       }
       return { ok: true, file: extractedFile(manager, request.fileName, result) };
     });
+    return { ...outcome, ...stated({ supportFilesRead }) };
   } catch (err) {
     return {
       ok: false,

@@ -57,6 +57,7 @@ $ rcd group renovate.json --dep '{"depName":"react","updateType":"minor"}' --dep
 $ rcd docs minimumReleaseAge
 $ rcd extract package.json
 $ rcd extract build/versions.txt --config renovate.json
+$ rcd extract pyproject.toml --file uv.lock
 $ echo '{"extends":["config:recommended"]}' | rcd run --stdin --format json --select status
 ```
 
@@ -112,6 +113,7 @@ The rest belong to one command each.
 |              | `--config-scope <which>`     | `full` (default) \| `package-rules`                                     |
 | `docs`       | `--search`                   | list options whose name matches                                         |
 | `extract`    | `--config <file>`            | run this Renovate config's own managers on the file                     |
+|              | `--file <path>` (repeatable) | add another file of the repository, such as a lock file                 |
 |              | `--manager <name>`           | force this manager — the only door for a pattern-less manager           |
 
 ### What `docs` answers
@@ -518,6 +520,20 @@ drops for this file: poetry wins over pep621, unless the repository has a
 `pdm.lock`, `uv.lock` or `pixi.lock`. A `package.json` carries a note about bun
 and deno, which can take it over from npm but cannot run here.
 
+`--file` (repeatable) adds another file of the repository, as Renovate would find
+it: by its path from the repository root. What a file can change:
+
+| file                                           | effect                                 |
+| ---------------------------------------------- | -------------------------------------- |
+| `pdm.lock`, `uv.lock`, `pixi.lock`             | pep621's rows win over poetry's        |
+| `bun.lock`, `bun.lockb`, `deno.lock`           | npm's rows are dropped, unless an npm, |
+|                                                | yarn or pnpm lock file is there too    |
+| a lock file of cargo, composer, poetry, …      | the rows get their `lockedVersion`     |
+| `.npmrc`, `.cargo/config.toml`, `NuGet.config` | the rows get the registries it sets    |
+
+Rows of npm get no `lockedVersion`. The notes name every file that no manager
+looked at, which usually means that its path is wrong.
+
 Besides `package.json`, the npm manager reads two more files:
 
 | file                  | `depType`                                                 |
@@ -600,8 +616,8 @@ economics for a session. It takes no arguments and writes nothing but the
 protocol to stdout, so point any MCP-capable client at it as a stdio server.
 `extract` is `extract_deps` there: a file name plus the file's contents in, the
 dependencies Renovate would extract out, each with a `dep` object for `simulate`.
-Its `runId` is optional and stands for `--config`; `customManager` tries one
-block that is not in a config yet.
+Its `runId` is optional and stands for `--config`, `files` for `--file`;
+`customManager` tries one block that is not in a config yet.
 It speaks the 2026-07-28 protocol and the legacy 2025-era `initialize`
 handshake, chosen per connection.
 

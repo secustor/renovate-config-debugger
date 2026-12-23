@@ -1222,7 +1222,8 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
         "are still writing, before it is in a config; its section's `explanation` says what each " +
         "matchString did. " +
         "Renovate can keep fewer rows than you see: a section with `supersededBy` is one whose " +
-        "rows it drops, so do not write a rule for that manager. Read each section's `notes`. " +
+        "rows it drops, so do not write a rule for that manager; a lock file in `files` settles it " +
+        "for pep621 against poetry and npm against bun or deno. Read each section's `notes`. " +
         "npm also reads pnpm-workspace.yaml (depType `pnpm.catalog.<name>`, or " +
         "`pnpm-workspace.overrides` with the literal key as depName) and .yarnrc.yml " +
         "(`yarn.catalog.<name>`); `unreadKeys` are top-level keys it ignores. `registryUrls` on " +
@@ -1249,6 +1250,13 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
               "(package.json, pyproject.toml, Dockerfile, .github/workflows/ci.yaml, …).",
           ),
         content: z.string().describe("The file's contents, verbatim."),
+        files: z
+          .array(z.strictObject({ fileName: z.string(), content: z.string() }))
+          .optional()
+          .describe(
+            "Other files of the repository that a manager may read, each with its path from the " +
+              "repository root: a lock file, .npmrc, .cargo/config.toml, NuGet.config, …",
+          ),
         manager: z
           .string()
           .optional()
@@ -1270,11 +1278,12 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
           ),
       }),
     },
-    answer(async ({ fileName, content, manager, runId, customManager }, ctx) => {
+    answer(async ({ fileName, content, files, manager, runId, customManager }, ctx) => {
       const held = runId === undefined ? undefined : store.get(runId);
       const report = await askExtraction({
         fileName,
         content,
+        files,
         manager,
         customManager,
         run: held && { finalConfig: finalConfigOf(held), refused: wouldRefuse(held.result) },

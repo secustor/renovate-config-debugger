@@ -32,6 +32,7 @@ interface NotSelected {
   reason: "not-selected";
   matchedManagers: string[];
   message: string;
+  lockFiles?: undefined;
 }
 
 type Failure = Extract<ExtractOutcome, { ok: false }> | NotSelected;
@@ -45,10 +46,23 @@ export type ExtractSection = (Failure | Success) & {
   customManager?: number | "inline" | undefined;
   /** For a custom manager: what each matchString did. */
   explanation?: CustomExtractionReport;
+  /** The supplied files this manager looked up. */
+  supportFilesRead?: string[];
   /** The manager whose result Renovate keeps for this file in place of this one. */
   supersededBy?: string;
   notes?: string[];
 };
+
+/** Names both spellings, because MCP and the CLI share these notes. */
+const HOW_TO_PASS = "pass it in `files` (`--file` for `rcd extract`)";
+
+/** For supplied files that changed nothing, often because of a wrong path. */
+export function unusedFilesNote(paths: readonly string[]): string {
+  return (
+    `No manager that ran here looked at ${paths.join(", ")}. A manager looks for a file at one ` +
+    "exact path from the repository root, usually next to the package file or in a parent directory."
+  );
+}
 
 /** On every answer, so that a clean extraction is not read as a working update. */
 export const EXTRACTION_LIMITS =
@@ -101,26 +115,42 @@ export function sectionOf(outcome: ExtractOutcome): ExtractSection {
 /** Lock files that make pep621 win over poetry, read off upstream's pep621 processors. */
 const PEP621_LOCK_FILES = "pdm.lock, uv.lock or pixi.lock";
 
-export function supersededNote(manager: string, by: string): string {
+/** `locks` are the supplied lock files that decided it. */
+export function supersededNote(manager: string, by: string, locks: readonly string[] = []): string {
   return (
+    (locks.length > 0 ? `Because of ${locks.join(", ")}, ` : "") +
     `Renovate drops these ${manager} rows for this file and keeps ${by}'s. A dependency listed ` +
     `only here is not updated, and \`matchManagers: ["${manager}"]\` matches nothing in it.` +
     (manager === "pep621"
       ? ` Exception: when the repository has a ${PEP621_LOCK_FILES} for this file, pep621's ` +
-        `rows win and ${by}'s are dropped. This tool does not see lock files.`
+        `rows win and ${by}'s are dropped. No such file was passed; ${HOW_TO_PASS}.`
       : "")
   );
 }
 
-export function supersedingNote(manager: string, over: string): string {
+export function supersedingNote(
+  manager: string,
+  over: string,
+  locks: readonly string[] = [],
+): string {
+  if (locks.length > 0) {
+    return (
+      `Because of ${locks.join(", ")}, Renovate keeps these ${manager} rows for this file, even ` +
+      `if ${over} can read it too.`
+    );
+  }
   return (
     `Renovate keeps these rows and drops ${over}'s for this file` +
     (over === "pep621"
       ? `, unless the repository has a ${PEP621_LOCK_FILES} for it: then ${over}'s rows win and ` +
-        `these ${manager} rows are dropped.`
+        `these ${manager} rows are dropped. No such file was passed; ${HOW_TO_PASS}.`
       : ".")
   );
 }
+
+/** Upstream fills them in a step over the whole repository, which the engine skips. */
+export const NPM_LOCK_NOTE =
+  "npm's rows have no `lockedVersion` here: this tool does not read it from npm lock files.";
 
 /** When bun or deno, which this tool cannot run, takes a package.json from npm. */
 export function packageJsonTakeoverNote(takers: readonly string[]): string {
@@ -131,20 +161,24 @@ export function packageJsonTakeoverNote(takers: readonly string[]): string {
   return (
     `Another manager can take this file over from npm: ${takers.map((name) => cases[name]).join("; ")}. ` +
     'Renovate then drops these npm rows and `matchManagers: ["npm"]` matches nothing in the ' +
-    "file. This tool runs neither and does not see lock files."
+    "file. This tool runs neither, but a lock file next to the package.json decides it; " +
+    `${HOW_TO_PASS}.`
   );
 }
 
 /** Where each manager also looks for registries, besides the file itself. */
-const REGISTRY_FILES: Readonly<Record<string, string>> = {
-  cargo: ".cargo/config.toml",
-  maven: "settings.xml",
-  npm: ".npmrc, .yarnrc, .yarnrc.yml and pnpm-workspace.yaml",
-  nuget: "NuGet.config",
+const REGISTRY_FILES: Readonly<Record<string, readonly string[]>> = {
+  cargo: [".cargo/config.toml"],
+  maven: ["settings.xml"],
+  npm: [".npmrc", ".yarnrc", ".yarnrc.yml", "pnpm-workspace.yaml"],
+  nuget: ["NuGet.config"],
 };
 
 /** Without this, "no registry" reads as "Renovate ignores the private one". */
-export function noRegistryNote(file: ExtractedPackageFile): string | undefined {
+export function noRegistryNote(
+  file: ExtractedPackageFile,
+  filesRead: readonly string[] = [],
+): string | undefined {
   // npm's other files take registries from elsewhere: only a package.json reads those above.
   const others =
     file.manager === "npm" && !file.fileName.endsWith("package.json")
@@ -155,10 +189,13 @@ export function noRegistryNote(file: ExtractedPackageFile): string | undefined {
     file.registryUrls !== undefined ||
     file.additionalRegistryUrls !== undefined ||
     file.deps.some((dep) => (dep.registryUrls ?? []).length > 0);
-  return others === undefined || found
+  const missing = (others ?? []).filter(
+    (name) => !filesRead.some((path) => path.toLowerCase().endsWith(name.toLowerCase())),
+  );
+  return found || missing.length === 0
     ? undefined
-    : `No registry found in this file. ${others} can set one for Renovate too, but this tool did ` +
-        "not read them.";
+    : "No registry found. A file that was not passed can set one for Renovate too: " +
+        `${missing.join(", ")}. If the repository has one, ${HOW_TO_PASS}.`;
 }
 
 /** A manager Renovate runs only after the repository switches it on. */

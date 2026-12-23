@@ -1806,6 +1806,68 @@ describe("extract_deps", () => {
     ).rejects.toThrow(/not both/);
   });
 
+  describe("files", () => {
+    const POETRY = {
+      fileName: "app/pyproject.toml",
+      content:
+        '[project]\nname = "app"\ndependencies = ["requests==2.31.0"]\n' +
+        '[tool.poetry.dependencies]\nflask = "3.0.0"\n',
+    };
+    interface Sections {
+      results: { ok: boolean; manager?: string; supersededBy?: string; notes?: string[] }[];
+      notes: string[];
+    }
+    const supersededBy = ({ results }: Sections) =>
+      Object.fromEntries(results.map((r) => [r.manager, r.supersededBy]));
+
+    test("a lock file decides between pep621 and poetry", async () => {
+      const without = (await call("extract_deps", POETRY)) as Sections;
+      expect(supersededBy(without)).toMatchObject({ pep621: "poetry", poetry: undefined });
+      // uv.lock counts in a parent directory too, and its existence is enough.
+      const files = [{ fileName: "./uv.lock", content: "" }];
+      const locked = (await call("extract_deps", { ...POETRY, files })) as Sections;
+      expect(supersededBy(locked)).toMatchObject({ pep621: undefined, poetry: "pep621" });
+      expect(locked.notes.join()).not.toContain("uv.lock");
+      const forced = (await call("extract_deps", {
+        ...POETRY,
+        files,
+        manager: "poetry",
+      })) as Sections;
+      expect(forced.results).toMatchObject([{ manager: "poetry", supersededBy: "pep621" }]);
+    });
+
+    test("pep621's lock file wins even when pep621 has no rows of its own", async () => {
+      const report = (await call("extract_deps", {
+        fileName: "pyproject.toml",
+        content: '[tool.poetry.dependencies]\nflask = "3.0.0"\n',
+        files: [{ fileName: "uv.lock", content: "" }],
+      })) as Sections;
+      expect(report.results).toMatchObject([
+        { manager: "pep621", ok: false, lockFiles: ["uv.lock"] },
+        {},
+        { manager: "poetry", ok: true, supersededBy: "pep621" },
+      ]);
+    });
+
+    test("npm keeps a package.json that has an npm lock file besides bun's", async () => {
+      const report = (await call("extract_deps", {
+        fileName: "package.json",
+        content: PACKAGE_JSON,
+        files: ["bun.lock", "package-lock.json"].map((fileName) => ({ fileName, content: "{}" })),
+      })) as Sections;
+      expect(supersededBy(report)).toEqual({ npm: undefined });
+      expect(report.results[0]?.notes?.join()).toContain("Because of package-lock.json");
+    });
+
+    test("names a file that nothing looked at, and refuses one passed twice", async () => {
+      const file = { fileName: "docs/.npmrc", content: "registry=https://r.example.com/" };
+      const args = { fileName: "package.json", content: PACKAGE_JSON };
+      const report = (await call("extract_deps", { ...args, files: [file] })) as Sections;
+      expect(report.notes.join()).toContain("looked at docs/.npmrc");
+      await expect(call("extract_deps", { ...args, files: [args] })).rejects.toThrow(/twice/);
+    });
+  });
+
   test("a typo'd argument is a schema rejection naming the key", async () => {
     await expect(
       call("extract_deps", { fileName: "package.json", content: "{}", mangaer: "npm" }),

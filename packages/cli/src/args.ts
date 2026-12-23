@@ -140,6 +140,13 @@ export const OPTIONS = {
       "run the managers of this Renovate config on the file: its managerFilePatterns, " +
       "enabledManagers, ignorePaths and customManagers",
   },
+  file: {
+    flags: "--file <path>",
+    multiple: true,
+    description:
+      "another file of the repository that the manager may read, such as a lock file or " +
+      ".npmrc (repeatable)",
+  },
   manager: {
     flags: "--manager <name>",
     description:

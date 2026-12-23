@@ -24,6 +24,7 @@ import {
   extractSnapshotPath,
   NPM_FILE_FAILURES,
   REGISTRY_CASES,
+  SUPPORT_REGISTRY_CASES,
 } from "./extract-cases";
 import { must, mustExtract } from "./helpers";
 import { WALK_CASES } from "./walk-cases";
@@ -161,6 +162,16 @@ describe("extractDeps (golden)", () => {
           ]),
         ),
       ).toEqual(rows);
+      expect(JSON.stringify(outcome)).not.toContain("s3cret");
+    });
+  }
+
+  for (const { support, registryUrls, ...file } of SUPPORT_REGISTRY_CASES) {
+    it(`strips the credentials of a registry that ${support.fileName} sets`, async () => {
+      dir = await mkdtemp(join(tmpdir(), "rcd-extract-"));
+      GlobalConfig.set({ localDir: dir });
+      const outcome = mustExtract(await extractDeps({ ...file, supportFiles: [support] }));
+      expect(outcome.file.deps.map((dep) => dep.registryUrls)).toEqual([registryUrls]);
       expect(JSON.stringify(outcome)).not.toContain("s3cret");
     });
   }
