@@ -80,8 +80,10 @@ export interface OptionDoc {
    * a worse one.
    */
   childOptions?: readonly string[];
-  /** Values are matched as globs, or as regexes when written `/…/`. */
+  /** Entries are patterns: globs or `/…/` regexes, unless `patternRule` says otherwise. */
   patternMatch?: true;
+  /** Set where Renovate does NOT follow the shared pattern rule. */
+  patternRule?: string;
   /** An integer option that accepts negative values (`prPriority`). */
   allowNegative?: true;
   /** The value may contain Renovate template expressions. */
@@ -146,6 +148,42 @@ export const PATTERN_MATCHING_NOTE =
   "written `/…/` (`/…/i` for case-insensitive). A leading `!` negates an entry. In a list, at " +
   "least one positive entry must match, and every negative entry must also match. `*` matches " +
   `everything and is rejected alongside other patterns. ${STRING_PATTERN_MATCHING_DOCS_URL}`;
+
+const SINGLE_PATTERN_RULE =
+  "A single string, not a list: a glob, or a regex when written `/…/` (`/…/i` for " +
+  "case-insensitive). A leading `!` negates it.";
+
+/**
+ * `patternMatch` options whose matcher is not `matchRegexOrGlob(List)`, so the shared note
+ * would be wrong. `option-docs.test.ts` forces every such option to be classified.
+ */
+export const PATTERN_RULES: Readonly<Record<string, string>> = {
+  // workers/repository/update/branch/execute-post-upgrade-commands.js
+  allowedCommands:
+    "Each entry is raw regular-expression source, tested unanchored against the compiled " +
+    "command. Write `^cmd$` without surrounding slashes; globs and `!` do not work. Global " +
+    "config only.",
+  // workers/repository/extract/file-match.js
+  ignorePaths:
+    "A file is skipped if ANY entry is a substring of its path or matches as a minimatch glob. " +
+    "No `/regex/`. A leading `!` is not an exception: `!test/**` ignores nearly every other " +
+    "file. Not mergeable: your list replaces the inherited one.",
+  includePaths: "Exact path or minimatch glob; no `/regex/`, no `!` exceptions.",
+  // workers/repository/update/branch/commit.js
+  excludeCommitPaths: "Minimatch glob only; no `/regex/`, no `!` exceptions.",
+  // workers/repository/process/index.js (`unfoldBaseBranches`)
+  baseBranchPatterns:
+    "Each entry is a `/…/` (or `/…/i`) regex matched against the existing branches, `$default`, " +
+    "or else an exact branch name; globs do not work. `!/…/` adds every non-matching branch, it " +
+    "does not subtract.",
+  // workers/repository/extract/file-match.js (`getMatchingFiles`)
+  managerFilePatterns:
+    "Each entry is a glob or `/…/` regex applied on its own; a file matching any entry is used. " +
+    "`!` does not exclude: `!x/**` adds every other file. Use ignorePaths to exclude.",
+  // util/package-rules/{current,new}-value.js
+  matchCurrentValue: SINGLE_PATTERN_RULE,
+  matchNewValue: SINGLE_PATTERN_RULE,
+};
 
 export const TEMPLATING_NOTE =
   "The value may contain Renovate template expressions (`{{depName}}` and friends), compiled " +
@@ -223,13 +261,14 @@ function placementOf(parents: readonly string[] | undefined): OptionPlacement {
 }
 
 function notesFor(option: {
+  name: string;
   patternMatch?: boolean;
   supportsTemplating?: boolean;
   requiredIf?: unknown;
 }): readonly string[] | undefined {
   const notes: string[] = [];
   if (option.patternMatch) {
-    notes.push(PATTERN_MATCHING_NOTE);
+    notes.push(PATTERN_RULES[option.name] ?? PATTERN_MATCHING_NOTE);
   }
   if (option.supportsTemplating) {
     notes.push(TEMPLATING_NOTE);
@@ -272,6 +311,7 @@ export function getOptionIndex(): OptionIndex {
       advancedUse: option.advancedUse,
       placement: placementOf(parents),
       patternMatch: flag(option.patternMatch),
+      patternRule: PATTERN_RULES[option.name],
       allowNegative: flag(option.allowNegative),
       supportsTemplating: flag(option.supportsTemplating),
       stage: option.stage,

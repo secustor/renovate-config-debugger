@@ -44,6 +44,7 @@ import { finishDescriptor } from "../questions/dependency";
 import { askExtraction } from "../questions/extract";
 import { askGroup, type GroupUpdate } from "../questions/group";
 import { askOptionDocs } from "../questions/option-docs";
+import { postUpgradeNotes } from "../questions/post-upgrade";
 import { buildPipelineInput } from "../questions/pipeline";
 import { askProvenance } from "../questions/provenance";
 import { askResolved } from "../questions/resolved";
@@ -627,7 +628,8 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
       });
       throwIfCancelled(ctx);
       const result: TraceResult = await runPipeline(input, ctx.mcpReq.signal);
-      return runSummary(store.put(result, input), notes, store);
+      const allNotes = [...notes, ...postUpgradeNotes(result.finalConfig, args.globalConfig)];
+      return runSummary(store.put(result, input), allNotes, store);
     }),
   );
 
@@ -1174,7 +1176,8 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
         "— type, default, allowed values, deprecation, and `placement`, which states where the " +
         'option may appear INCLUDING "anywhere": `kind: "unrestricted"` means Renovate\'s ' +
         "validator enforces no nesting for it, so it is legal at the top level and inside any " +
-        "container object. Also: whether values are matched as globs/regexes (`patternMatch`), " +
+        "container object. Also: whether values are matched as globs/regexes (`patternMatch`; " +
+        "`patternRule` overrides the usual rule), " +
         "whether they support templating (`supportsTemplating`), whether presets merge or " +
         "replace (`mergeable`), the config `stage` after which Renovate drops the option, and " +
         "for a container the `childOptions` restricted to it (any unrestricted option may " +

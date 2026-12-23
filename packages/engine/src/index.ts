@@ -62,6 +62,7 @@ export {
   type OptionRequiredIf,
   optionsSourceUrl,
   PATTERN_MATCHING_NOTE,
+  PATTERN_RULES,
   REQUIRED_IF_NOTE,
   TEMPLATES_DOCS_URL,
 } from "./option-docs";

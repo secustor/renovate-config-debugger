@@ -1375,6 +1375,16 @@ describe("simulate_group", () => {
     expect(tally.notes.join(" ")).toContain("updates YOU supplied");
   });
 
+  test("run_config warns about a command allowedCommands never matches", async () => {
+    const summary = await call("run_config", {
+      content: '{"postUpgradeTasks":{"commands":["echo hi"]}}',
+      globalConfig: { allowedCommands: ["/^echo hi$/"] },
+    });
+    expect(summary).toMatchObject({
+      notes: [expect.stringContaining("Remove the slashes") as unknown],
+    });
+  });
+
   test("one dep is refused by the schema — simulate is that question", async () => {
     const runId = await runConfig(MINIMUM_GROUP);
     await expect(call("simulate_group", { runId, deps: [{ depName: "react" }] })).rejects.toThrow(

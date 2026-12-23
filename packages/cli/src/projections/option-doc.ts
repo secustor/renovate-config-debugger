@@ -74,7 +74,7 @@ export function optionDocLines(doc: OptionDoc, renovateVersion: string): string[
           "           any option with no placement restriction may also appear here",
         ]
       : []),
-    ...(doc.patternMatch ? [`patterns: ${PATTERN_MATCHING_NOTE}`] : []),
+    ...(doc.patternMatch ? [`patterns: ${doc.patternRule ?? PATTERN_MATCHING_NOTE}`] : []),
     ...(doc.supportsTemplating ? [`templating: supported — ${TEMPLATES_DOCS_URL}`] : []),
     ...(doc.allowNegative ? ["negative integers: allowed"] : []),
     ...(doc.allowString
