@@ -374,7 +374,7 @@ class Lookup {
   private rangeStrategy(): EffectiveRangeStrategy | undefined {
     const { manager } = this.dep;
     return manager !== undefined && listManagerNames().includes(manager)
-      ? effectiveRangeStrategy(this.options.late, this.dep, [])
+      ? effectiveRangeStrategy(this.options.late, this.dep)
       : undefined;
   }
 

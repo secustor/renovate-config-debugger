@@ -66,7 +66,6 @@ export {
 export { classifyRelease } from "renovate/dist/workers/repository/process/lookup/update-type.js";
 // The lookup's steps after the registry answered (check-versions.ts). Leaf modules:
 // `lookup/index.js` itself would pull in every datasource and manager.
-export { getManagerConfig } from "renovate/dist/config/index.js";
 /** Lazy, so that the slugify it imports stays out of the app's engine chunk. */
 export const loadApplyPackageRules = async () =>
   (await import("renovate/dist/util/package-rules/index.js")).applyPackageRules;

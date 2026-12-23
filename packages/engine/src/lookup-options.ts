@@ -1,4 +1,4 @@
-import { DATASOURCE_VERSIONING } from "./datasource-versioning.generated";
+import { DATASOURCE_DEFAULT_VERSIONINGS } from "./registry-names.generated";
 import { isNonEmptyString, isNullOrUndefined, isPlainObject, isString, ownValue } from "./is";
 import { jsonEqual, jsonText } from "./json";
 import { listDatasourceNames, listManagerNames } from "./registries";
@@ -117,6 +117,9 @@ function noteDependencyGaps(dep: DependencyDescriptor, notes: string[]): void {
   }
 }
 
+/** What upstream `getDefaultVersioning` returns for a datasource without its own. */
+const FALLBACK_VERSIONING = "semver-coerced";
+
 /** Upstream `process/fetch.js` and the first half of `lookup/index.js`. */
 export async function resolveLookupOptions(
   config: LookupConfig,
@@ -135,10 +138,11 @@ export async function resolveLookupOptions(
     : "the config or the manager's defaults";
   if (isNullOrUndefined(base.versioning)) {
     const own = isString(base.datasource)
-      ? ownValue(DATASOURCE_VERSIONING, base.datasource)
+      ? ownValue(DATASOURCE_DEFAULT_VERSIONINGS, base.datasource)
       : undefined;
-    base.versioning = own ?? "semver-coerced";
-    versioningSource = own === undefined ? "Renovate's fallback" : "the datasource's default";
+    base.versioning = own ?? FALLBACK_VERSIONING;
+    versioningSource =
+      base.versioning === FALLBACK_VERSIONING ? "Renovate's fallback" : "the datasource's default";
   }
   const early = await applyPackageRules(base, "pre-lookup");
   if (early.versioning !== base.versioning) {

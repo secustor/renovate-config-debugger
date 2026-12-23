@@ -24,7 +24,6 @@
         "executionMode": "update",
         "fileFilters": [
           "packages/cli/src/data/*.generated.json",
-          "packages/engine/src/datasource-versioning.generated.ts",
           "packages/engine/src/registry-names.generated.ts",
           "packages/engine/test/__snapshots__/**"
         ]

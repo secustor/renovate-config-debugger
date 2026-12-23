@@ -3,7 +3,6 @@ import datasources from "renovate/dist/modules/datasource/api.js";
 import { fetchUpdates } from "renovate/dist/workers/repository/process/fetch.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { checkVersions, type VersionCheck } from "../src/check-versions";
-import { DATASOURCE_VERSIONING } from "../src/datasource-versioning.generated";
 import { errorMessage } from "../src/errors";
 import { lookupConfig, summarize, VERSION_CASES, type VersionCase } from "./check-versions-cases";
 
@@ -72,12 +71,5 @@ describe("checkVersions (golden)", () => {
     const ours = check.stopped === undefined ? comparable(ourUpdates(check)) : "config-validation";
     const upstream = await upstreamUpdates(testCase).then(comparable, errorMessage);
     expect(ours).toEqual(upstream);
-  });
-
-  it("knows every datasource's default versioning", () => {
-    const upstream = [...datasources].flatMap(([name, { defaultVersioning }]) =>
-      defaultVersioning ? [[name, defaultVersioning]] : [],
-    );
-    expect(DATASOURCE_VERSIONING).toEqual(Object.fromEntries(upstream));
   });
 });
