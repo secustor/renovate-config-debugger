@@ -20,6 +20,7 @@
     "evals:prepare": "node tools/plugin-evals/prepare.ts",
     "evals:run": "node tools/plugin-evals/run.ts",
     "evals:transcripts": "node tools/plugin-evals/transcripts.ts",
+    "evals:workflow": "node tools/plugin-evals/workflow.ts",
     "release": "semantic-release"
   },
   "devDependencies": {

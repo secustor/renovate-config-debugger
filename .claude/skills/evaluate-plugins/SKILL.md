@@ -21,6 +21,8 @@ Never post anything in renovatebot/renovate. The discussions are test data only.
    `gh repo clone secustor/claude-marketplace "$SUITE/work/claude-marketplace" -- --depth 1` (if it exists, `git -C … pull`).
 3. `pnpm evals:prepare "$SUITE" "$MARKET"`. This loads both plugins; the debugger runs from this checkout's source. Add a version as third argument to test a published release.
 
+The two workflows are TypeScript in `tools/plugin-evals/workflows/`. The Workflow tool accepts only plain JavaScript, so `pnpm evals:workflow` writes a copy without types to `$SUITE/work/workflows/`. Edit the source, never the copy.
+
 Run all `pnpm` commands from the root of this checkout. Tell the user in one line what will run and the expected cost, then continue.
 
 ## 2. `run`
@@ -39,7 +41,7 @@ Run all `pnpm` commands from the root of this checkout. Tell the user in one lin
    `EVAL_JOBS=8 pnpm evals:run "$SUITE" results/<name>.json <flags> --threshold 0 --keep-temp`
    100 cases take about 20 minutes. If the result says `"partial": true`, report it and do not compare totals.
 3. `pnpm evals:compare "$SUITE" results/<name>.json [results/<previous tune or heldout result>.json]`.
-4. Review, because the automatic grader has marked correct answers as wrong: run `pnpm evals:transcripts "$SUITE" results/<name>.json` and call the Workflow tool with `scriptPath: "${CLAUDE_SKILL_DIR}/review.js"` and the printed JSON as `args`, plus `"split": "tune"` or `"heldout"`. It covers the first run of each case.
+4. Review, because the automatic grader has marked correct answers as wrong: run `pnpm evals:transcripts "$SUITE" results/<name>.json` and `pnpm evals:workflow "$SUITE" review`. Call the Workflow tool with the path that the second command prints as `scriptPath` and the JSON that the first prints as `args`, plus `"split": "tune"` or `"heldout"`. It covers the first run of each case.
 5. Write up:
    - Add a dated section to `$SUITE/RESULTS.md`: plugin versions, Renovate version, model, runs per case, correct with and without the plugins (automatic and reviewed), fixed and broken cases, grader agreement, cost. State whether the difference could be chance: exact McNemar test on fixed against broken, p < 0.05.
    - For `tune`: merge confirmed proposals into `$SUITE/BACKLOG.md`; strike items whose cases now pass. Correct a spec only where `spec_problem` holds independently of the plugins' result, then `pnpm evals:build "$SUITE"`.
@@ -50,7 +52,7 @@ Compare the two arms of one run with each other. Totals of different dates also 
 ## 3. `refresh`
 
 1. `pnpm evals:fetch "$SUITE" [since]` downloads the discussions that are not in `data/triage.json` and prints `total` and `batches`. Stop if `total` is 0.
-2. Call the Workflow tool with `scriptPath: "${CLAUDE_SKILL_DIR}/new-cases.js"` and `args: {"suite": "$SUITE", "repo": "<this checkout>", "total": …, "batches": …}`, with absolute paths. For 573 discussions it used 174 agents, about 14 million tokens and 40 minutes: for more than 200, tell the user the size and ask before starting.
+2. Run `pnpm evals:workflow "$SUITE" new-cases` and call the Workflow tool with the printed path as `scriptPath` and `args: {"suite": "$SUITE", "repo": "<this checkout>", "total": …, "batches": …}`, with absolute paths. For 573 discussions it used 174 agents, about 14 million tokens and 40 minutes: for more than 200, tell the user the size and ask before starting.
 3. Append the returned `triage` to `$SUITE/data/triage.json`, so the next refresh skips these discussions (start with `[]` in a new suite). Do not print the held-out entries.
    `jq -s '.[0] + (.[1] | (.result // .).triage)' "$SUITE/data/triage.json" <workflow output file> > "$SUITE/work/triage.json" && mv "$SUITE/work/triage.json" "$SUITE/data/triage.json"`
 4. Delete nothing: specs marked `rejected` stay and are skipped. Resolve every number in `unverified` by running the workflow again for it or marking it `rejected`.
