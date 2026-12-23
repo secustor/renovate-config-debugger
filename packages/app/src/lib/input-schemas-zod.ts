@@ -34,7 +34,7 @@ import {
 
 export const configObjectSchema = z.unknown().check(
   z.refine(isValidConfigObject, {
-    message: "must be a plain JSON object without __proto__/constructor/prototype keys",
+    error: "must be a plain JSON object without __proto__/constructor/prototype keys",
   }),
 );
 
@@ -47,12 +47,12 @@ export const configObjectSchema = z.unknown().check(
  */
 export const shareConfigLayerSchema = z.unknown().check(
   z.refine(isValidShareConfigLayer, {
-    message:
+    error:
       "must be a plain JSON object without __proto__/constructor/prototype keys, and its platform/endpoint must be a valid platform name / http(s) URL",
   }),
 );
 
-const httpUrlSchema = z.string().check(z.refine(isHttpUrl, { message: "must be an http(s) URL" }));
+const httpUrlSchema = z.string().check(z.refine(isHttpUrl, { error: "must be an http(s) URL" }));
 
 /**
  * An endpoint field: empty string means "unset" (this app's own convention
@@ -66,7 +66,7 @@ export const endpointSchema = z.union([z.literal(""), httpUrlSchema]);
  *  (defense at both ends). */
 export const tokenSchema = z.string().check(
   z.refine(isValidToken, {
-    message: "must not contain control characters and must be a plausible length",
+    error: "must not contain control characters and must be a plausible length",
   }),
 );
 
@@ -74,7 +74,7 @@ export const tokenSchema = z.string().check(
  *  comment (an unrecognized future platform renders as an extra option). */
 export const platformSchema = z.string().check(
   z.refine(isValidPlatform, {
-    message: "must be a bounded, control-character-free platform name",
+    error: "must be a bounded, control-character-free platform name",
   }),
 );
 
