@@ -96,4 +96,13 @@ describe("docs", () => {
     expect(run.stderr).toContain("does not take");
     expect(run.stderr).toContain("matchDepNames");
   });
+
+  test.each(["--search", "--full"])(
+    "--datasource rejects %s, which it would ignore",
+    async (flag) => {
+      const run = await runCli(["docs", "npm", "--datasource", flag]);
+      expect(run.code).not.toBe(0);
+      expect(run.stderr).toContain(`${flag} is for options`);
+    },
+  );
 });
