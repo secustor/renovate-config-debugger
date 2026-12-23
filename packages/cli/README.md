@@ -412,6 +412,21 @@ Set `newValue` on every update, or `newMajor`/`newMinor` where it is a range
 such as `>=1 <3`: branch names contain the new version, and the answer names the
 updates that lack it. `notRaised` lists the updates the config turns off.
 
+To ask whether updates wait for each other, mark the one that
+`minimumReleaseAge` still holds back with `"pending":true`. Renovate leaves
+pending updates out of the branch and out of the count, unless every update of
+the branch is pending: then it creates no branch. This assumes
+`internalChecksFilter: strict`, the default.
+
+```console
+$ rcd group renovate.json \
+    --dep '{"depName":"ruby","currentValue":"3.3.0","newValue":"3.4.0","pending":true}' \
+    --dep '{"depName":"ruby-version","currentValue":"3.3.0","newValue":"3.4.0"}'
+1 group over 2 simulated updates.
+
+  "ruby" would open with ruby-version only; ruby is pending under minimumReleaseAge. Set minimumGroupSize: 2 to wait.
+```
+
 One caveat travels on every answer. The tally is over the updates YOU
 supplied — Renovate evaluates `minimumGroupSize` against the repository's real
 pending updates at run time, so "would wait" here means "these updates alone

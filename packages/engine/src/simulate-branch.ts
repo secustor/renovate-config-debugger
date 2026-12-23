@@ -21,6 +21,8 @@ export interface SimulatedBranch {
   ignoredGroupName?: string;
   /** Update fields the branch name reads and the simulated update lacks. */
   missing: string[];
+  /** Set for a pending update: whether `internalChecksFilter` holds it back. */
+  pending?: boolean;
 }
 
 /** What the branch name reads, by the update field that gives it; an unset one is

@@ -34,6 +34,8 @@ export const groupCommand = defineRunCommand<DependencyDescriptor[]>({
     '"these updates alone don\'t reach it", not "this group can never form".',
     "One groupName can give several branches (major updates, replacements, lock",
     "file maintenance); the first line then says so, and `splits` lists them.",
+    'Give an update `"pending":true` when minimumReleaseAge still holds it back:',
+    "Renovate leaves it out of the branch and the count, unless all are pending.",
     "Set `newValue`, because branch names contain the new major version.",
   ],
   options: [...INPUT_OPTIONS, "dep", "deps-file", "format"],

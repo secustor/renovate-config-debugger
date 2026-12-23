@@ -99,6 +99,9 @@ export interface DependencyDescriptor {
   updateType?: string;
   /** In-range "bump" updates match `matchUpdateTypes: ["bump"]`. */
   isBump?: boolean;
+  /** Held back by `minimumReleaseAge` or `minimumConfidence`. Decides whether the
+   *  branch opens; no rule reads it. */
+  pending?: boolean;
   /** Whether the update is breaking per its versioning (matchIsBreaking). */
   isBreaking?: boolean;
   versioning?: string;
@@ -138,6 +141,7 @@ export const DESCRIPTOR_KEY_SET = {
   updateType: true,
   isBump: true,
   isBreaking: true,
+  pending: true,
   versioning: true,
   sourceUrl: true,
   registryUrls: true,
@@ -443,7 +447,7 @@ function buildDepFields(dep: DependencyDescriptor): {
   fields: Record<string, unknown>;
   notes: string[];
 } {
-  const withDefaults: DependencyDescriptor = { ...dep };
+  const { pending: _pending, ...withDefaults }: DependencyDescriptor = dep;
   const notes: string[] = [];
   if (withDefaults.depName === undefined && withDefaults.packageName !== undefined) {
     withDefaults.depName = withDefaults.packageName;
@@ -1333,6 +1337,16 @@ async function execute(input: SimulationInput): Promise<SimulationResult> {
     notes.push(...effectNotes(finalDependencyConfig, dep, trace.steps));
     const strategy = effectiveRangeStrategy(finalDependencyConfig, dep);
     const branch = await branchOf(finalDependencyConfig, config, strategy?.effective, notes);
+    if (branch && dep.pending) {
+      const filter = config.internalChecksFilter ?? "strict";
+      branch.pending = filter === "strict";
+      notes.push(
+        branch.pending
+          ? "the update is pending: Renovate does not create its branch until minimumReleaseAge has passed, " +
+              "unless the branch also holds an update that is not pending"
+          : `\`internalChecksFilter\` is \`${String(filter)}\`, so Renovate creates the branch although the update is pending`,
+      );
+    }
 
     return {
       rules,

@@ -263,6 +263,12 @@ const DEP = z
       .optional(),
     isBump: z.boolean().optional(),
     isBreaking: z.boolean().optional(),
+    pending: z
+      .boolean()
+      .optional()
+      .describe(
+        "The update is still held back by minimumReleaseAge (internalChecksFilter strict).",
+      ),
     versioning: z.string().optional(),
     sourceUrl: z.string().optional(),
     registryUrls: z.array(z.string()).optional(),
@@ -982,6 +988,8 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
         "evaluates minimumGroupSize against the repository's real pending updates, so " +
         '`wouldForm: false` means "these updates alone don\'t reach it", never "this group ' +
         'can never form". ' +
+        "Mark an update that minimumReleaseAge still holds back with `pending: true`: Renovate " +
+        "leaves it out of the branch and of the count, unless every update there is pending. " +
         "Per-update rule evidence is simulate's answer, one dep at a time.",
       annotations: HELD_RUN_ANNOTATIONS,
       inputSchema: z.strictObject({

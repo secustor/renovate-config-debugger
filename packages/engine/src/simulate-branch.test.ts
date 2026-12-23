@@ -57,6 +57,16 @@ describe("the simulated branch", () => {
     expect(branch?.branchName).toBe("renovate/a-1.x-lockfile");
   });
 
+  it("holds a pending update only under internalChecksFilter strict", async () => {
+    const dep = { depName: "a", newValue: "1.0.0", pending: true };
+    const strict = await simulate({}, dep);
+    expect(strict.branch?.pending).toBe(true);
+    expect(strict.rawFinalConfig).not.toHaveProperty("pending");
+    const flexible = await simulate({ internalChecksFilter: "flexible" }, dep);
+    expect(flexible.branch?.pending).toBe(false);
+    expect(flexible.notes.join(" ")).toContain("creates the branch although the update is pending");
+  });
+
   it("adds the base branch to the prefix when there are several", async () => {
     const dep = { depName: "a", newValue: "1.0.0", baseBranch: "main" };
     const several = await simulate({ baseBranchPatterns: ["main", "dev"] }, dep);

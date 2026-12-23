@@ -28,6 +28,8 @@ export interface GroupMember {
   branchName?: string;
   /** Set on ungrouped members whose own `minimumGroupSize` is above 1. */
   minimumGroupSize?: number;
+  /** Set on ungrouped members Renovate holds back. */
+  pending?: true;
 }
 
 export interface GroupView {
@@ -36,14 +38,19 @@ export interface GroupView {
   groupName?: string;
   /** The final slug, with the prefix that splits off e.g. major updates. */
   groupSlug?: string;
+  /** The updates Renovate counts. */
   members: GroupMember[];
   size: number;
+  /** Updates held back by `minimumReleaseAge`, which Renovate leaves out. When
+   *  every update of the branch is pending, they are in `members` as well. */
+  pending?: GroupMember[];
   /** The gate the verdict is measured against — the largest value any member
    *  carries, as Renovate picks it (see `minimumGroupSizeValues`). */
   minimumGroupSize: number;
   /** Present only when members carry DIFFERENT values. */
   minimumGroupSizeValues?: number[];
-  /** `size >= minimumGroupSize` — whether these updates alone meet the gate. */
+  /** `size >= minimumGroupSize`, and not every update is pending — whether the
+   *  branch opens with these updates alone. */
   wouldForm: boolean;
   /** The claim in one citable sentence. */
   verdict: string;
@@ -79,6 +86,10 @@ const BRANCH_NOTE =
   "Membership is by branch name, computed with Renovate's own code: updates with one groupName " +
   "can land in several branches, and each branch is one PR with its own minimumGroupSize count. " +
   "A branch that already exists is not held by minimumGroupSize.";
+
+const PENDING_NOTE =
+  "`pending` assumes `internalChecksFilter: strict`, Renovate's default. A pending update joins " +
+  "the branch when its minimumReleaseAge has passed.";
 
 /** One update plus the slice of its simulation the tally reads — structural,
  *  so a test hands in the config without fabricating a whole result. */
@@ -127,7 +138,31 @@ function verdictOf(view: Omit<GroupView, "verdict">): string {
     : `${name} would WAIT: ${updates} of the ${view.minimumGroupSize} its minimumGroupSize requires.`;
 }
 
-function groupView(branchName: string, updates: readonly BranchedUpdate[]): GroupView {
+const namesOf = (members: readonly GroupMember[]): string =>
+  members.map(({ depName, updateType }) => depName ?? updateType ?? "an update").join(", ");
+
+/** The verdict when `minimumReleaseAge` holds some of the updates. */
+function pendingVerdict(view: Omit<GroupView, "verdict">, pending: readonly GroupMember[]): string {
+  const name = view.groupName ? `"${view.groupName}"` : `\`${view.branchName}\``;
+  const { size, minimumGroupSize: gate } = view;
+  const held = `${namesOf(pending)} ${pending.length === 1 ? "is" : "are"} pending under minimumReleaseAge`;
+  if (view.members.every((member) => pending.includes(member))) {
+    return `${name} is PENDING: ${held}, so Renovate does not create the branch yet.`;
+  }
+  if (!view.wouldForm) {
+    return `${name} would WAIT: ${size} of ${gate}; ${held}.`;
+  }
+  const total = size + pending.length;
+  return gate >= total
+    ? `${name} meets its minimumGroupSize: ${size} of ${gate} required updates; ${held}.`
+    : `${name} would open with ${namesOf(view.members)} only; ${held}. Set minimumGroupSize: ${total} to wait.`;
+}
+
+/** Upstream `generateBranchConfig`: pending updates are dropped, unless all are. */
+function groupView(branchName: string, all: readonly BranchedUpdate[]): GroupView {
+  const pending = all.filter(({ branch }) => branch.pending).map(({ member }) => member);
+  const allPending = pending.length === all.length;
+  const updates = allPending ? all : all.filter(({ branch }) => !branch.pending);
   const distinct = [...new Set(updates.map(({ config }) => minimumOf(config)))].toSorted(
     (a, b) => a - b,
   );
@@ -141,9 +176,13 @@ function groupView(branchName: string, updates: readonly BranchedUpdate[]): Grou
     size: updates.length,
     minimumGroupSize,
     ...(distinct.length > 1 ? { minimumGroupSizeValues: distinct } : {}),
-    wouldForm: updates.length >= minimumGroupSize,
+    ...(pending.length > 0 ? { pending } : {}),
+    wouldForm: !allPending && updates.length >= minimumGroupSize,
   };
-  return { ...base, verdict: verdictOf(base) };
+  return {
+    ...base,
+    verdict: pending.length > 0 ? pendingVerdict(base, pending) : verdictOf(base),
+  };
 }
 
 /** What keeps an update of this type out of its group's default branch. */
@@ -264,6 +303,7 @@ export function groupTally(simulated: readonly SimulatedUpdate[]): GroupTally {
         ...only.member,
         branchName,
         ...(minimumGroupSize > 1 ? { minimumGroupSize } : {}),
+        ...(only.branch.pending ? { pending: true } : {}),
       });
     } else {
       groups.push(groupView(branchName, members));
@@ -279,6 +319,7 @@ export function groupTally(simulated: readonly SimulatedUpdate[]): GroupTally {
     notes: [
       SCOPE_NOTE,
       BRANCH_NOTE,
+      ...(updates.some(({ branch }) => branch.pending) ? [PENDING_NOTE] : []),
       ...missingNotes(updates),
       ...ungroupedNotes(ungrouped),
       ...disagreements.map(
@@ -345,7 +386,8 @@ function memberLine(member: GroupMember): string {
   return (
     `      ${member.depName ?? "(unnamed dependency)"}` +
     (member.updateType ? ` (${member.updateType})` : "") +
-    (member.branchName ? ` → ${member.branchName}` : "")
+    (member.branchName ? ` → ${member.branchName}` : "") +
+    (member.pending ? ", pending" : "")
   );
 }
 
@@ -357,7 +399,14 @@ export function groupTallyLines(tally: GroupTally, gaps: readonly string[] = [])
   const lines = [tally.verdict, ...(blind ? ["", `⚠ ${blind}`] : [])];
   for (const group of tally.groups) {
     const shown = group.groupName ? [`    branch ${group.branchName}`] : [];
-    lines.push("", `  ${group.verdict}`, ...shown, ...group.members.map(memberLine));
+    const held = (group.pending ?? []).filter((member) => !group.members.includes(member));
+    lines.push(
+      "",
+      `  ${group.verdict}`,
+      ...shown,
+      ...group.members.map(memberLine),
+      ...held.map((member) => `${memberLine(member)}, pending`),
+    );
   }
   if (tally.ungrouped.length > 0) {
     lines.push(

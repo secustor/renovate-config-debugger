@@ -35,6 +35,13 @@ function update(
   };
 }
 
+/** A pending and a released update of one group. */
+const pair = (gate: number) =>
+  groupTally([
+    update("ruby", "minor", { groupName: "ruby", minimumGroupSize: gate }, { pending: true }),
+    update("ruby-version", "minor", { groupName: "ruby", minimumGroupSize: gate }),
+  ]);
+
 describe("groupTally", () => {
   test("members below the gate would WAIT, and the verdict says the arithmetic", () => {
     const tally = groupTally([
@@ -134,6 +141,37 @@ describe("groupTally", () => {
     ]);
     expect(tally.ungrouped).toEqual([]);
     expect(tally.groups[0]?.verdict).toContain("`renovate/react-19.x` forms from 2 updates");
+  });
+
+  test("a pending update is left out of the branch and the count", () => {
+    expect(pair(1).groups[0]).toMatchObject({
+      size: 1,
+      wouldForm: true,
+      members: [{ depName: "ruby-version", updateType: "minor" }],
+      pending: [{ depName: "ruby", updateType: "minor" }],
+      verdict:
+        '"ruby" would open with ruby-version only; ruby is pending under minimumReleaseAge. ' +
+        "Set minimumGroupSize: 2 to wait.",
+    });
+    expect(pair(2).groups[0]).toMatchObject({
+      wouldForm: false,
+      verdict: '"ruby" would WAIT: 1 of 2; ruby is pending under minimumReleaseAge.',
+    });
+    expect(pair(2).notes.join(" ")).toContain("internalChecksFilter: strict");
+    expect(groupTallyLines(pair(2)).join("\n")).toContain("ruby (minor), pending");
+  });
+
+  test("a branch where every update is pending is not created", () => {
+    const tally = groupTally([
+      update("a", "minor", { groupName: "g" }, { pending: true }),
+      update("b", "minor", { groupName: "g" }, { pending: true }),
+      update("c", "minor", {}, { pending: true }),
+    ]);
+    expect(tally.groups[0]).toMatchObject({ size: 2, wouldForm: false });
+    expect(tally.groups[0]?.verdict).toContain("is PENDING: a, b are pending");
+    expect(tally.ungrouped[0]?.pending).toBe(true);
+    const lines = groupTallyLines(tally).join("\n");
+    expect(lines.match(/a \(minor\)/g)).toHaveLength(1);
   });
 
   test("a disabled update counts nowhere", () => {
