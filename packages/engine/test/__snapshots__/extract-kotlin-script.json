@@ -6,13 +6,24 @@
       "currentValue": "33.2.1-jre",
       "depName": "com.google.guava:guava",
       "replaceString": "\"com.google.guava:guava:33.2.1-jre\"",
-      "datasource": "maven"
+      "datasource": "maven",
+      "registryUrls": [
+        "https://repo.maven.apache.org/maven2"
+      ],
+      "registryUrlsFrom": "file"
     },
     {
       "currentValue": "3.14.0",
       "depName": "org.apache.commons:commons-lang3",
       "replaceString": "\"org.apache.commons:commons-lang3:3.14.0\"",
-      "datasource": "maven"
+      "datasource": "maven",
+      "registryUrls": [
+        "https://repo.maven.apache.org/maven2"
+      ],
+      "registryUrlsFrom": "file"
     }
+  ],
+  "registryUrls": [
+    "https://repo.maven.apache.org/maven2"
   ]
 }

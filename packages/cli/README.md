@@ -505,6 +505,12 @@ Besides `package.json`, the npm manager reads two more files:
 |                       | `pnpm-workspace.overrides` — `depName` is the literal key |
 | `.yarnrc.yml`         | `yarn.catalog.<name>`                                     |
 
+What the file sets for all its rows is reported next to them: `registryUrls`,
+`additionalRegistryUrls`, `extractedConstraints`, `constraintsVersioning`,
+`lockFiles`, `skipInstalls`, and `npmrc: "present"` when npm settings apply. A
+row without registries of its own gets the file's, as in a real run, and says so
+with `registryUrlsFrom: "file"`. Credentials are removed from every URL.
+
 `unreadKeys` lists the file's top-level keys the extractor ignores, such as
 `configDependencies`. A section without rows says why in `reason`: `no-deps`,
 `file-skipped` (malformed, so Renovate goes on without the file),

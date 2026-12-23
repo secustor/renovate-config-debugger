@@ -7,6 +7,7 @@ export {
   type ExtractableWalkOptions,
   type ExtractCustomRequest,
   extractCustomDeps,
+  type ExtractedDependency,
   type ExtractedPackageFile,
   extractDeps,
   type ExtractFile,

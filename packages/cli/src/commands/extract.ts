@@ -32,10 +32,15 @@ function sectionLines(section: ExtractSection, fileName: string): string[] {
     return [`✗ ${section.message}`, ...notes];
   }
   const { manager, deps, datasource, unreadKeys } = section.file;
+  const registries = [
+    ...(section.file.registryUrls ?? []),
+    ...(section.file.additionalRegistryUrls ?? []),
+  ];
   const superseded = section.supersededBy ? ` — superseded by ${section.supersededBy}` : "";
   return [
     `${manager} — ${deps.length} dependenc${deps.length === 1 ? "y" : "ies"} in ${fileName}${superseded}`,
     ...deps.map((dep) => depLine(dep, datasource)),
+    ...(registries.length > 0 ? [`  registries of this file: ${registries.join(", ")}`] : []),
     ...(unreadKeys ? [`  note: top-level keys it does not read: ${unreadKeys.join(", ")}`] : []),
     ...notes,
   ];

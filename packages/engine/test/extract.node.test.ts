@@ -23,6 +23,7 @@ import {
   extractFixture,
   extractSnapshotPath,
   NPM_FILE_FAILURES,
+  REGISTRY_CASES,
 } from "./extract-cases";
 import { must, mustExtract } from "./helpers";
 import { WALK_CASES } from "./walk-cases";
@@ -145,6 +146,38 @@ describe("extractDeps (golden)", () => {
       });
     });
   }
+
+  for (const { manager, fileName, content, file, rows } of REGISTRY_CASES) {
+    it(`reports the registries of ${manager} without their credentials`, async () => {
+      dir = await mkdtemp(join(tmpdir(), "rcd-extract-"));
+      GlobalConfig.set({ localDir: dir });
+      const outcome = mustExtract(await extractDeps({ fileName, content, manager }));
+      expect(outcome.file).toMatchObject(file);
+      expect(
+        Object.fromEntries(
+          outcome.file.deps.map(({ depName = "", registryUrls, registryUrlsFrom }) => [
+            depName,
+            { registryUrls, ...(registryUrlsFrom && { registryUrlsFrom }) },
+          ]),
+        ),
+      ).toEqual(rows);
+      expect(JSON.stringify(outcome)).not.toContain("s3cret");
+    });
+  }
+
+  it("says that npm settings apply without returning them", async () => {
+    dir = await mkdtemp(join(tmpdir(), "rcd-extract-"));
+    GlobalConfig.set({ localDir: dir });
+    const outcome = mustExtract(
+      await extractDeps({
+        fileName: "package.json",
+        content: extractFixture("package.json"),
+        supportFiles: [{ fileName: ".npmrc", content: "//r.example.com/:_authToken=s3cret\n" }],
+      }),
+    );
+    expect(outcome.file.npmrc).toBe("present");
+    expect(JSON.stringify(outcome)).not.toContain("s3cret");
+  });
 
   for (const c of WALK_CASES) {
     it(`walk: ${c.name}`, () => {

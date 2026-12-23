@@ -100,6 +100,21 @@ describe("extract", () => {
     expect(pretty.stdout).toMatch(/^pep621 — .* — superseded by poetry$/m);
   });
 
+  test("reports the file's registry, without its credentials, in both formats", async () => {
+    const path = await materialize("poetry-source.pyproject.toml", "pyproject.toml");
+    const json = await runCli(["extract", path, "--manager", "poetry", "--format", "json"]);
+    expect(json.stdout).toContain('"registryUrlsFrom": "file"');
+    const pretty = await runCli(["extract", path]);
+    expect(pretty.stdout).toContain("registries of this file: https://pypi.example.com/simple");
+    expect(json.stdout + pretty.stdout).not.toContain("s3cret");
+  });
+
+  test("names the unread files that could hold a registry", async () => {
+    const path = await materialize("package.json", "package.json");
+    const run = await runCli(["extract", path]);
+    expect(run.stdout).toContain("No registry found in this file. .npmrc");
+  });
+
   test("a package.json says that bun or deno can take it over", async () => {
     const path = await materialize("package.json", "package.json");
     const run = await runCli(["extract", path]);

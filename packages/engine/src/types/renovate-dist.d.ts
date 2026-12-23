@@ -273,12 +273,20 @@ declare module "renovate/dist/modules/manager/types.js" {
     deps: PackageDependency[];
     packageFileVersion?: string;
     datasource?: string;
+    registryUrls?: string[];
+    additionalRegistryUrls?: string[];
+    extractedConstraints?: Record<string, string>;
+    constraintsVersioning?: Record<string, string>;
+    lockFiles?: string[];
+    skipInstalls?: boolean | null;
+    npmrc?: string;
   }
   /** Almost entirely optional upstream; `{}` suffices for the mapped managers. */
   export interface ExtractConfig {
     registryAliases?: Record<string, string>;
     npmrc?: string;
     repository?: string;
+    skipInstalls?: boolean | null;
   }
 }
 

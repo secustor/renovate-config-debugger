@@ -4,8 +4,10 @@ import {
   matchManagersForFile,
   SUPERSEDES_MANAGERS,
 } from "@renovate-config-debugger/engine";
+import { isTruthy } from "@renovate-config-debugger/engine/is";
 import {
   type ExtractSection,
+  noRegistryNote,
   packageJsonTakeoverNote,
   supersededNote,
   supersedingNote,
@@ -76,10 +78,16 @@ export async function askExtraction(question: ExtractionQuestion): Promise<Extra
   const matchedManagers = matchManagersForFile(fileName);
   const run = async (name: string): Promise<ExtractSection> => {
     const outcome = await extractDeps({ fileName, content, manager: name }, signal);
-    const section: ExtractSection = { manager: name, ...outcome };
-    return outcome.ok && name === "npm" && isPackageJson(fileName)
-      ? withNote(section, packageJsonTakeoverNote(["bun", "deno"]))
-      : section;
+    if (!outcome.ok) {
+      return { manager: name, ...outcome };
+    }
+    const notes = [
+      ...(name === "npm" && isPackageJson(fileName)
+        ? [packageJsonTakeoverNote(["bun", "deno"])]
+        : []),
+      ...[noRegistryNote(outcome.file)].filter(isTruthy),
+    ];
+    return { manager: name, ...outcome, ...(notes.length > 0 ? { notes } : {}) };
   };
   const claimants = matchedManagers.filter((name) => EXTRACTABLE_MANAGERS.includes(name));
   if (manager === undefined && claimants.length === 0) {

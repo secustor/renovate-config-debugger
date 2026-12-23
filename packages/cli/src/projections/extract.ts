@@ -1,4 +1,4 @@
-import type { ExtractOutcome } from "@renovate-config-debugger/engine";
+import type { ExtractedPackageFile, ExtractOutcome } from "@renovate-config-debugger/engine";
 
 /** What an extraction result means for a real run, in words the row data does not carry. */
 
@@ -46,4 +46,30 @@ export function packageJsonTakeoverNote(takers: readonly string[]): string {
     'Renovate then drops these npm rows and `matchManagers: ["npm"]` matches nothing in the ' +
     "file. This tool runs neither and does not see lock files."
   );
+}
+
+/** Where each manager also looks for registries, besides the file itself. */
+const REGISTRY_FILES: Readonly<Record<string, string>> = {
+  cargo: ".cargo/config.toml",
+  maven: "settings.xml",
+  npm: ".npmrc, .yarnrc, .yarnrc.yml and pnpm-workspace.yaml",
+  nuget: "NuGet.config",
+};
+
+/** Without this, "no registry" reads as "Renovate ignores the private one". */
+export function noRegistryNote(file: ExtractedPackageFile): string | undefined {
+  // npm's other files take registries from elsewhere: only a package.json reads those above.
+  const others =
+    file.manager === "npm" && !file.fileName.endsWith("package.json")
+      ? undefined
+      : REGISTRY_FILES[file.manager];
+  const found =
+    file.npmrc !== undefined ||
+    file.registryUrls !== undefined ||
+    file.additionalRegistryUrls !== undefined ||
+    file.deps.some((dep) => (dep.registryUrls ?? []).length > 0);
+  return others === undefined || found
+    ? undefined
+    : `No registry found in this file. ${others} can set one for Renovate too, but this tool did ` +
+        "not read them.";
 }

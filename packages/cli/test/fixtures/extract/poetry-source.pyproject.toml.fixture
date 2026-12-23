@@ -1,0 +1,8 @@
+[tool.poetry.dependencies]
+python = "^3.10"
+requests = "2.31.0"
+
+[[tool.poetry.source]]
+name = "private"
+url = "https://user:s3cret@pypi.example.com/simple"
+priority = "primary"

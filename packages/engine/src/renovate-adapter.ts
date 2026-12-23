@@ -62,6 +62,7 @@ export { getMatchingFiles } from "renovate/dist/workers/repository/extract/file-
 // golden project (real fs under GlobalConfig.localDir) and the shimmed one
 // (the in-memory shims/fs.ts) run identical engine code.
 export { writeLocalFile } from "renovate/dist/util/fs/index.js";
+export { withoutUrlCredentials } from "renovate/dist/util/url.js";
 export type {
   ExtractConfig,
   PackageDependency,

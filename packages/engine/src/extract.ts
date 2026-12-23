@@ -18,7 +18,7 @@
  */
 import { errorMessage } from "./errors";
 import { extractNpmFile, FileSkippedError, type NpmFileContent } from "./extract-npm";
-import { isString, ownValue } from "./is";
+import { isNullOrUndefined, isPlainObject, isString, ownValue } from "./is";
 import { enqueueEngineTask } from "./pipeline";
 import {
   customManagerExtractors,
@@ -28,6 +28,7 @@ import {
   managerExtractors,
   memCache,
   type PackageDependency,
+  withoutUrlCredentials,
   writeLocalFile,
 } from "./renovate-adapter";
 import { resetLocalFiles } from "./shims/fs";
@@ -50,13 +51,29 @@ export interface ExtractRequest extends ExtractFile {
   manager?: string;
 }
 
+export type ExtractedDependency = PackageDependency & {
+  /** Set when `registryUrls` was copied from the file, as Renovate does before a lookup. */
+  registryUrlsFrom?: "file";
+};
+
+/** What one extractor read. URLs carry no credentials. */
 export interface ExtractedPackageFile {
   manager: string;
   fileName: string;
-  deps: PackageDependency[];
+  deps: ExtractedDependency[];
   /** File-level datasource default some managers set (maven). */
   datasource?: string;
   packageFileVersion?: string;
+  /** The registries the file sets for all its dependencies. */
+  registryUrls?: string[];
+  /** Registries Renovate tries besides `registryUrls` or the datasource's default. */
+  additionalRegistryUrls?: string[];
+  extractedConstraints?: Record<string, string>;
+  constraintsVersioning?: Record<string, string>;
+  lockFiles?: string[];
+  skipInstalls?: boolean;
+  /** npm settings apply to the file. Their text can hold tokens, so it stays out. */
+  npmrc?: "present";
   /** Top-level keys the parser does not read, so nothing in them is a dependency
    *  (npm's `pnpm-workspace.yaml` and `.yarnrc.yml` only). */
   unreadKeys?: string[];
@@ -309,6 +326,44 @@ function massageDepNames(deps: PackageDependency[]): void {
   }
 }
 
+/** `value` with the credentials taken out of every URL in it, however deep. */
+function withoutCredentials<T>(value: T): T;
+function withoutCredentials(value: unknown): unknown {
+  if (isString(value)) {
+    return withoutUrlCredentials(value);
+  }
+  if (Array.isArray(value)) {
+    return value.map((entry: unknown) => withoutCredentials(entry));
+  }
+  return isPlainObject(value)
+    ? Object.fromEntries(
+        Object.entries(value).map(([key, entry]) => [key, withoutCredentials(entry)]),
+      )
+    : value;
+}
+
+/** Upstream merges the file's fields under each dependency's before a lookup, so
+ *  any own `registryUrls` wins, an explicit null included. */
+function withFileRegistries(
+  dep: PackageDependency,
+  registryUrls: readonly string[],
+): ExtractedDependency {
+  return registryUrls.length === 0 || Object.hasOwn(dep, "registryUrls")
+    ? dep
+    : { ...dep, registryUrls: [...registryUrls], registryUrlsFrom: "file" };
+}
+
+/** The entries that say something: no undefined, null, empty list or empty object. */
+function stated<T extends object>(fields: T): Partial<T> {
+  return Object.fromEntries(
+    Object.entries(fields).filter(
+      ([, value]) =>
+        !isNullOrUndefined(value) &&
+        (typeof value !== "object" || Object.keys(value).length > 0),
+    ),
+  ) as Partial<T>;
+}
+
 /** The success shape both extraction paths return, massaged as upstream does. */
 function extractedFile(
   manager: string,
@@ -316,16 +371,23 @@ function extractedFile(
   result: NpmFileContent,
 ): ExtractedPackageFile {
   massageDepNames(result.deps);
-  return {
+  return withoutCredentials({
     manager,
     fileName,
-    deps: result.deps,
-    ...(result.datasource === undefined ? {} : { datasource: result.datasource }),
-    ...(result.packageFileVersion === undefined
-      ? {}
-      : { packageFileVersion: result.packageFileVersion }),
-    ...(result.unreadKeys?.length ? { unreadKeys: result.unreadKeys } : {}),
-  };
+    deps: result.deps.map((dep) => withFileRegistries(dep, result.registryUrls ?? [])),
+    ...stated({
+      datasource: result.datasource,
+      packageFileVersion: result.packageFileVersion,
+      registryUrls: result.registryUrls,
+      additionalRegistryUrls: result.additionalRegistryUrls,
+      extractedConstraints: result.extractedConstraints,
+      constraintsVersioning: result.constraintsVersioning,
+      lockFiles: result.lockFiles,
+      skipInstalls: result.skipInstalls ?? undefined,
+      npmrc: result.npmrc === undefined ? undefined : ("present" as const),
+      unreadKeys: result.unreadKeys,
+    }),
+  });
 }
 
 /**
@@ -364,6 +426,9 @@ export function extractDeps(
 ): Promise<ExtractOutcome> {
   return enqueueEngineTask(() => runExtract(request), signal);
 }
+
+/** Renovate's default; the npm manager turns the null into a yes or no. */
+const EXTRACT_CONFIG = { skipInstalls: null };
 
 async function runExtract(request: ExtractRequest): Promise<ExtractOutcome> {
   // Lazy: the full-manager scan only runs when the outcome needs it — manager
@@ -408,7 +473,11 @@ async function runExtract(request: ExtractRequest): Promise<ExtractOutcome> {
   try {
     return await withSeededFiles<ExtractOutcome>(files, async () => {
       const extract = manager === "npm" ? extractNpmFile : await loadExtractor();
-      const result: NpmFileContent | null = await extract(request.content, request.fileName, {});
+      const result: NpmFileContent | null = await extract(
+        request.content,
+        request.fileName,
+        EXTRACT_CONFIG,
+      );
       if (!result || !Array.isArray(result.deps) || result.deps.length === 0) {
         const unreadKeys = result?.unreadKeys ?? [];
         return {
@@ -430,7 +499,7 @@ async function runExtract(request: ExtractRequest): Promise<ExtractOutcome> {
       ok: false,
       reason: err instanceof FileSkippedError ? "file-skipped" : "extract-error",
       matchedManagers: matched(),
-      message: errorMessage(err),
+      message: withoutUrlCredentials(errorMessage(err)),
     };
   }
 }
@@ -490,7 +559,7 @@ async function runCustomExtract(request: ExtractCustomRequest): Promise<ExtractO
       ok: false,
       reason: "extract-error",
       matchedManagers: [manager],
-      message: errorMessage(err),
+      message: withoutUrlCredentials(errorMessage(err)),
     };
   }
 }

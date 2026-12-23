@@ -180,3 +180,70 @@ export const NPM_FILE_FAILURES: {
     message: "it aborts the run for the whole repository",
   },
 ];
+
+/** Files that select a registry; every URL here carries a credential the result must not. */
+export const REGISTRY_CASES: {
+  manager: string;
+  fileName: string;
+  content: string;
+  /** fields of the extracted file */
+  file: Record<string, unknown>;
+  /** `registryUrls`, and where it is from, per depName */
+  rows: Record<string, { registryUrls?: unknown; registryUrlsFrom?: string }>;
+}[] = [
+  {
+    manager: "smithy",
+    fileName: "smithy-build.json",
+    content: JSON.stringify({
+      maven: {
+        dependencies: ["software.amazon.smithy:smithy-aws-traits:1.50.0"],
+        repositories: [{ url: "https://user:s3cret@maven.example.com/releases" }],
+      },
+    }),
+    file: { registryUrls: ["https://maven.example.com/releases"] },
+    rows: {
+      "software.amazon.smithy:smithy-aws-traits": {
+        registryUrls: ["https://maven.example.com/releases"],
+        registryUrlsFrom: "file",
+      },
+    },
+  },
+  {
+    manager: "poetry",
+    fileName: "pyproject.toml",
+    content: `[tool.poetry.dependencies]
+python = "^3.10"
+requests = "2.31.0"
+[[tool.poetry.source]]
+name = "private"
+url = "https://user:s3cret@pypi.example.com/simple"
+priority = "primary"
+`,
+    file: {
+      registryUrls: ["https://pypi.example.com/simple"],
+      extractedConstraints: { python: "^3.10" },
+    },
+    rows: {
+      // poetry's explicit null: the python row does not come from the file's registry
+      python: { registryUrls: null },
+      requests: { registryUrls: ["https://pypi.example.com/simple"], registryUrlsFrom: "file" },
+    },
+  },
+  {
+    manager: "pip_requirements",
+    fileName: "requirements.txt",
+    content: `--index-url https://user:s3cret@pypi.example.com/simple
+--extra-index-url https://s3cret-token-0123456789@extra.example.com/simple
+requests==2.31.0
+git+https://user:s3cret@git.example.com/acme/tool.git@v1.0.0
+`,
+    file: {
+      registryUrls: ["https://pypi.example.com/simple"],
+      additionalRegistryUrls: ["https://extra.example.com/simple"],
+    },
+    rows: {
+      requests: { registryUrls: ["https://pypi.example.com/simple"], registryUrlsFrom: "file" },
+      tool: { registryUrls: ["https://pypi.example.com/simple"], registryUrlsFrom: "file" },
+    },
+  },
+];
