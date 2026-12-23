@@ -159,6 +159,12 @@ apply: `pending: true` (`simulate_group` only) is an update that
 `minimumReleaseAge` still holds back, and `vulnerability: {fixedVersion, source}`
 simulates the security update with the rule Renovate adds for an alert.
 
+Quote PR titles and commit messages from `rendered.titles`, not from the template
+options; a `{field}` in them is a value you must set on `dep`. Two titles mean
+`semanticCommits` is `auto`, so ask whether the repository uses semantic commits.
+For a replacement, simulate with `updateType: "replacement"` and read
+`replacement`: `error` means that the dependency gets no update at all.
+
 `extract_deps` takes a manifest's filename and its contents and returns the rows
 Renovate's own managers extract. The filename drives manager matching, and
 several managers can claim one name (`pyproject.toml`); read `supersededBy`,
