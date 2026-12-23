@@ -77,7 +77,11 @@ export type {
   PackageDependency,
   PackageFileContent,
 } from "renovate/dist/modules/manager/types.js";
-import type { ExtractConfig, PackageFileContent } from "renovate/dist/modules/manager/types.js";
+import type {
+  ExtractConfig,
+  PackageFile,
+  PackageFileContent,
+} from "renovate/dist/modules/manager/types.js";
 import {
   extractPackageFile as regexExtractPackageFile,
   type CustomExtractConfig,
@@ -89,6 +93,12 @@ export type ManagerExtractFn = (
   packageFile: string,
   config: ExtractConfig,
 ) => PackageFileContent | null | Promise<PackageFileContent | null>;
+
+/** Upstream's `extractAllPackageFiles`: reads the named files itself. */
+export type RepositoryExtractFn = (
+  config: ExtractConfig,
+  packageFiles: string[],
+) => Promise<PackageFile[] | null>;
 
 /** Upstream's two user-authored manager types (`customType`). */
 export type CustomManagerType = "regex" | "jsonata";
@@ -130,7 +140,7 @@ export const customManagerExtractors: Record<CustomManagerType, CustomExtractFn>
  * - `cocoapods`, `gleam`, `mix` — their datasource classes pull node:crypto/
  *   zlib at module scope (hex, pod);
  * - `flux`, `kustomize` — node:querystring; `gradle-wrapper` — node:os;
- *   `hermit` — node:stream (node-managers.ts adds some of these for the CLI);
+ *   `hermit` — node:stream (node-managers.ts adds some of these, and gradle, for the CLI);
  * - `git-submodules` — graph-clean but extraction itself runs git;
  * - `nix` — reads only the sibling `flake.lock`, never the flake itself, and
  *   the picker fetches one file at a time (also enabled:false upstream);

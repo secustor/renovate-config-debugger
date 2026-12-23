@@ -148,6 +148,18 @@ describe("extract", () => {
     expect(run.stdout).toContain("take this file over from npm: bun, when a bun.lock");
   });
 
+  test("prints the rows that belong to the other files", async () => {
+    const path = await materialize("build.gradle", "build.gradle");
+    await writeFile(path, 'dependencies { implementation "a.b:c:$v" }\n', "utf8");
+    const properties = join(path, "..", "gradle.properties");
+    await writeFile(properties, "v=1.2.3\n", "utf8");
+    vi.spyOn(process, "cwd").mockReturnValue(join(path, ".."));
+    const run = await runCli(["extract", path, "--file", properties]);
+    expect(run.code).toBe(0);
+    expect(run.stdout).toContain("found no dependencies in build.gradle; it lists some under");
+    expect(run.stdout).toMatch(/^ {2}in gradle\.properties:\n\s+a\.b:c\s+1\.2\.3\s+maven/m);
+  });
+
   test("--manager forces one, the only door for a pattern-less manager", async () => {
     const path = await materialize("deployment.yaml", "k8s-deployment.yaml");
     const run = await runJson<{
@@ -174,13 +186,13 @@ describe("extract", () => {
   });
 
   test("a matched-but-unmapped manager reports the engine's own gap, not a guess", async () => {
-    const path = await materialize("build.gradle", "build.gradle");
+    const path = await materialize("build.gradle", "main.tf");
     const run = await runJson<{
       matchedManagers: string[];
       results: { ok: boolean; message?: string }[];
     }>(["extract", path, "--format", "json"]);
     expect(run.code).toBe(1);
-    expect(run.payload.matchedManagers).toContain("gradle");
+    expect(run.payload.matchedManagers).toContain("terraform");
     expect(run.payload.results[0]?.ok).toBe(false);
     expect(run.payload.results[0]?.message).toContain("not supported in the browser engine");
   });

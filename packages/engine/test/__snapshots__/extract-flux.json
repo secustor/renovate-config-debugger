@@ -7,7 +7,9 @@
       "currentValue": "6.5.0",
       "datasource": "helm",
       "depType": "HelmChart",
-      "skipReason": "unknown-registry"
+      "registryUrls": [
+        "https://charts.example.com/podinfo"
+      ]
     },
     {
       "depName": "tools",

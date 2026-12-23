@@ -36,7 +36,8 @@ interface NotSelected {
 }
 
 type Failure = Extract<ExtractOutcome, { ok: false }> | NotSelected;
-type Success = { ok: true; file: Omit<ExtractedPackageFile, "deps"> & { deps: ReportedDep[] } };
+type ReportedFile = Omit<ExtractedPackageFile, "deps"> & { deps: ReportedDep[] };
+type Success = { ok: true; file: ReportedFile };
 
 /** One manager's (or custom-manager block's) answer for the file. */
 export type ExtractSection = (Failure | Success) & {
@@ -48,6 +49,8 @@ export type ExtractSection = (Failure | Success) & {
   explanation?: CustomExtractionReport;
   /** The supplied files this manager looked up. */
   supportFilesRead?: string[];
+  /** The rows Renovate lists under the other files, because their version is there. */
+  otherFiles?: ReportedFile[];
   /** The manager whose result Renovate keeps for this file in place of this one. */
   supersededBy?: string;
   notes?: string[];
@@ -98,7 +101,7 @@ function descriptorOf(
   );
 }
 
-function reportedFile(file: ExtractedPackageFile): Success["file"] {
+function reportedFile(file: ExtractedPackageFile): ReportedFile {
   return {
     ...file,
     deps: file.deps.map((row) => {
@@ -109,7 +112,36 @@ function reportedFile(file: ExtractedPackageFile): Success["file"] {
 }
 
 export function sectionOf(outcome: ExtractOutcome): ExtractSection {
-  return outcome.ok ? { ...outcome, file: reportedFile(outcome.file) } : outcome;
+  const { otherFiles, ...rest } = outcome;
+  return {
+    ...(rest.ok ? { ...rest, file: reportedFile(rest.file) } : rest),
+    ...(otherFiles ? { otherFiles: otherFiles.map(reportedFile) } : {}),
+  };
+}
+
+/** What is missing when a manager that reads many files got only some of them. */
+const REPOSITORY_HINTS: Readonly<Record<string, string>> = {
+  flux:
+    "A HelmRelease whose HelmRepository is not among them has no registry and the skipReason " +
+    "`unknown-registry`.",
+  gradle:
+    "Versions and registries can come from gradle.properties, a version catalog " +
+    "(gradle/*.versions.toml), settings.gradle or a build file in a parent directory; a " +
+    "dependency whose version is set in a file that was not passed is missing here.",
+  maven:
+    "Properties and registries can come from a parent pom.xml or settings.xml; without that " +
+    "file the version stays a `${property}`, with the skipReason `version-placeholder`.",
+};
+
+export function repositoryNote(manager: string): string[] {
+  const hint = REPOSITORY_HINTS[manager];
+  return hint === undefined
+    ? []
+    : [
+        `${manager} reads all its files together, and saw only the files passed in this call. ` +
+          `${hint} To add a file, ${HOW_TO_PASS}. A dependency is listed under the file that ` +
+          "holds its version, which can be one of `otherFiles`.",
+      ];
 }
 
 /** Lock files that make pep621 win over poetry, read off upstream's pep621 processors. */
@@ -174,6 +206,9 @@ const REGISTRY_FILES: Readonly<Record<string, readonly string[]>> = {
   nuget: ["NuGet.config"],
 };
 
+/** Maven's extractor adds it to every row, so it is no sign of a configured registry. */
+const MAVEN_CENTRAL = "https://repo.maven.apache.org/maven2";
+
 /** Without this, "no registry" reads as "Renovate ignores the private one". */
 export function noRegistryNote(
   file: ExtractedPackageFile,
@@ -188,7 +223,7 @@ export function noRegistryNote(
     file.npmrc !== undefined ||
     file.registryUrls !== undefined ||
     file.additionalRegistryUrls !== undefined ||
-    file.deps.some((dep) => (dep.registryUrls ?? []).length > 0);
+    file.deps.some((dep) => (dep.registryUrls ?? []).some((url) => url !== MAVEN_CENTRAL));
   const missing = (others ?? []).filter(
     (name) => !filesRead.some((path) => path.toLowerCase().endsWith(name.toLowerCase())),
   );

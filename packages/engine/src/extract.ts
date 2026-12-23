@@ -34,6 +34,7 @@ import {
   managerExtractors,
   memCache,
   type PackageDependency,
+  type RepositoryExtractFn,
   withoutUrlCredentials,
   writeLocalFile,
 } from "./renovate-adapter";
@@ -50,6 +51,8 @@ export interface ExtractFile {
 export interface ExtraManagers {
   /** Upstream's `extractPackageFile`, one file per call. */
   file: Readonly<Record<string, () => Promise<ManagerExtractFn>>>;
+  /** Upstream's `extractAllPackageFiles`, which wins over a single-file function. */
+  repository: Readonly<Record<string, () => Promise<RepositoryExtractFn>>>;
 }
 
 export interface ExtractRequest extends ExtractFile {
@@ -65,6 +68,9 @@ export interface ExtractRequest extends ExtractFile {
    *  see `managerExtractConfig`. Defaults to Renovate's defaults. */
   config?: Record<string, unknown>;
   extraManagers?: ExtraManagers;
+  /** Which of the files a `repository` manager gets as its package files, as its
+   *  file patterns would pick them. Defaults to all of them. */
+  packageFiles?: readonly string[];
 }
 
 export type ExtractedDependency = PackageDependency & {
@@ -100,6 +106,9 @@ export type ExtractOutcome = ExtractResult & {
   explanation?: CustomExtractionReport;
   /** The `supportFiles` the manager looked up. Known in the shimmed graph only. */
   supportFilesRead?: string[];
+  /** `repository` managers only: the rows that belong to the other files. Renovate
+   *  lists a dependency under the file that holds its version. */
+  otherFiles?: ExtractedPackageFile[];
 };
 
 type ExtractResult =
@@ -469,9 +478,11 @@ async function runExtract(request: ExtractRequest): Promise<ExtractOutcome> {
   const extra = request.extraManagers;
   // Own-key only: a caller-supplied `constructor`/`__proto__` must report "not
   // supported" rather than reach a prototype member and throw.
+  const repositoryExtractorOf = (name: string) => ownValue(extra?.repository ?? {}, name);
   const extractorOf = (name: string) =>
     ownValue(extra?.file ?? {}, name) ?? ownValue(managerExtractors, name);
-  const manager = request.manager ?? matched().find((m) => extractorOf(m) !== undefined);
+  const manager =
+    request.manager ?? matched().find((m) => repositoryExtractorOf(m) ?? extractorOf(m));
   if (manager === undefined) {
     return matched().length === 0
       ? {
@@ -489,8 +500,9 @@ async function runExtract(request: ExtractRequest): Promise<ExtractOutcome> {
             "not supported in the browser engine",
         };
   }
+  const loadRepositoryExtractor = repositoryExtractorOf(manager);
   const loadExtractor = extractorOf(manager);
-  if (loadExtractor === undefined) {
+  if (loadRepositoryExtractor === undefined && loadExtractor === undefined) {
     return {
       ok: false,
       reason: "unsupported-manager",
@@ -503,15 +515,26 @@ async function runExtract(request: ExtractRequest): Promise<ExtractOutcome> {
     { fileName: request.fileName, content: request.content },
     ...(request.supportFiles ?? []),
   ];
+  const config = request.config ?? EXTRACT_CONFIG;
   let supportFilesRead: string[] = [];
+  let otherFiles: ExtractedPackageFile[] = [];
+  const extractFile = async (): Promise<NpmFileContent | null> => {
+    if (loadRepositoryExtractor !== undefined) {
+      const extractAll = await loadRepositoryExtractor();
+      // Sorted, as upstream's `getMatchingFiles` returns them.
+      const names = request.packageFiles ?? files.map(({ fileName }) => fileName);
+      const all = (await extractAll(config, names.toSorted())) ?? [];
+      otherFiles = all
+        .filter(({ packageFile, deps }) => packageFile !== request.fileName && deps.length > 0)
+        .map((file) => extractedFile(manager, file.packageFile, file));
+      return all.find(({ packageFile }) => packageFile === request.fileName) ?? null;
+    }
+    const extract = manager === "npm" ? extractNpmFile : await loadExtractor?.();
+    return (await extract?.(request.content, request.fileName, config)) ?? null;
+  };
   try {
     const outcome = await withSeededFiles<ExtractOutcome>(files, async () => {
-      const extract = manager === "npm" ? extractNpmFile : await loadExtractor();
-      const result: NpmFileContent | null = await extract(
-        request.content,
-        request.fileName,
-        request.config ?? EXTRACT_CONFIG,
-      );
+      const result = await extractFile();
       supportFilesRead = files
         .slice(1)
         .map(({ fileName }) => fileName)
@@ -526,13 +549,16 @@ async function runExtract(request: ExtractRequest): Promise<ExtractOutcome> {
             `${manager} found no dependencies in ${request.fileName}` +
             (unreadKeys.length === 0
               ? ""
-              : ` — it does not read these top-level keys: ${unreadKeys.join(", ")}`),
+              : ` — it does not read these top-level keys: ${unreadKeys.join(", ")}`) +
+            (otherFiles.length === 0
+              ? ""
+              : `; it lists some under ${otherFiles.map(({ fileName }) => fileName).join(", ")}`),
           ...stated({ unreadKeys, lockFiles: result?.lockFiles }),
         };
       }
       return { ok: true, file: extractedFile(manager, request.fileName, result) };
     });
-    return { ...outcome, ...stated({ supportFilesRead }) };
+    return { ...outcome, ...stated({ supportFilesRead, otherFiles }) };
   } catch (err) {
     return {
       ok: false,

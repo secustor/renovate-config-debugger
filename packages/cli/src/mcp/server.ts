@@ -1230,7 +1230,9 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
         "the file are the registries it sets; a row that gets them from there has " +
         '`registryUrlsFrom: "file"`. Credentials are removed from every URL. `manager` forces ' +
         "one: the only door for a pattern-less manager (argocd, kubernetes, tekton, pep723, …) " +
-        "without a config. Some managers (terraform, gradle, bun, …) cannot run here and answer " +
+        "without a config. gradle, maven and flux read many files together: pass the others in " +
+        "`files`; rows whose version is in one of those are in the section's `otherFiles`. Some " +
+        "managers (terraform, bun, deno, …) cannot run here and answer " +
         "`unsupported-manager`, with notes on how to get the real names. To ask what a run's " +
         "rules do with a row, pass the row's `dep` object to `simulate` (or several to " +
         "`simulate_group`), not the row itself: they reject the row's other fields. Extraction " +
@@ -1255,7 +1257,9 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
           .optional()
           .describe(
             "Other files of the repository that a manager may read, each with its path from the " +
-              "repository root: a lock file, .npmrc, .cargo/config.toml, NuGet.config, …",
+              "repository root: a lock file, .npmrc, .cargo/config.toml, NuGet.config, or for " +
+              "gradle, maven and flux the version catalog, gradle.properties, parent pom.xml or " +
+              "HelmRepository that the file depends on.",
           ),
         manager: z
           .string()

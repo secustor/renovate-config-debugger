@@ -28,6 +28,7 @@ import {
   offByDefaultNote,
   NPM_LOCK_NOTE,
   packageJsonTakeoverNote,
+  repositoryNote,
   sectionOf,
   supersededNote,
   supersedingNote,
@@ -194,6 +195,22 @@ function markTakeover({ question, config }: Scope, section: ExtractSection): Ext
   return withNotes(section, [packageJsonTakeoverNote(takers)]);
 }
 
+/** The files a repository-wide manager gets: those its file patterns and the path
+ *  options select, or all of them when it is forced on a file they do not. */
+function packageFilesFor({ question, config }: Scope, manager: string): string[] {
+  const { fileName, files = [] } = question;
+  const claims = (path: string) =>
+    config === undefined
+      ? matchManagersForFile(path).includes(manager)
+      : planManager(path, config, manager).notRunBecause.length === 0;
+  const paths = [fileName, ...files.map((file) => file.fileName)];
+  return claims(fileName) ? paths.filter(claims) : paths;
+}
+
+function isRepositoryWide(manager: string): boolean {
+  return Object.hasOwn(NODE_MANAGERS.repository, manager);
+}
+
 async function runBuiltIn(scope: Scope, manager: string): Promise<ExtractSection> {
   const { question, config } = scope;
   const { fileName, content, files = [], signal } = question;
@@ -204,13 +221,14 @@ async function runBuiltIn(scope: Scope, manager: string): Promise<ExtractSection
       supportFiles: [...files],
       manager,
       extraManagers: NODE_MANAGERS,
+      ...(isRepositoryWide(manager) ? { packageFiles: packageFilesFor(scope, manager) } : {}),
       ...(config === undefined ? {} : { config: managerExtractConfig(config, manager) }),
     },
     signal,
   );
   if (!outcome.ok) {
     const why = outcome.reason === "unsupported-manager" ? unrunnableNotes(manager) : [];
-    return withNotes({ manager, ...outcome }, why);
+    return withNotes({ manager, ...sectionOf(outcome) }, [...why, ...repositoryNote(manager)]);
   }
   const section: ExtractSection = { manager, ...sectionOf(outcome) };
   return withNotes(
@@ -218,6 +236,7 @@ async function runBuiltIn(scope: Scope, manager: string): Promise<ExtractSection
     [
       ...(config === undefined ? [offByDefaultNote(manager)] : []),
       noRegistryNote(outcome.file, outcome.supportFilesRead),
+      ...repositoryNote(manager),
     ].filter(isTruthy),
   );
 }
@@ -256,7 +275,11 @@ async function inOrder(
 }
 
 function isExtractable(manager: string): boolean {
-  return EXTRACTABLE_MANAGERS.includes(manager) || Object.hasOwn(NODE_MANAGERS.file, manager);
+  return (
+    EXTRACTABLE_MANAGERS.includes(manager) ||
+    Object.hasOwn(NODE_MANAGERS.file, manager) ||
+    isRepositoryWide(manager)
+  );
 }
 
 /** No config: the default patterns pick the managers. */
@@ -465,5 +488,5 @@ async function answer(question: ExtractionQuestion): Promise<ExtractReport> {
 
 /** Whether at least one section actually produced dependencies. */
 export function anySucceeded(report: ExtractReport): boolean {
-  return report.results.some((outcome) => outcome.ok);
+  return report.results.some((outcome) => outcome.ok || outcome.otherFiles !== undefined);
 }

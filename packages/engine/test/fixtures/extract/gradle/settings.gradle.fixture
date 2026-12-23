@@ -1,0 +1,6 @@
+dependencyResolutionManagement {
+    repositories {
+        maven { url "https://user:s3cret@maven.example.com/releases" }
+    }
+}
+rootProject.name = 'app'

@@ -531,6 +531,19 @@ it: by its path from the repository root. What a file can change:
 | a lock file of cargo, composer, poetry, …      | the rows get their `lockedVersion`     |
 | `.npmrc`, `.cargo/config.toml`, `NuGet.config` | the rows get the registries it sets    |
 
+gradle, maven and flux read many files together, so pass what the file depends on:
+
+| manager | files that can matter                                                        |
+| ------- | ---------------------------------------------------------------------------- |
+| gradle  | `gradle.properties`, `gradle/*.versions.toml`, `settings.gradle`, `buildSrc` |
+| maven   | the parent `pom.xml`, `settings.xml`                                         |
+| flux    | the file with the `HelmRepository` that a `HelmRelease` names                |
+
+Renovate lists a dependency under the file that holds its version. A row whose
+version is in another of these files is therefore in the section's `otherFiles`.
+The manager gets the files that its patterns select. When `--manager` forces it on
+a file they do not select, it gets all of them.
+
 Rows of npm get no `lockedVersion`. The notes name every file that no manager
 looked at, which usually means that its path is wrong.
 
@@ -552,7 +565,7 @@ with `registryUrlsFrom: "file"`. Credentials are removed from every URL.
 `configDependencies`. A section without rows says why in `reason`: `no-deps`,
 `file-skipped` (malformed, so Renovate goes on without the file),
 `extract-error`, `unsupported-manager` or `no-manager`. For a manager that
-cannot run here, such as terraform or gradle, `notes` name the command that lists
+cannot run here, such as terraform or bun, `notes` name the command that lists
 the real dependency names on a clone.
 
 ## Exit codes

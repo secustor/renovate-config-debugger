@@ -9,17 +9,18 @@ import { mustExtract } from "./helpers";
 describe("NODE_MANAGERS (shimmed)", () => {
   it("covers every manager with a fixture", () => {
     expect([...new Set(NODE_EXTRACT_CASES.map((c) => c.manager))].toSorted()).toEqual(
-      Object.keys(NODE_MANAGERS.file).toSorted(),
+      Object.values(NODE_MANAGERS).flatMap(Object.keys).toSorted(),
     );
   });
 
   for (const c of NODE_EXTRACT_CASES) {
     it(`extracts ${c.fixture} with ${c.manager}`, async () => {
       const request = { ...caseRequest(c, extractFixture), extraManagers: NODE_MANAGERS };
-      const { file } = mustExtract(await extractDeps(request));
+      const { file, otherFiles } = mustExtract(await extractDeps(request));
+      const written = JSON.stringify(otherFiles ? { file, otherFiles } : file, null, 2);
       expect(file.deps.map((dep) => dep.depName)).toEqual(expect.arrayContaining(c.expectDeps));
-      expect(JSON.stringify(file)).not.toContain("s3cret");
-      await expect(JSON.stringify(file, null, 2)).toMatchFileSnapshot(extractSnapshotPath(c));
+      expect(written).not.toContain("s3cret");
+      await expect(written).toMatchFileSnapshot(extractSnapshotPath(c));
     });
   }
 });

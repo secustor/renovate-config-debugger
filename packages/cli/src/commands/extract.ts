@@ -35,7 +35,13 @@ function sectionLines(section: ExtractSection, fileName: string): string[] {
   const block = section.customManager;
   const name =
     block === undefined ? section.manager : `${section.manager} (customManagers[${block}])`;
-  const notes = (section.notes ?? []).map((note) => `  note: ${note}`);
+  const notes = [
+    ...(section.otherFiles ?? []).flatMap((file) => [
+      `  in ${file.fileName}:`,
+      ...file.deps.map((dep) => depLine(dep, file.datasource)),
+    ]),
+    ...(section.notes ?? []).map((note) => `  note: ${note}`),
+  ];
   if (!section.ok) {
     return [`✗ ${block === undefined ? "" : `${name}: `}${section.message}`, ...notes];
   }
@@ -119,7 +125,9 @@ export const extractCommand: Command = {
     "",
     "--file adds another file of the repository, at its real path: a lock file",
     "(it can decide which manager keeps its rows, and give `lockedVersion`) or one",
-    "that sets registries (.npmrc, .cargo/config.toml, NuGet.config).",
+    "that sets registries (.npmrc, .cargo/config.toml, NuGet.config). gradle, maven",
+    "and flux read many files together: pass the version catalog, the parent pom or",
+    "the HelmRepository too, and see which file Renovate lists each dependency under.",
     "",
     "Not every manager of Renovate runs here; a matched one that does not reports",
     "an honest 'not supported' rather than a guess.",

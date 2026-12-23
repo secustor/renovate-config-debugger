@@ -1876,6 +1876,37 @@ describe("extract_deps", () => {
       ]);
     });
 
+    test("gives a repository-wide manager the files its patterns match", async () => {
+      const release =
+        "apiVersion: helm.toolkit.fluxcd.io/v2\nkind: HelmRelease\nmetadata: {name: app, " +
+        "namespace: a}\nspec: {chart: {spec: {chart: app, version: 1.0.0, " +
+        "sourceRef: {kind: HelmRepository, name: r}}}}\n";
+      const repository =
+        "apiVersion: source.toolkit.fluxcd.io/v1\nkind: HelmRepository\n" +
+        "metadata: {name: r, namespace: a}\nspec: {url: https://user:s3cret@charts.example.com}\n";
+      const args = {
+        fileName: "clusters/app.yaml",
+        content: release,
+        files: [{ fileName: "sources/r.yaml", content: repository }],
+      };
+      interface Flux extends Sections {
+        results: { ok: true; notes?: string[]; file: { deps: Record<string, unknown>[] } }[];
+      }
+      // Forced: flux's default patterns match neither file, so they cannot choose.
+      const forced = (await call("extract_deps", { ...args, manager: "flux" })) as Flux;
+      expect(forced.results[0]?.file.deps).toMatchObject([
+        { registryUrls: ["https://charts.example.com"] },
+      ]);
+      expect(JSON.stringify(forced)).not.toContain("s3cret");
+
+      const run = (await call("run_config", {
+        content: JSON.stringify({ flux: { managerFilePatterns: ["/^clusters\\//"] } }),
+      })) as { runId: string };
+      const picked = (await call("extract_deps", { ...args, runId: run.runId })) as Flux;
+      expect(picked.results[0]?.file.deps).toMatchObject([{ skipReason: "unknown-registry" }]);
+      expect(picked.notes.join()).toContain("looked at sources/r.yaml");
+    });
+
     test("names a file that nothing looked at, and refuses one passed twice", async () => {
       const file = { fileName: "docs/.npmrc", content: "registry=https://r.example.com/" };
       const args = { fileName: "package.json", content: PACKAGE_JSON };
