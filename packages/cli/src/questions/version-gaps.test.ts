@@ -59,3 +59,14 @@ test("says so when the version is outside the table, or not a version", async ()
   expect(await gapsOf({}, "999.0.0")).toBeNull();
   expect(() => parseTargetVersion("44")).toThrow("major.minor.patch");
 });
+
+test("names the versions that did not check an option's values, where a value may have worked", async () => {
+  const content = JSON.stringify({ bumpVersions: [{ bumpType: "prerelease" }] });
+  const input = { fileName: "renovate.json", content };
+  const result = await runPipeline(input);
+  const { gaps } = await askVersionGaps(result, {}, "44.181.6");
+  expect(gaps).toEqual([
+    expect.stringMatching(/exists in >=44\.186\.8\. Renovate <43\.115\.0 did not check/),
+  ]);
+  expect((await askVersionGaps(result, {}, "43.100.0")).gaps).toEqual([]);
+});
