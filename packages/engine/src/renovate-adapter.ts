@@ -27,21 +27,33 @@ export {
   groups as internalPresetGroups,
 } from "renovate/dist/config/presets/internal/index.js";
 export { mergeChildConfig } from "renovate/dist/config/utils.js";
+// Both read `config/modules.generated.json.js`, a table that validation.js
+// already bundles, so they do not pull in a manager or datasource.
+export { applyDatasourceDefaultConfig, getManagerConfig } from "renovate/dist/config/index.js";
+export { getManagerNames } from "renovate/dist/config/modules-data.js";
 export { getConfig as getDefaultConfig } from "renovate/dist/config/defaults.js";
 export { GlobalConfig } from "renovate/dist/config/global.js";
 export { InheritConfig } from "renovate/dist/config/inherit.js";
 export { getOptions } from "renovate/dist/config/options/index.js";
 // `parents` alone is partial since upstream added `scopes`; this is the set its validator enforces.
 export { getAllowedParents } from "renovate/dist/config/options/scopes.js";
-// The simulator (006) needs the matcher registry only; `applyPackageRules`
-// itself is deliberately NOT re-exported — its merge tail is replicated in
-// simulate-package-rules.ts, and pulling the real one in would drag slugify +
-// template compilation into the browser bundle. The golden/shimmed tests
-// deep-import it directly as the behavioral oracle.
+// The simulator (006) needs the matcher registry only: `applyPackageRules`'s
+// merge tail is replicated in simulate-package-rules.ts, which needs a record of
+// every single merge. The golden/shimmed tests use the original as the oracle.
 export {
   default as packageRuleMatchers,
   type PackageRuleMatcher,
 } from "renovate/dist/util/package-rules/matchers.js";
+// Handlebars is in the bundle anyway: the custom managers compile templates.
+export {
+  allowedFields as templateFields,
+  compile as compileTemplate,
+  exposedConfigOptions as templateConfigOptions,
+} from "renovate/dist/util/template/index.js";
+// Renovate's own branch name code. It is imported from here because the module
+// that calls it upstream, `updates/flatten.js`, imports every manager.
+export { generateBranchName } from "renovate/dist/workers/repository/updates/branch-name.js";
+export { parseUrl, withoutUrlCredentials } from "renovate/dist/util/url.js";
 export * as memCache from "renovate/dist/util/cache/memory/index.js";
 // The simulator's updateType derivation (roadmap 015) needs a versioning
 // scheme's compare functions plus upstream's own major/minor/patch bucketing
@@ -52,6 +64,23 @@ export {
   type VersioningApi,
 } from "renovate/dist/modules/versioning/index.js";
 export { classifyRelease } from "renovate/dist/workers/repository/process/lookup/update-type.js";
+// The lookup's steps after the registry answered (check-versions.ts). Leaf modules:
+// `lookup/index.js` itself would pull in every datasource and manager.
+/** Lazy, so that the slugify it imports stays out of the app's engine chunk. */
+export const loadApplyPackageRules = async () =>
+  (await import("renovate/dist/util/package-rules/index.js")).applyPackageRules;
+export { regEx } from "renovate/dist/util/regex.js";
+export { getRegexPredicate } from "renovate/dist/util/string-match.js";
+export { getBucket } from "renovate/dist/workers/repository/process/lookup/bucket.js";
+export { resolveCurrentVersion } from "renovate/dist/workers/repository/process/lookup/current.js";
+export {
+  filterVersions,
+  type LookupRelease,
+} from "renovate/dist/workers/repository/process/lookup/filter.js";
+export {
+  matchVersionCompatibility,
+  restoreVersionCompatibility,
+} from "renovate/dist/workers/repository/process/lookup/version-compatibility.js";
 // ---- Manager extraction (roadmap 078) --------------------------------------
 // Filename → manager detection: the generated per-manager file patterns are
 // already in the bundle transitively (loadManagerOptions), and getMatchingFiles
@@ -62,15 +91,12 @@ export {
   getIncludedFiles,
   getMatchingFiles,
 } from "renovate/dist/workers/repository/extract/file-match.js";
-export { getManagerConfig } from "renovate/dist/config/index.js";
 export { getManagerCategories } from "renovate/dist/config/modules-data.js";
-export { regEx } from "renovate/dist/util/regex.js";
 export { regexMatchAll } from "renovate/dist/modules/manager/custom/regex/utils.js";
 // extract.ts seeds the file store through upstream's own fs module, so the
 // golden project (real fs under GlobalConfig.localDir) and the shimmed one
 // (the in-memory shims/fs.ts) run identical engine code.
 export { writeLocalFile } from "renovate/dist/util/fs/index.js";
-export { withoutUrlCredentials } from "renovate/dist/util/url.js";
 export type {
   ExtractConfig,
   PackageDependency,
@@ -82,6 +108,44 @@ import {
   type CustomExtractConfig,
 } from "renovate/dist/modules/manager/custom/regex/index.js";
 import { extractPackageFile as jsonataExtractPackageFile } from "renovate/dist/modules/manager/custom/jsonata/index.js";
+
+import { getRangeStrategy as cargoRangeStrategy } from "renovate/dist/modules/manager/cargo/range.js";
+import { getRangeStrategy as circleciRangeStrategy } from "renovate/dist/modules/manager/circleci/range.js";
+import { getRangeStrategy as composerRangeStrategy } from "renovate/dist/modules/manager/composer/range.js";
+import { getRangeStrategy as conanRangeStrategy } from "renovate/dist/modules/manager/conan/range.js";
+import { getRangeStrategy as gleamRangeStrategy } from "renovate/dist/modules/manager/gleam/range.js";
+import { getRangeStrategy as juliaRangeStrategy } from "renovate/dist/modules/manager/julia/range.js";
+import { getRangeStrategy as mixRangeStrategy } from "renovate/dist/modules/manager/mix/range.js";
+import { getRangeStrategy as nixRangeStrategy } from "renovate/dist/modules/manager/nix/range.js";
+import { getRangeStrategy as npmRangeStrategy } from "renovate/dist/modules/manager/npm/range.js";
+import { getRangeStrategy as paketRangeStrategy } from "renovate/dist/modules/manager/paket/range.js";
+import { getRangeStrategy as pep621RangeStrategy } from "renovate/dist/modules/manager/pep621/range.js";
+import { getRangeStrategy as puppetRangeStrategy } from "renovate/dist/modules/manager/puppet/range.js";
+import { getRangeStrategy as swiftRangeStrategy } from "renovate/dist/modules/manager/swift/range.js";
+
+type RangeStrategyFn = (config: Record<string, unknown>) => string;
+
+/** Every manager's own `getRangeStrategy`. bun and deno reuse npm's, as
+ *  upstream; haskell-cabal's sits in its index.js, which is not importable. */
+export const managerRangeStrategies: Readonly<Record<string, RangeStrategyFn | undefined>> = {
+  bun: npmRangeStrategy,
+  cargo: cargoRangeStrategy,
+  circleci: circleciRangeStrategy,
+  composer: composerRangeStrategy,
+  conan: conanRangeStrategy,
+  gleam: gleamRangeStrategy,
+  julia: juliaRangeStrategy,
+  mix: mixRangeStrategy,
+  nix: nixRangeStrategy,
+  npm: npmRangeStrategy,
+  paket: paketRangeStrategy,
+  pep621: pep621RangeStrategy,
+  puppet: puppetRangeStrategy,
+  swift: swiftRangeStrategy,
+  deno: npmRangeStrategy,
+  "haskell-cabal": ({ rangeStrategy }) =>
+    rangeStrategy === "auto" ? "widen" : String(rangeStrategy),
+};
 
 type ManagerExtractFn = (
   content: string,

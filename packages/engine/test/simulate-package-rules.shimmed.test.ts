@@ -6,26 +6,43 @@
  * shimmed module graph). A golden twin (simulate-package-rules.node.test.ts)
  * asserts the same parity unshimmed.
  */
-import { applyPackageRules } from "renovate/dist/util/package-rules/index.js";
 import { describe, expect, it } from "vitest";
 import type { DependencyDescriptor } from "../src/index";
-import { simulatePackageRules } from "../src/index";
-import { npmDep, oracleFlatten, oracleInput } from "./helpers";
+import { simulatePackageRules, UPDATE_TYPE_KEYS } from "../src/index";
+import { getDefaultConfig, mergeChildConfig } from "../src/renovate-adapter";
+import { npmDep, oracleInput, oracleUpdate } from "./helpers";
+import { BRANCH_CASES } from "./branch-cases";
+import { SIMULATE_CASES } from "./simulate-cases";
 
 /** Strip a raw config to the display config exactly as the simulator does. */
 function toDisplay(
   raw: Record<string, unknown>,
   dep: DependencyDescriptor,
 ): Record<string, unknown> {
-  const depFields: Record<string, unknown> = { ...dep, depName: dep.depName ?? dep.packageName };
+  const depFields = oracleInput({}, dep);
   const out = { ...raw };
   delete out.packageRules;
+  for (const key of UPDATE_TYPE_KEYS) {
+    delete out[key];
+  }
+  if (Array.isArray(out.addLabels)) {
+    out.addLabels = [...new Set(out.addLabels)];
+  }
   for (const [key, value] of Object.entries(depFields)) {
     if (value !== undefined && key in out && JSON.stringify(out[key]) === JSON.stringify(value)) {
       delete out[key];
     }
   }
   return out;
+}
+
+/** One rule on `npmDep`, with every note it produced. */
+async function simulateRule(rule: Record<string, unknown>, manager = "npm") {
+  const result = await simulatePackageRules({
+    config: { packageRules: [rule] },
+    dep: { ...npmDep, manager },
+  });
+  return { result, notes: [...(result.rules[0]?.notes ?? []), ...result.notes].join("\n") };
 }
 
 describe("simulatePackageRules", () => {
@@ -158,7 +175,7 @@ describe("simulatePackageRules", () => {
     expect(result.rules.map((r) => r.verdict)).toEqual(["matched", "matched"]);
     // scalar: the later rule wins; mergeable list: concatenated in order
     expect(result.rawFinalConfig.automerge).toBe(true);
-    expect(result.rawFinalConfig.addLabels).toEqual(["from-first", "from-second"]);
+    expect(result.finalDependencyConfig.addLabels).toEqual(["from-first", "from-second"]);
     const second = result.rules[1];
     expect(second?.merged?.find((m) => m.key === "automerge")).toEqual({
       key: "automerge",
@@ -261,7 +278,7 @@ describe("simulatePackageRules", () => {
       [{ ...npmDep, sourceUrl: "https://github.com/react/react" }, mismatch],
       [npmDep, missing],
     ] as const) {
-      const oracle = await applyPackageRules(oracleInput(config, dep));
+      const oracle = await oracleUpdate(config, dep);
       expect(sim.rawFinalConfig).toEqual(oracle);
     }
   });
@@ -294,7 +311,7 @@ describe("simulatePackageRules", () => {
       currentVersionTimestamp: "2020-01-01T00:00:00.000Z",
     };
     const simulated = await simulatePackageRules({ config, dep });
-    const oracle = await applyPackageRules(oracleInput(config, dep));
+    const oracle = await oracleUpdate(config, dep);
     expect(simulated.rawFinalConfig).toEqual(oracle);
     // spot-check the interesting bits actually exercised the merge tail
     expect(oracle.groupSlug).toBe("my-npm-packages");
@@ -305,12 +322,12 @@ describe("simulatePackageRules", () => {
 
   it("flattens the update-type block, matching upstream flattenUpdates (oracle parity)", async () => {
     const config = {
+      automerge: false,
       packageRules: [
         {
           matchPackageNames: ["lodash"],
           addLabels: ["deploy_pr"],
           autoApprove: true,
-          automerge: false,
           minor: { automerge: true },
           patch: { automerge: true },
         },
@@ -320,7 +337,7 @@ describe("simulatePackageRules", () => {
     // minor update: automerge is scoped to minor/patch, so it flattens to true.
     const minorDep: DependencyDescriptor = { ...npmDep, updateType: "minor" };
     const minor = await simulatePackageRules({ config, dep: minorDep });
-    const minorOracle = oracleFlatten(await applyPackageRules(oracleInput(config, minorDep)));
+    const minorOracle = await oracleUpdate(config, minorDep);
     expect(minor.finalDependencyConfig).toEqual(toDisplay(minorOracle, minorDep));
     expect(minor.finalDependencyConfig.automerge).toBe(true);
     // the flattening is recorded for the UI
@@ -339,7 +356,7 @@ describe("simulatePackageRules", () => {
     // the persona study found impossible before flattening.
     const majorDep: DependencyDescriptor = { ...npmDep, updateType: "major" };
     const major = await simulatePackageRules({ config, dep: majorDep });
-    const majorOracle = oracleFlatten(await applyPackageRules(oracleInput(config, majorDep)));
+    const majorOracle = await oracleUpdate(config, majorDep);
     expect(major.finalDependencyConfig).toEqual(toDisplay(majorOracle, majorDep));
     expect(major.finalDependencyConfig.automerge).toBe(false);
     expect(major.flattened.merged).toEqual([]);
@@ -438,10 +455,12 @@ describe("simulatePackageRules", () => {
     expect(result.rules.map((r) => r.verdict)).toEqual(["matched", "no-match", "matched"]);
 
     const steps = result.mergeSteps;
-    // Two matching rules, in order, then the flattening — the middle rule
-    // matched nothing and contributes no step.
-    expect(steps.map((s) => s.kind)).toEqual(["rule", "rule", "flatten"]);
-    expect(steps.map((s) => s.ruleIndex)).toEqual([0, 2, undefined]);
+    // Two matching rules, in order, then the flattening, then the one rule that
+    // changes something again. Labels a second pass repeats are no step.
+    expect(steps.map((s) => s.kind)).toEqual(["rule", "rule", "flatten", "rule"]);
+    expect(steps.map((s) => s.ruleIndex)).toEqual([0, 2, undefined, 0]);
+    expect(steps.map((s) => s.pass)).toEqual([1, 1, undefined, 2]);
+    expect(steps[3]?.merged).toEqual([{ key: "automerge", before: true, after: false }]);
     expect(steps[2]?.updateType).toBe("minor");
 
     // Step 0 starts from the pre-rules base: the effective config with the
@@ -471,9 +490,8 @@ describe("simulatePackageRules", () => {
     expect(steps[2]?.after).not.toHaveProperty("minor");
     expect(steps[2]?.after.automerge).toBe(true);
 
-    // Each step's changed-key list is the one the rest of the result already
-    // reports for that merge, so the stepper and the chips can never disagree.
-    expect(steps[0]?.merged).toEqual(result.rules[0]?.merged);
+    // Each step's changed-key list is the one the rest of the result reports.
+    expect(result.rules[0]?.notes.join(" ")).toContain("set `automerge` again in the second pass");
     expect(steps[1]?.merged).toEqual(result.rules[2]?.merged);
     expect(steps[2]?.merged).toEqual(result.flattened.merged);
     expect(steps[2]?.merged).toContainEqual({ key: "automerge", before: false, after: true });
@@ -482,6 +500,67 @@ describe("simulatePackageRules", () => {
     // display stripping the simulator already does).
     const last = steps[steps.length - 1];
     expect(toDisplay(last?.after ?? {}, minorDep)).toEqual(result.finalDependencyConfig);
+  });
+
+  it("leaves out second-pass writes that end where the first pass did", async () => {
+    const config = {
+      packageRules: [
+        { matchManagers: ["npm"], automerge: false, addLabels: ["a"] },
+        { matchDatasources: ["npm"], automerge: true },
+      ],
+    };
+    const result = await simulatePackageRules({ config, dep: npmDep });
+    expect(result.mergeSteps.map((s) => s.ruleIndex)).toEqual([0, 1]);
+    expect(result.rules.flatMap((rule) => rule.notes)).toEqual([]);
+    expect(result.finalDependencyConfig).toEqual({ automerge: true, addLabels: ["a"] });
+  });
+
+  it("explains what an override template cannot do", async () => {
+    const broken = await simulateRule({ overridePackageName: "{{#if}}" });
+    expect(broken.result.rawFinalConfig.packageName).toBe("{{#if}}");
+    expect(broken.notes).toContain("overridePackageName is not a valid template");
+
+    const unknown = await simulateRule({ overridePackageName: "x{{registryUrl}}" });
+    expect(unknown.result.rawFinalConfig.packageName).toBe("x");
+    expect(unknown.notes).toContain("reads `registryUrl`, which Renovate does not offer");
+
+    const twice = await simulateRule({ overridePackageName: "m/{{packageName}}" });
+    expect(twice.notes).toContain("looks the package up as `m/lodash`");
+
+    const renamed = { overrideDepName: "other" };
+    expect((await simulateRule(renamed)).notes).not.toContain("auto-replace");
+    expect((await simulateRule(renamed, "dockerfile")).notes).toContain("auto-replace");
+  });
+
+  it("notes a template in an option Renovate never compiles", async () => {
+    const result = await simulatePackageRules({
+      config: { packageRules: [{ replacementName: "x/{{packageName}}", replacementVersion: "2" }] },
+      dep: npmDep,
+    });
+    expect(result.rules[0]?.notes).toEqual([
+      expect.stringContaining("use `replacementNameTemplate` to compile it"),
+    ]);
+  });
+
+  it("records an empty flatten step when a second-pass step follows it", async () => {
+    const config = {
+      minor: {},
+      packageRules: [
+        { matchDatasources: ["github-tags"], automerge: true },
+        { matchManagers: ["npm"], overrideDatasource: "github-tags" },
+      ],
+    };
+    const result = await simulatePackageRules({ config, dep: npmDep });
+    expect(result.mergeSteps.map((s) => [s.kind, s.ruleIndex])).toEqual([
+      ["rule", 1],
+      ["flatten", undefined],
+      ["rule", 0],
+    ]);
+    for (const [i, step] of result.mergeSteps.slice(0, -1).entries()) {
+      expect(step.after).toEqual(result.mergeSteps[i + 1]?.before);
+    }
+    expect(result.rules[0]?.verdict).toBe("matched");
+    expect(result.rules[0]?.notes.join(" ")).toContain("matched only in the second");
   });
 
   /**
@@ -514,11 +593,10 @@ describe("simulatePackageRules", () => {
    * shaped `{ packageRules: [inner], <options> }` — what `extends: ["group:…"]`
    * inside a rule resolves to before Renovate's own migration flattens it — is
    * treated by `applyPackageRules` as a matcher-less rule: it matches EVERY
-   * dependency, contributes only its top-level options, and the nested array is
-   * never descended into. The simulator neither hoists the inner body nor
-   * descends into it, so it stays oracle-identical here too.
+   * dependency and contributes only its top-level options. The nested array is
+   * appended to the rule list, so the second pass matches it on its own.
    */
-  it("treats a rule's nested packageRules as inert, like applyPackageRules (oracle parity)", async () => {
+  it("evaluates a rule's nested packageRules in the second pass only (oracle parity)", async () => {
     const config = {
       groupSlug: "pre-existing",
       packageRules: [
@@ -528,10 +606,8 @@ describe("simulatePackageRules", () => {
         },
       ],
     };
-    // npmDep is `lodash` — the nested rule's matcher would exclude it if the
-    // simulator hoisted, and upstream matches it anyway.
     const simulated = await simulatePackageRules({ config, dep: npmDep });
-    const oracle = await applyPackageRules(oracleInput(config, npmDep));
+    const oracle = await oracleUpdate(config, npmDep);
     expect(simulated.rawFinalConfig).toEqual(oracle);
     expect(simulated.rules[0]?.verdict).toBe("matched");
     expect(simulated.rules[0]?.clauses).toEqual([]);
@@ -603,5 +679,24 @@ describe("simulatePackageRules", () => {
       expect(result.rawFinalConfig.depName).toBe("lodash-es");
       expect(result.rawFinalConfig.packageName).toBe("lodash");
     });
+  });
+});
+
+describe("Renovate's evaluation order (oracle parity)", () => {
+  it.each(SIMULATE_CASES)("$name", async ({ config, dep, expected }) => {
+    const simulated = await simulatePackageRules({ config, dep });
+    const raw = simulated.rawFinalConfig;
+    expect(raw).toEqual(await oracleUpdate(config, dep));
+    for (const [key, value] of Object.entries(expected)) {
+      expect({ [key]: raw[key] }).toEqual({ [key]: value });
+    }
+  });
+});
+
+describe("branch names", () => {
+  it.each(BRANCH_CASES)("$name", async ({ config: authored, dep, branchName, groupName }) => {
+    const config = { ...mergeChildConfig(getDefaultConfig(), authored) };
+    const { branch } = await simulatePackageRules({ config, dep });
+    expect(branch).toMatchObject({ branchName, ...(groupName ? { groupName } : {}), missing: [] });
   });
 });

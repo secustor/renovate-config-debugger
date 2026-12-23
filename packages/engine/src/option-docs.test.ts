@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { getAllowedParents, getOptions } from "./renovate-adapter";
-import { getOptionIndex, optionsSourceUrl, REQUIRED_IF_NOTE } from "./option-docs";
+import {
+  getOptionIndex,
+  optionsSourceUrl,
+  PATTERN_MATCHING_NOTE,
+  PATTERN_RULES,
+  REQUIRED_IF_NOTE,
+} from "./option-docs";
 
 describe("option index", () => {
   it("exposes renovate's option metadata for hover docs", () => {
@@ -185,5 +191,47 @@ describe("invariants over the whole option table", () => {
       expect(doc.isContainer, doc.name).toBe(containers.has(doc.name) ? true : undefined);
       expect(doc.childOptions, doc.name).toEqual(containers.get(doc.name));
     }
+  });
+});
+
+/** `patternMatch` options whose matcher IS `matchRegexOrGlob(List)`. A new upstream pattern
+ *  option fails the test below until its consumer is read and it lands here or in
+ *  `PATTERN_RULES`. */
+const STANDARD_PATTERN_OPTIONS = [
+  "allowedEnv",
+  "allowedHeaders",
+  "autodiscoverFilter",
+  "autodiscoverProjects",
+  "gitIgnoredAuthors",
+  "matchBaseBranches",
+  "matchCategories",
+  "matchDatasources",
+  "matchDepNames",
+  "matchDepTypes",
+  "matchFileNames",
+  "matchManagers",
+  "matchPackageNames",
+  "matchRegistryUrls",
+  "matchRepositories",
+  "matchSourceUrls",
+  "matchUpdateTypes",
+];
+
+describe("pattern rules", () => {
+  it("classifies every patternMatch option as standard or overridden", () => {
+    const patternOptions = getOptions()
+      .filter((option) => option.patternMatch)
+      .map((option) => option.name);
+    expect([...STANDARD_PATTERN_OPTIONS, ...Object.keys(PATTERN_RULES)].toSorted()).toEqual(
+      patternOptions.toSorted(),
+    );
+  });
+
+  it("replaces the shared note where Renovate matches differently", () => {
+    const { options } = getOptionIndex();
+    const allowedCommands = options.get("allowedCommands");
+    expect(allowedCommands?.notes).toEqual([PATTERN_RULES.allowedCommands]);
+    expect(allowedCommands?.patternRule).toContain("without surrounding slashes");
+    expect(options.get("matchPackageNames")?.notes).toContain(PATTERN_MATCHING_NOTE);
   });
 });

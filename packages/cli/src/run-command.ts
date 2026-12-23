@@ -5,6 +5,8 @@ import type { Command } from "./command";
 import { EXIT_OK, EXIT_REFUSED, type CliIo } from "./io";
 import { writeNotes } from "./output";
 import { re2Note } from "./projections/extract";
+import { datasourceNameNotes } from "./questions/datasource-names";
+import { postUpgradeNotes } from "./questions/post-upgrade";
 import { rejectExtraPositionals, runFromArgs, wouldRefuse } from "./run-input";
 
 /**
@@ -77,7 +79,12 @@ export function defineRunCommand<Prepared = undefined>(spec: RunCommandSpec<Prep
       const { result, input, rest, notes } = await runFromArgs(args, io, {
         traceLogs: spec.traceLogs?.(prepared) ?? false,
       });
-      writeNotes(io, [...notes, ...re2Note(result.finalConfig ?? {})]);
+      writeNotes(io, [
+        ...notes,
+        ...re2Note(result.finalConfig ?? {}),
+        ...postUpgradeNotes(result.finalConfig, input.globalConfig),
+        ...datasourceNameNotes(result, input),
+      ]);
       await spec.answer({ args, io, format, prepared, result, input, rest });
       return wouldRefuse(result) ? EXIT_REFUSED : EXIT_OK;
     },

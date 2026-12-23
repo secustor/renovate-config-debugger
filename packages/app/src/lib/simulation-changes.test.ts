@@ -43,6 +43,28 @@ describe("changedDependencyKeys", () => {
     ).toEqual(["groupName"]);
   });
 
+  test("a manager block counts, Renovate's own defaults for the manager do not", () => {
+    const final = { automerge: true, rangeStrategy: "bump" };
+    const layers: SimulationResult["layers"] = [
+      {
+        source: "manager",
+        name: "nuget",
+        merged: [
+          { key: "automerge", before: false, after: true },
+          { key: "rangeStrategy", before: "auto", after: "bump" },
+        ],
+        authored: ["automerge"],
+      },
+    ];
+    expect(
+      changedDependencyKeys(simResult({ finalDependencyConfig: final, layers }), {
+        automerge: false,
+        rangeStrategy: "auto",
+        nuget: { automerge: true, rangeStrategy: "bump" },
+      }),
+    ).toEqual(["automerge"]);
+  });
+
   test("no effective config is no answer, not an invented one", () => {
     expect(changedDependencyKeys(simFixture({ automerge: true }), undefined)).toEqual([]);
   });

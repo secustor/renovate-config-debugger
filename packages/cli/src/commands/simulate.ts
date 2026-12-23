@@ -1,4 +1,9 @@
-import type { DependencyDescriptor, RuleEvaluation } from "@renovate-config-debugger/engine";
+import type {
+  DependencyDescriptor,
+  RuleEvaluation,
+  SimulationResult,
+} from "@renovate-config-debugger/engine";
+import { runtimeNotesFor } from "@renovate-config-debugger/engine";
 import { stringOption } from "../args";
 import { emitJson, emitLines, writeNotes } from "../output";
 import { INPUT_OPTIONS, refusalNote, wouldRefuse } from "../run-input";
@@ -18,7 +23,12 @@ import {
   parseConfigScope,
   parseKeys,
 } from "../projections/config-view";
-import { parseDetail, type SimulateDetail, simulationPayload } from "../projections/simulate";
+import {
+  parseDetail,
+  runtimeNoteLines,
+  type SimulateDetail,
+  simulationPayload,
+} from "../projections/simulate";
 import { flattenedView, verdictPayload } from "../projections/verdict";
 import { askSimulation } from "../questions/simulate";
 import { defineRunCommand } from "../run-command";
@@ -59,6 +69,26 @@ export function verdictLines(
     }
   }
   return lines;
+}
+
+/** Printed only where the option's own value does not say it. */
+function rangeStrategyLines({ effectiveRangeStrategy: strategy }: SimulationResult): string[] {
+  if (!strategy || strategy.configured === strategy.effective) {
+    return [];
+  }
+  const { configured, effective, note } = strategy;
+  return [
+    `rangeStrategy: \`${configured}\` means \`${effective}\` here${note ? `. ${note}` : ""}.`,
+  ];
+}
+
+function branchLines({ branch }: SimulationResult): string[] {
+  if (!branch) {
+    return [];
+  }
+  const { branchName, missing } = branch;
+  const unset = missing.length > 0 ? ` (this update leaves ${missing.join(", ")} unset)` : "";
+  return [`Branch: ${branchName}${unset}.`];
 }
 
 interface SimulateFlags {
@@ -167,7 +197,7 @@ export const simulateCommand = defineRunCommand<SimulateFlags>({
             `  ${mergedLine(m)}` +
             (step.kind === "flatten"
               ? `  (${step.updateType} block)`
-              : `  (rule #${step.ruleIndex ?? 0})`),
+              : `  (rule #${step.ruleIndex ?? 0}${step.pass === 2 ? ", second pass" : ""})`),
         ),
       );
       const hiddenNote = hiddenRulesNote(view);
@@ -202,6 +232,9 @@ export const simulateCommand = defineRunCommand<SimulateFlags>({
         // their absence) — an empty `merged` used to be silent about whether
         // there was a block at all.
         `Update-type flattening: ${flattened.note}.`,
+        ...runtimeNoteLines(runtimeNotesFor(sim.finalDependencyConfig)),
+        ...rangeStrategyLines(sim),
+        ...branchLines(sim),
         "",
         "`--format json` adds the clause-level evidence and the full per-dependency config.",
         ...(sim.notes.length > 0 ? ["", "Notes:", ...sim.notes.map((n) => `  ${n}`)] : []),
