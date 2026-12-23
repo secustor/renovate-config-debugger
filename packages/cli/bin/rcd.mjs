@@ -12,9 +12,13 @@
  * can read the real environment (see `bin/io.mjs`).
  */
 import { existsSync } from "node:fs";
-import { setSourceMapsSupport } from "node:module";
+import { enableCompileCache, setSourceMapsSupport } from "node:module";
 import { fileURLToPath } from "node:url";
 import { processIo } from "./io.mjs";
+
+// Reuses V8's compiled bytecode between invocations; best-effort, and turned
+// off by NODE_DISABLE_COMPILE_CACHE=1.
+enableCompileCache();
 
 // The bundle ships with sourcemap: true precisely so a crash trace reads as
 // original TS, not `dist/main.js` positions — but Node ignores the shipped
