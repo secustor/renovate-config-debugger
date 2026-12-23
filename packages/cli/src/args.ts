@@ -96,6 +96,10 @@ export const OPTIONS = {
   },
   "dep-b": { flags: "--dep-b <json>", description: "the B-side dependency to compare" },
   "dep-b-file": { flags: "--dep-b-file <file>", description: "--dep-b, read from a file" },
+  candidates: {
+    flags: "--candidates <a,b,…>",
+    description: "the versions to check, as the registry spells them",
+  },
   search: { flags: "--search", description: "list options whose name matches" },
   verdict: {
     flags: "--verdict <which>",

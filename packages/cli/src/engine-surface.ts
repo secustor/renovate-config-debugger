@@ -14,3 +14,4 @@
  * rather than a debugger CLI's internals.
  */
 export * from "@renovate-config-debugger/engine";
+export { checkVersions } from "@renovate-config-debugger/engine/check-versions";

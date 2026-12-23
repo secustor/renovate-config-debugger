@@ -33,10 +33,9 @@ export { InheritConfig } from "renovate/dist/config/inherit.js";
 export { getOptions } from "renovate/dist/config/options/index.js";
 // `parents` alone is partial since upstream added `scopes`; this is the set its validator enforces.
 export { getAllowedParents } from "renovate/dist/config/options/scopes.js";
-// The simulator (006) needs the matcher registry only; `applyPackageRules`
-// itself is deliberately NOT re-exported — its merge tail is replicated in
-// simulate-package-rules.ts, which needs a record of every single merge. The
-// golden/shimmed tests deep-import it directly as the behavioral oracle.
+// The simulator (006) needs the matcher registry only: `applyPackageRules`'s
+// merge tail is replicated in simulate-package-rules.ts, which needs a record of
+// every single merge. The golden/shimmed tests use the original as the oracle.
 export {
   default as packageRuleMatchers,
   type PackageRuleMatcher,
@@ -57,6 +56,22 @@ export {
   type VersioningApi,
 } from "renovate/dist/modules/versioning/index.js";
 export { classifyRelease } from "renovate/dist/workers/repository/process/lookup/update-type.js";
+// The lookup's steps after the registry answered (check-versions.ts). Leaf modules:
+// `lookup/index.js` itself would pull in every datasource and manager.
+export { getManagerConfig } from "renovate/dist/config/index.js";
+export { applyPackageRules } from "renovate/dist/util/package-rules/index.js";
+export { regEx } from "renovate/dist/util/regex.js";
+export { getRegexPredicate } from "renovate/dist/util/string-match.js";
+export { getBucket } from "renovate/dist/workers/repository/process/lookup/bucket.js";
+export { resolveCurrentVersion } from "renovate/dist/workers/repository/process/lookup/current.js";
+export {
+  filterVersions,
+  type LookupRelease,
+} from "renovate/dist/workers/repository/process/lookup/filter.js";
+export {
+  matchVersionCompatibility,
+  restoreVersionCompatibility,
+} from "renovate/dist/workers/repository/process/lookup/version-compatibility.js";
 // ---- Manager extraction (roadmap 078) --------------------------------------
 // Filename → manager detection: the generated per-manager file patterns are
 // already in the bundle transitively (loadManagerOptions), and getMatchingFiles

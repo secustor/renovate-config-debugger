@@ -226,6 +226,7 @@ describe("bin/rcd-dev.mjs mcp", () => {
       "simulate",
       "simulate_group",
       "compare_simulations",
+      "check_versions",
       "explain_message",
       "get_option_docs",
       "extract_deps",

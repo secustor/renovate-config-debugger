@@ -247,15 +247,30 @@ declare module "renovate/dist/workers/repository/updates/flatten.js" {
 
 declare module "renovate/dist/modules/versioning/index.js" {
   /**
-   * The subset of Renovate's VersioningApi the simulator's updateType
-   * derivation (roadmap 015) reads. `getMajor`/`getMinor` return null when
-   * the input isn't a version the scheme can parse.
+   * The subset of Renovate's VersioningApi the engine reads. `getMajor`/
+   * `getMinor` return null when the input isn't a version the scheme can parse.
    */
   export interface VersioningApi {
+    isValid(input: string): boolean;
     isVersion(input: string | undefined | null): boolean;
+    isSingleVersion(input: string): boolean;
+    isCompatible(version: string, current?: string): boolean;
+    isBreaking?(current: string, version: string): boolean;
     equals(version: string, other: string): boolean;
+    isGreaterThan(version: string, other: string): boolean;
+    matches(version: string, range: string): boolean;
+    sortVersions(version: string, other: string): number;
     getMajor(version: string): number | null;
     getMinor(version: string): number | null;
+    getPatch(version: string): number | null;
+    getPinnedValue?(newVersion: string): string;
+    getNewValue(config: {
+      currentValue: string;
+      rangeStrategy: string | null;
+      currentVersion?: string;
+      newVersion: string;
+      allVersions?: ReadonlySet<string>;
+    }): string | null;
     isSame?(type: "major" | "minor" | "patch", a: string, b: string): boolean;
   }
   /** Looks up a versioning scheme by name; defaults to semver-coerced when
@@ -274,6 +289,72 @@ declare module "renovate/dist/workers/repository/process/lookup/update-type.js" 
     currentVersion: string,
     newVersion: string,
   ): "major" | "minor" | "patch";
+}
+
+declare module "renovate/dist/workers/repository/process/lookup/bucket.js" {
+  import type { VersioningApi } from "renovate/dist/modules/versioning/index.js";
+  /** Releases in one bucket compete for one update; null when there is no major. */
+  export function getBucket(
+    config: RenovateConfig,
+    currentVersion: string,
+    newVersion: string,
+    versioningApi: VersioningApi,
+  ): string | null;
+}
+
+declare module "renovate/dist/workers/repository/process/lookup/current.js" {
+  import type { VersioningApi } from "renovate/dist/modules/versioning/index.js";
+  import type { LookupRelease } from "renovate/dist/workers/repository/process/lookup/filter.js";
+  export function resolveCurrentVersion(
+    compareValue: string | undefined,
+    lockedVersion: string | undefined,
+    versioningApi: VersioningApi,
+    rangeStrategy: string | null,
+    latestVersion: string | undefined,
+    releases: readonly LookupRelease[],
+  ): string | undefined;
+}
+
+declare module "renovate/dist/workers/repository/process/lookup/filter.js" {
+  import type { VersioningApi } from "renovate/dist/modules/versioning/index.js";
+  export interface LookupRelease {
+    version: string;
+  }
+  /** Throws `config-validation` for an `allowedVersions` it cannot parse. */
+  export function filterVersions<T extends LookupRelease>(
+    config: RenovateConfig,
+    currentVersion: string,
+    latestVersion: string | undefined,
+    releases: readonly T[],
+    versioningApi: VersioningApi,
+  ): T[];
+}
+
+declare module "renovate/dist/workers/repository/process/lookup/version-compatibility.js" {
+  export function matchVersionCompatibility(
+    config: RenovateConfig,
+  ): { compareValue: string | undefined; currentCompatibility: string | undefined } | null;
+  export function restoreVersionCompatibility(
+    config: RenovateConfig,
+    compareValue: string | undefined,
+    updates: { newValue?: string | null }[],
+  ): void;
+}
+
+declare module "renovate/dist/workers/repository/process/fetch.js" {
+  export function fetchUpdates(
+    config: RenovateConfig,
+    packageFiles: Record<string, Record<string, unknown>[]>,
+  ): Promise<void>;
+}
+
+declare module "renovate/dist/util/string-match.js" {
+  /** The predicate of a `/regex/` or `!/regex/` value, or null for anything else. */
+  export function getRegexPredicate(input: string): ((value: string) => boolean) | null;
+}
+
+declare module "renovate/dist/config/index.js" {
+  export function getManagerConfig(config: RenovateConfig, manager: string): RenovateConfig;
 }
 
 declare module "renovate/dist/util/cache/memory/index.js" {
@@ -298,10 +379,14 @@ declare module "renovate/dist/config/app-strings.js" {
 }
 
 declare module "renovate/dist/modules/datasource/api.js" {
-  // The real value is `Map<name, DatasourceImplementation>`; only the key set
-  // (roadmap 047's `listDatasourceNames`) is ever read through this type, so
-  // the implementation is modelled as `unknown`.
-  const datasources: ReadonlyMap<string, unknown>;
+  // The names and `defaultVersioning` are read; the lookup oracle test stubs the
+  // two methods.
+  interface Datasource {
+    defaultVersioning?: string;
+    getReleases(config: unknown): Promise<unknown>;
+    postprocessRelease?(config: unknown, release: unknown): Promise<unknown>;
+  }
+  const datasources: ReadonlyMap<string, Datasource>;
   export default datasources;
 }
 

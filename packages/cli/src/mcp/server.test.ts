@@ -157,6 +157,7 @@ describe("tool surface", () => {
   test("advertises every tool the roadmap names, with its domain hints", async () => {
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).toSorted()).toEqual([
+      "check_versions",
       "compare_simulations",
       "explain_message",
       "extract_deps",
@@ -213,6 +214,7 @@ describe("tool surface", () => {
 
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).toSorted()).toEqual([
+      "check_versions",
       "compare_simulations",
       "explain_message",
       "extract_deps",
@@ -1320,6 +1322,25 @@ describe("simulate and compare", () => {
     expect(notes).toContain("A — 2 of 4 rules could not match");
     expect(notes).toContain("B — 2 of 4 rules could not match");
     expect(notes).toContain('`verdict: "no-input"` lists them.');
+  });
+});
+
+describe("check_versions", () => {
+  test("names the filter that dropped a version and the value of the one that is left", async () => {
+    const runId = await runConfig('{"packageRules":[{"allowedVersions":"<2"}]}');
+    const dep = { depName: "a", manager: "npm", datasource: "npm", currentValue: "1.0.0" };
+    const answer = await call("check_versions", { runId, dep, candidates: ["1.1.0", "2.0.0"] });
+    expect(answer).toMatchObject({
+      dep,
+      versioning: "npm",
+      candidates: [
+        { version: "1.1.0", outcome: "update", updateType: "minor", newValue: "1.1.0" },
+        { version: "2.0.0", outcome: "dropped", droppedBy: "allowedVersions" },
+      ],
+    });
+    await expect(call("check_versions", { runId, dep, candidates: [] })).rejects.toThrow(
+      /candidates/,
+    );
   });
 });
 

@@ -48,6 +48,7 @@ import { buildPipelineInput } from "../questions/pipeline";
 import { askProvenance } from "../questions/provenance";
 import { askResolved } from "../questions/resolved";
 import { askSimulation, requireFinalConfig } from "../questions/simulate";
+import { askVersions } from "../questions/versions";
 import {
   BODIES,
   bodyOf,
@@ -125,6 +126,7 @@ const HINTS = {
     "this tally is too large to return whole — call again with fewer `deps` (the tally is over the list you supply), or ask simulate one dep at a time for a member's rule evidence; `updates`, `size` and `wouldForm` are computed before any elision, so only the member listings were shortened.",
   compare:
     "the comparison is too large to return whole — pass `keys: [...]` for the options you care about, narrow the dependency, or ask simulate for one side at a time.",
+  versions: "too many candidates to answer for at once — pass fewer `candidates`.",
   optionDocs: "too many options matched — search for a longer substring.",
   extract:
     "this file's extraction is too large to return whole — pass `manager` so only one " +
@@ -147,7 +149,8 @@ const INSTRUCTIONS =
   "every answer states what its view withheld and the " +
   "parameter that returns it, so read `notes` before you conclude anything is absent. " +
   "extract_deps needs no runId: filename plus contents in, the dependencies Renovate would " +
-  "extract out, simulate-ready. " +
+  "extract out, simulate-ready. check_versions says which of the versions you name Renovate " +
+  "would offer, and what it would write. " +
   "Before you propose an edit, prove it: run_config the edited text and " +
   "compare_simulations the two runs against the same dependency. Everything here is read-only.";
 
@@ -1079,6 +1082,47 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
         ...(notes.length > 0 ? { notes } : {}),
       };
     }, HINTS.compare),
+  );
+
+  server.registerTool(
+    "check_versions",
+    {
+      title: "Would Renovate offer these versions?",
+      description:
+        "For 'a newer release exists but there is no update' and 'the new value is wrong': runs " +
+        "Renovate's own version filters and new-value code on versions YOU supply, with the " +
+        "options this run gives the dependency. Per candidate: `outcome` (`update`, `superseded` " +
+        "by a higher candidate, `no-change`, `downgrade`, `dropped`), `droppedBy` — the FIRST " +
+        "filter that dropped it — and `reason`; for the rest also `updateType` and `newValue`, " +
+        "plus `newValueError` when the versioning module threw and Renovate would keep " +
+        "currentValue. `versioning`, `rangeStrategy` and `options` are the values used; `notes` " +
+        "name options that have no effect because they are set per update type. A wrong " +
+        "`newValue` here comes from Renovate's versioning module, not from the config. No " +
+        "registry is contacted: `notModelled` lists what a real run also checks.",
+      annotations: HELD_RUN_ANNOTATIONS,
+      inputSchema: z.strictObject({
+        runId: RUN_ID,
+        dep: DEP.describe(
+          "The dependency as extract_deps returns it. `manager`, `datasource` and " +
+            "`currentValue` decide the versioning and the rangeStrategy; for a range also set " +
+            "`lockedVersion`, or `currentVersion` for the release in use. `newValue` and " +
+            "`updateType` are ignored.",
+        ),
+        candidates: z
+          .array(z.string())
+          .min(1)
+          .describe(
+            "Versions exactly as the registry spells them, prefix and suffix included, e.g. " +
+              '["v1.2.0", "21.0.2-jre"].',
+          ),
+      }),
+    },
+    answer(async ({ runId, dep, candidates }, ctx) => {
+      const { finalConfig } = store.get(runId).result;
+      const { signal } = ctx.mcpReq;
+      const check = await askVersions({ finalConfig, dep, candidates, transport: "mcp", signal });
+      return { dep, ...check };
+    }, HINTS.versions),
   );
 
   server.registerTool(
