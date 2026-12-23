@@ -57,7 +57,15 @@ export { classifyRelease } from "renovate/dist/workers/repository/process/lookup
 // already in the bundle transitively (loadManagerOptions), and getMatchingFiles
 // is upstream's own path-only matching step — browser-safe (minimatch + regex).
 export { managerDefaultConfigs } from "renovate/dist/manager-default-configs.generated.js";
-export { getMatchingFiles } from "renovate/dist/workers/repository/extract/file-match.js";
+export {
+  filterIgnoredFiles,
+  getIncludedFiles,
+  getMatchingFiles,
+} from "renovate/dist/workers/repository/extract/file-match.js";
+export { getManagerConfig } from "renovate/dist/config/index.js";
+export { getManagerCategories } from "renovate/dist/config/modules-data.js";
+export { regEx } from "renovate/dist/util/regex.js";
+export { regexMatchAll } from "renovate/dist/modules/manager/custom/regex/utils.js";
 // extract.ts seeds the file store through upstream's own fs module, so the
 // golden project (real fs under GlobalConfig.localDir) and the shimmed one
 // (the in-memory shims/fs.ts) run identical engine code.

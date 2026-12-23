@@ -1,11 +1,16 @@
-import type { PackageDependency } from "@renovate-config-debugger/engine";
-import { outputFormat, stringOption } from "../args";
+import { type PackageDependency, runPipeline } from "@renovate-config-debugger/engine";
+import { outputFormat, type ParsedArgs, stringOption } from "../args";
 import type { Command } from "../command";
-import { CliError, EXIT_ERROR, EXIT_OK } from "../io";
-import { emitJson, emitLines } from "../output";
+import { CliError, type CliIo, EXIT_ERROR, EXIT_OK, EXIT_REFUSED } from "../io";
+import { emitJson, emitLines, writeNotes } from "../output";
 import type { ExtractSection } from "../projections/extract";
-import { anySucceeded, askExtraction, type ExtractReport } from "../questions/extract";
-import { readTextFile, rejectExtraPositionals } from "../run-input";
+import {
+  anySucceeded,
+  askExtraction,
+  type ExtractionRun,
+  type ExtractReport,
+} from "../questions/extract";
+import { loadPipelineInput, readTextFile, rejectExtraPositionals, wouldRefuse } from "../run-input";
 
 /**
  * Roadmap 078's CLI half: "what would Renovate extract from this file?",
@@ -27,18 +32,21 @@ function depLine(dep: PackageDependency, fileDatasource: string | undefined): st
 }
 
 function sectionLines(section: ExtractSection, fileName: string): string[] {
+  const block = section.customManager;
+  const name =
+    block === undefined ? section.manager : `${section.manager} (customManagers[${block}])`;
   const notes = (section.notes ?? []).map((note) => `  note: ${note}`);
   if (!section.ok) {
-    return [`✗ ${section.message}`, ...notes];
+    return [`✗ ${block === undefined ? "" : `${name}: `}${section.message}`, ...notes];
   }
-  const { manager, deps, datasource, unreadKeys } = section.file;
+  const { deps, datasource, unreadKeys } = section.file;
   const registries = [
     ...(section.file.registryUrls ?? []),
     ...(section.file.additionalRegistryUrls ?? []),
   ];
   const superseded = section.supersededBy ? ` — superseded by ${section.supersededBy}` : "";
   return [
-    `${manager} — ${deps.length} dependenc${deps.length === 1 ? "y" : "ies"} in ${fileName}${superseded}`,
+    `${name} — ${deps.length} dependenc${deps.length === 1 ? "y" : "ies"} in ${fileName}${superseded}`,
     ...deps.map((dep) => depLine(dep, datasource)),
     ...(registries.length > 0 ? [`  registries of this file: ${registries.join(", ")}`] : []),
     ...(unreadKeys ? [`  note: top-level keys it does not read: ${unreadKeys.join(", ")}`] : []),
@@ -46,20 +54,51 @@ function sectionLines(section: ExtractSection, fileName: string): string[] {
   ];
 }
 
-/** The sections, one blank line BETWEEN them — a single failing section is
- *  then already the bare `✗ …` line, with no trailing blank and no second
- *  spelling of it at the call site. */
 function reportLines(report: ExtractReport): string[] {
-  return report.results.flatMap((outcome, index) => [
-    ...(index === 0 ? [] : [""]),
-    ...sectionLines(outcome, report.fileName),
-  ]);
+  return [
+    ...report.results.flatMap((outcome, index) => [
+      ...(index === 0 ? [] : [""]),
+      ...sectionLines(outcome, report.fileName),
+    ]),
+    "",
+    ...report.notes.map((note) => `note: ${note}`),
+  ];
+}
+
+/** The path from the current directory, the way Renovate spells one: it matches
+ *  paths relative to the repository root. By hand, because the bundle has no
+ *  `node:path`: the browser graph aliases it. */
+function repositoryPath(file: string): string {
+  const slashed = file.replaceAll("\\", "/");
+  const root = `${process.cwd().replaceAll("\\", "/")}/`;
+  return slashed.startsWith(root) ? slashed.slice(root.length) : slashed;
+}
+
+function isOutside(path: string): boolean {
+  return /^(?:\/|[a-z]:|(?:\.\/)*\.\.\/)/i.test(path);
+}
+
+async function loadRun(
+  args: ParsedArgs,
+  io: CliIo,
+  configFile: string | undefined,
+): Promise<ExtractionRun | undefined> {
+  if (configFile === undefined) {
+    return undefined;
+  }
+  const { input, notes } = await loadPipelineInput(args, io, configFile);
+  const result = await runPipeline(input);
+  writeNotes(io, notes);
+  if (!result.finalConfig) {
+    throw new CliError(`--config "${configFile}" could not be resolved: see \`rcd validate\``);
+  }
+  return { finalConfig: result.finalConfig, refused: wouldRefuse(result) };
 }
 
 export const extractCommand: Command = {
   name: "extract",
   summary: "which dependencies would Renovate extract from this file?",
-  usage: ["extract <file> [--manager <name>]"],
+  usage: ["extract <file> [--config <renovate.json>] [--manager <name>]"],
   details: [
     "Reads the file locally and runs Renovate's own extraction, the same code",
     "path the app's From-repository tab uses — not a guess at the shape of a",
@@ -72,10 +111,16 @@ export const extractCommand: Command = {
     "the only door for a pattern-less manager (argocd, kubernetes, tekton,",
     "pep723, …), and how to pick among several claimants.",
     "",
+    "--config runs the managers of that Renovate config instead: its",
+    "managerFilePatterns, enabledManagers, ignorePaths, includePaths and",
+    "customManagers decide, one section per claiming block, and `claims` in",
+    "--format json says why a manager does not run. Name the file relative to the",
+    "repository root and run from there: that is what the paths are matched to.",
+    "",
     "Only the curated manager set the browser engine ships runs here; a matched",
     "manager outside it reports an honest 'not supported' rather than a guess.",
   ],
-  options: ["manager", "format"],
+  options: ["config", "manager", "format"],
   async run(args, io) {
     const format = outputFormat(args);
     rejectExtraPositionals(args, "extract", 0);
@@ -85,13 +130,24 @@ export const extractCommand: Command = {
     }
     const content = await readTextFile(file, "file");
     const manager = stringOption(args, "manager");
-    const report = await askExtraction({ fileName: file, content, manager });
+    const run = await loadRun(args, io, stringOption(args, "config"));
+    const fileName = repositoryPath(file);
+    if (run && isOutside(fileName)) {
+      writeNotes(io, [
+        `${file} is outside the current directory, so ignorePaths and includePaths are matched ` +
+          "against the path as given, not against its path in the repository",
+      ]);
+    }
+    const report = await askExtraction({ fileName, content, manager, run });
     const ok = anySucceeded(report);
 
     if (format === "json") {
       emitJson(io, report);
     } else {
       emitLines(io, reportLines(report));
+    }
+    if (run?.refused) {
+      return EXIT_REFUSED;
     }
     return ok ? EXIT_OK : EXIT_ERROR;
   },

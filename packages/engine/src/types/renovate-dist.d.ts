@@ -316,6 +316,20 @@ declare module "renovate/dist/workers/repository/extract/file-match.js" {
     config: { manager: string; managerFilePatterns: string[] },
     allFiles: string[],
   ): string[];
+  export function getIncludedFiles(fileList: string[], includePaths?: string[]): string[];
+  export function filterIgnoredFiles(fileList: string[], ignorePaths?: string[]): string[];
+}
+
+declare module "renovate/dist/config/index.js" {
+  export function getManagerConfig(config: RenovateConfig, manager: string): RenovateConfig;
+}
+
+declare module "renovate/dist/config/modules-data.js" {
+  export function getManagerCategories(manager: string): string[] | undefined;
+}
+
+declare module "renovate/dist/modules/manager/custom/regex/utils.js" {
+  export function regexMatchAll(regex: RegExp, content: string): RegExpExecArray[];
 }
 
 declare module "renovate/dist/util/fs/index.js" {

@@ -56,6 +56,7 @@ $ rcd compare before.json after.json --dep '{"depName":"react"}'
 $ rcd group renovate.json --dep '{"depName":"react","updateType":"minor"}' --dep '{"depName":"react-dom","updateType":"minor"}'
 $ rcd docs minimumReleaseAge
 $ rcd extract package.json
+$ rcd extract build/versions.txt --config renovate.json
 $ echo '{"extends":["config:recommended"]}' | rcd run --stdin --format json --select status
 ```
 
@@ -110,7 +111,8 @@ The rest belong to one command each.
 |              | `--keys <a,b,…>`             | only these options of `--select final`                                  |
 |              | `--config-scope <which>`     | `full` (default) \| `package-rules`                                     |
 | `docs`       | `--search`                   | list options whose name matches                                         |
-| `extract`    | `--manager <name>`           | force this manager — the only door for a pattern-less manager           |
+| `extract`    | `--config <file>`            | run this Renovate config's own managers on the file                     |
+|              | `--manager <name>`           | force this manager — the only door for a pattern-less manager           |
 
 ### What `docs` answers
 
@@ -492,6 +494,25 @@ re-embed all of it on both sides. An append is now stated as what it appended
 One section per manager that claims the file name, each with the rows Renovate's
 own extractor returns: `depName`, `currentValue`, `datasource`, `depType`, ….
 
+With `--config`, that config picks the managers as Renovate would: its
+`enabledManagers`, `managerFilePatterns`, `ignorePaths`, `includePaths` and
+`customManagers`, with one section per claiming block. Run it from the repository
+root and name the file relative to it. In `--format json`:
+
+| field           | says                                                                    |
+| --------------- | ----------------------------------------------------------------------- |
+| `fileSelection` | whether the path options let the file through, and which entries match  |
+| `claims`        | the managers whose patterns match, every custom block, and why each one |
+|                 | that does not run is left out                                           |
+| `explanation`   | per section of a custom manager: how often each `matchStrings` entry    |
+|                 | matched, and why a match was discarded                                  |
+
+A row's `dep` is the object `simulate --dep` takes. Extraction is all this shows:
+neither the version lookup nor the write-back to the file is proven. Patterns are
+compiled with JavaScript's RegExp, where Renovate uses RE2, so a lookahead,
+lookbehind or backreference, which RE2 refuses, is reported in the notes. The other
+commands that read a config print that note on stderr.
+
 Renovate does not keep every section. `supersededBy` marks one whose rows it
 drops for this file: poetry wins over pep621, unless the repository has a
 `pdm.lock`, `uv.lock` or `pixi.lock`. A `package.json` carries a note about bun
@@ -535,7 +556,8 @@ over an input config Renovate would refuse — its verdict is the answer, and a
 `2` there read as "the comparison failed" (replay-04). The refusal is still
 reported on the output. And `extract` exits `1` when no manager section produced
 dependencies — a section that ran cleanly and simply found nothing counts —
-which is its verdict rather than anything failing to load.
+which is its verdict rather than anything failing to load. With `--config`, `2`
+still means that Renovate would refuse that config.
 
 ## Credentials
 
@@ -576,9 +598,10 @@ Both are Node's own variables. Answers are the same with or without the cache.
 `rcd mcp` speaks MCP over stdio — the same answers as the subcommands, better
 economics for a session. It takes no arguments and writes nothing but the
 protocol to stdout, so point any MCP-capable client at it as a stdio server.
-`extract` is `extract_deps` there: the one tool besides `get_option_docs` that
-takes no `runId` — a filename plus the file's contents in, the dependencies
-Renovate would extract out, shaped to feed straight into `simulate`.
+`extract` is `extract_deps` there: a file name plus the file's contents in, the
+dependencies Renovate would extract out, each with a `dep` object for `simulate`.
+Its `runId` is optional and stands for `--config`; `customManager` tries one
+block that is not in a config yet.
 It speaks the 2026-07-28 protocol and the legacy 2025-era `initialize`
 handshake, chosen per connection.
 

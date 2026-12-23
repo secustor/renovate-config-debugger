@@ -37,6 +37,7 @@ import {
   repoStageMessage,
 } from "../projections/messages";
 import { COMPARE_DETAIL, SIMULATE_DETAIL, simulationPayload } from "../projections/simulate";
+import { re2Note } from "../projections/extract";
 import { entryView, indexView } from "../projections/provenance";
 import { RULE_DIGEST_PLANS } from "../projections/rule-provenance";
 import { askCompare } from "../questions/compare";
@@ -58,7 +59,7 @@ import {
   treeStatsOf,
   viewOf,
 } from "../projections/tree";
-import { resolveRunAuth } from "../run-input";
+import { resolveRunAuth, wouldRefuse } from "../run-input";
 import { fitsBudget, textResult } from "./result";
 import { type HeldRun, RunStore } from "./run-store";
 import { installZodLocale } from "./zod-locale";
@@ -128,7 +129,7 @@ const HINTS = {
   optionDocs: "too many options matched — search for a longer substring.",
   extract:
     "this file's extraction is too large to return whole — pass `manager` so only one " +
-    "claimant's section is returned.",
+    "claimant's section is returned, or only the part of the file you are asking about.",
 } as const;
 
 const RUN_ID = z.string().describe("A runId returned by run_config.");
@@ -146,8 +147,8 @@ const INSTRUCTIONS =
   "rules that acted; simulate_group tallies SEVERAL updates into the groups they would form; " +
   "every answer states what its view withheld and the " +
   "parameter that returns it, so read `notes` before you conclude anything is absent. " +
-  "extract_deps needs no runId: filename plus contents in, the dependencies Renovate would " +
-  "extract out, simulate-ready. " +
+  "extract_deps shows what Renovate would extract from one file, by default patterns or, with a " +
+  "runId, by that config's managers. " +
   "Before you propose an edit, prove it: run_config the edited text and " +
   "compare_simulations the two runs against the same dependency. Everything here is read-only.";
 
@@ -427,6 +428,8 @@ function heldView(store: RunStore) {
 function runSummary(run: HeldRun, notes: string[], store: RunStore) {
   const { result, facts } = run;
   const payload = digestPayload(result, facts);
+  // Patterns this run accepted and Renovate would not: `accepted` cannot say so.
+  const dialect = re2Note(result.finalConfig ?? {});
   const stats = result.presetTree ? treeStatsOf(result).stats : null;
   return {
     runId: run.runId,
@@ -440,7 +443,7 @@ function runSummary(run: HeldRun, notes: string[], store: RunStore) {
     presetErrors: facts.presetErrors.map((event) => event.title),
     treeSummary: stats?.summary ?? null,
     held: heldView(store),
-    ...(notes.length > 0 ? { notes } : {}),
+    ...(notes.length + dialect.length > 0 ? { notes: [...notes, ...dialect] } : {}),
   };
 }
 
@@ -1208,25 +1211,30 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
     {
       title: "What would Renovate extract from this file?",
       description:
-        "Which dependencies Renovate would extract from ONE manifest file — no config and no " +
-        "runId involved: pass the filename and the file's contents, get the real " +
-        "depName/currentValue/datasource/depType rows, the same extraction code path the web " +
-        "app's From-repository tab runs, not a guess at the file's shape. The filename drives " +
-        "manager matching, and several managers can legitimately claim one name (pyproject.toml " +
-        "is pep621's, pixi's and poetry's) — with no `manager`, every extractable claimant runs " +
-        "and gets its own section in `results`. Renovate keeps fewer: a section with " +
-        "`supersededBy` is one whose rows it drops, so do not write a rule for that manager. Read " +
-        "each section's `notes`. `registryUrls` on the file are the registries it sets; a row that " +
-        'gets them from there has `registryUrlsFrom: "file"`. Credentials are removed from every ' +
-        "URL. `manager` forces one: the only door for a " +
-        "pattern-less manager (argocd, kubernetes, tekton, pep723, …), and how to pick among " +
-        "several claimants. Only the curated manager set the browser engine ships runs here; a " +
-        "matched manager outside it reports `unsupported-manager`, with notes on how to get the real names, and " +
-        "`matchedManagers` always lists every filename match, extractable or not. The rows are " +
-        "`simulate`-shaped: feed one to `simulate` (or several to `simulate_group`) as the " +
-        "`dep`s to ask what a run's rules would do with the updates this file implies.",
-      // No held run and no network — the answer depends only on the file's
-      // content and the pinned Renovate's managers.
+        "Which dependencies Renovate would extract from ONE file: pass its name and contents, get " +
+        "the real depName/currentValue/datasource/depType rows from Renovate's own extractors. " +
+        "Without a runId, Renovate's DEFAULT file patterns pick the managers, and every one that " +
+        "matches and can run here gets a section in `results`. With a `runId`, that run's config " +
+        "decides, as in Renovate: enabledManagers, managerFilePatterns, ignorePaths, includePaths " +
+        "and customManagers, one section per claiming block. Use it to prove an edit to any of " +
+        "those: `fileSelection` says which path entries matched, `claims` which managers claim " +
+        "the file by which pattern and why one does not run. `customManager` tries ONE block you " +
+        "are still writing, before it is in a config; its section's `explanation` says what each " +
+        "matchString did. " +
+        "Renovate can keep fewer rows than you see: a section with `supersededBy` is one whose " +
+        "rows it drops, so do not write a rule for that manager. Read each section's `notes`. " +
+        "npm also reads pnpm-workspace.yaml (depType `pnpm.catalog.<name>`, or " +
+        "`pnpm-workspace.overrides` with the literal key as depName) and .yarnrc.yml " +
+        "(`yarn.catalog.<name>`); `unreadKeys` are top-level keys it ignores. `registryUrls` on " +
+        "the file are the registries it sets; a row that gets them from there has " +
+        '`registryUrlsFrom: "file"`. Credentials are removed from every URL. `manager` forces ' +
+        "one: the only door for a pattern-less manager (argocd, kubernetes, tekton, pep723, …) " +
+        "without a config. Some managers (terraform, gradle, bun, …) cannot run here and answer " +
+        "`unsupported-manager`, with notes on how to get the real names. To ask what a run's " +
+        "rules do with a row, pass the row's `dep` object to `simulate` (or several to " +
+        "`simulate_group`), not the row itself: they reject the row's other fields. Extraction " +
+        "only: neither the version lookup nor the write-back to the file is shown.",
+      // No network: the answer depends on the arguments and, if named, the held run.
       annotations: {
         readOnlyHint: true,
         destructiveHint: false,
@@ -1237,7 +1245,7 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
         fileName: z
           .string()
           .describe(
-            "The manifest's filename as it would sit in a repo — it drives manager matching " +
+            "The file's path from the repository root — it drives manager matching " +
               "(package.json, pyproject.toml, Dockerfile, .github/workflows/ci.yaml, …).",
           ),
         content: z.string().describe("The file's contents, verbatim."),
@@ -1246,15 +1254,30 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
           .optional()
           .describe(
             "Force this manager instead of running every filename match — the only door for a " +
-              "pattern-less manager, and how to pick one of several claimants.",
+              "pattern-less manager, and how to pick one of several claimants. With a runId, " +
+              "`regex` or `jsonata` keeps only the config's blocks of that type.",
+          ),
+        runId: RUN_ID.optional().describe(
+          "A runId returned by run_config: run that config's managers instead of the defaults.",
+        ),
+        customManager: z
+          .record(z.string(), z.unknown())
+          .optional()
+          .describe(
+            "One `customManagers` block, as you would write it in the config (customType, " +
+              "managerFilePatterns, matchStrings, …). Only this block runs. With a runId, that " +
+              "config's ignorePaths, enabledManagers and registryAliases apply. Not with `manager`.",
           ),
       }),
     },
-    answer(async ({ fileName, content, manager }, ctx) => {
+    answer(async ({ fileName, content, manager, runId, customManager }, ctx) => {
+      const held = runId === undefined ? undefined : store.get(runId);
       const report = await askExtraction({
         fileName,
         content,
         manager,
+        customManager,
+        run: held && { finalConfig: finalConfigOf(held), refused: wouldRefuse(held.result) },
         signal: ctx.mcpReq.signal,
       });
       return { renovateVersion, ...report };

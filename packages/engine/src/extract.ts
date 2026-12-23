@@ -17,6 +17,11 @@
  * block over one file with the block itself as the extractor's config.
  */
 import { errorMessage } from "./errors";
+import {
+  type CustomExtractionReport,
+  explainCustomExtraction,
+  extractErrorText,
+} from "./extract-explain";
 import { extractNpmFile, FileSkippedError, type NpmFileContent } from "./extract-npm";
 import { isNullOrUndefined, isPlainObject, isString, ownValue } from "./is";
 import { enqueueEngineTask } from "./pipeline";
@@ -32,7 +37,7 @@ import {
   writeLocalFile,
 } from "./renovate-adapter";
 import { resetLocalFiles } from "./shims/fs";
-import { withCollectorSuppressed } from "./trace/collector";
+import { setCurrentCollector, TraceCollector, withCollectorSuppressed } from "./trace/collector";
 
 export interface ExtractFile {
   /** repo-relative path, e.g. `packages/app/package.json` */
@@ -49,6 +54,9 @@ export interface ExtractRequest extends ExtractFile {
   supportFiles?: ExtractFile[];
   /** Manager override; defaults to the first extractable match for fileName. */
   manager?: string;
+  /** What the extractor reads its options from (`registryAliases`, `npmrc`, …):
+   *  see `managerExtractConfig`. Defaults to Renovate's defaults. */
+  config?: Record<string, unknown>;
 }
 
 export type ExtractedDependency = PackageDependency & {
@@ -79,7 +87,12 @@ export interface ExtractedPackageFile {
   unreadKeys?: string[];
 }
 
-export type ExtractOutcome =
+export type ExtractOutcome = ExtractResult & {
+  /** Custom managers only, on request. */
+  explanation?: CustomExtractionReport;
+};
+
+type ExtractResult =
   | { ok: true; file: ExtractedPackageFile }
   | {
       ok: false;
@@ -480,7 +493,7 @@ async function runExtract(request: ExtractRequest): Promise<ExtractOutcome> {
       const result: NpmFileContent | null = await extract(
         request.content,
         request.fileName,
-        EXTRACT_CONFIG,
+        request.config ?? EXTRACT_CONFIG,
       );
       if (!result || !Array.isArray(result.deps) || result.deps.length === 0) {
         const unreadKeys = result?.unreadKeys ?? [];
@@ -512,6 +525,8 @@ export interface ExtractCustomRequest extends ExtractFile {
   /** The `customManagers[]` block to run: it IS the extractor's config —
    *  matchStrings, fileFormat and the `*Template` fields are read off it. */
   block: CustomManagerInput;
+  /** Also report what each matchString did. Costs a second pass over the file. */
+  explain?: boolean;
 }
 
 /**
@@ -528,6 +543,24 @@ export function extractCustomDeps(
 }
 
 async function runCustomExtract(request: ExtractCustomRequest): Promise<ExtractOutcome> {
+  if (!request.explain) {
+    return runCustomBlock(request);
+  }
+  // The engine queue runs one task at a time, so no pipeline run can lose its collector.
+  const collector = new TraceCollector(undefined, undefined, true);
+  setCurrentCollector(collector);
+  let outcome: ExtractOutcome;
+  try {
+    outcome = await runCustomBlock(request);
+  } finally {
+    setCurrentCollector(null);
+  }
+  const { block, content } = request;
+  const explanation = explainCustomExtraction(block, content, collector.events);
+  return withoutCredentials({ ...outcome, explanation });
+}
+
+async function runCustomBlock(request: ExtractCustomRequest): Promise<ExtractOutcome> {
   const type = customManagerType(request.block);
   if (type === null) {
     const raw = request.block.customType;
@@ -563,7 +596,7 @@ async function runCustomExtract(request: ExtractCustomRequest): Promise<ExtractO
       ok: false,
       reason: "extract-error",
       matchedManagers: [manager],
-      message: withoutUrlCredentials(errorMessage(err)),
+      message: withoutUrlCredentials(extractErrorText(err)),
     };
   }
 }

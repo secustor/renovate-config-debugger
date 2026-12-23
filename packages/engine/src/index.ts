@@ -18,6 +18,21 @@ export {
   matchManagersForFile,
   SUPERSEDES_MANAGERS,
 } from "./extract";
+export type { CustomExtractionReport, MatchStringReport } from "./extract-explain";
+export {
+  type ExtractionPlan,
+  type FileSelection,
+  type ManagerClaim,
+  managerExtractConfig,
+  type NotRunReason,
+  planExtraction,
+  planManager,
+} from "./extract-plan";
+export {
+  findRe2Incompatibilities,
+  type Re2Incompatibility,
+  re2UnsupportedSyntax,
+} from "./regex-dialect";
 export type { CustomManagerType, PackageDependency } from "./renovate-adapter";
 export { globalOnlyOptionNames, removeGlobalConfig } from "./config-scope";
 export {
@@ -55,7 +70,7 @@ export {
   setPresetAuth,
 } from "./auth";
 export { deriveUpdateType, renovateVersion } from "./version";
-export { mergeChildConfig } from "./renovate-adapter";
+export { getManagerCategories, mergeChildConfig } from "./renovate-adapter";
 export {
   getOptionIndex,
   type OptionDoc,
