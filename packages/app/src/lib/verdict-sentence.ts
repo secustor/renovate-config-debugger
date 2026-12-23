@@ -114,6 +114,11 @@ export function buildVerdictSegments(
     .map(([type]) => type);
   if (c.automerge === true) {
     positives.push("automerge");
+  } else if (updateType !== undefined && scopedAutomerge.includes(updateType)) {
+    // Renovate evaluates the rules again after it merges the block.
+    negatives.push(
+      `automerge (your \`${updateType}\` block enables it, but a matching rule turns it off again)`,
+    );
   } else if (scopedAutomerge.length > 0) {
     const sources = scopedAutomerge.map((type) => automergeScopeSource(sim, type, ruleAttribution));
     // Only cite a source when every scoped type traces to the SAME preset —

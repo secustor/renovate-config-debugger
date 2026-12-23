@@ -167,7 +167,7 @@ export const simulateCommand = defineRunCommand<SimulateFlags>({
             `  ${mergedLine(m)}` +
             (step.kind === "flatten"
               ? `  (${step.updateType} block)`
-              : `  (rule #${step.ruleIndex ?? 0})`),
+              : `  (rule #${step.ruleIndex ?? 0}${step.pass === 2 ? ", second pass" : ""})`),
         ),
       );
       const hiddenNote = hiddenRulesNote(view);

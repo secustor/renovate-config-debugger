@@ -174,6 +174,13 @@ declare module "renovate/dist/util/package-rules/index.js" {
   ): Promise<RenovateConfig>;
 }
 
+declare module "renovate/dist/workers/repository/updates/flatten.js" {
+  export function flattenUpdates(
+    config: RenovateConfig,
+    packageFiles: Record<string, Record<string, unknown>[]>,
+  ): Promise<RenovateConfig[]>;
+}
+
 declare module "renovate/dist/modules/versioning/index.js" {
   /**
    * The subset of Renovate's VersioningApi the simulator's updateType

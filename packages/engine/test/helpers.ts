@@ -1,10 +1,11 @@
 /**
  * Shared helpers for the engine test suite — used by the suites in this
  * directory AND by the colocated `src/**\/*.test.ts` ones, which is why it is
- * still here rather than beside a source module: `oracleFlatten` deep-imports
+ * still here rather than beside a source module: `oracleUpdate` deep-imports
  * `renovate/dist`, and the lint fence confines that to two files under `src/`.
  */
 import { mergeChildConfig } from "renovate/dist/config/utils.js";
+import { applyPackageRules } from "renovate/dist/util/package-rules/index.js";
 import type { DependencyDescriptor, ExtractOutcome } from "../src/index";
 import { UPDATE_TYPE_KEYS } from "../src/index";
 
@@ -59,35 +60,55 @@ export const npmDep: DependencyDescriptor = {
   versioning: "semver",
 };
 
-/** The `PackageRuleInputConfig` the way the simulator builds it, for the
- *  oracle — upstream's `applyPackageRules` takes one flat bag. */
+/** The input of the first `applyPackageRules`, the way upstream's
+ *  `flattenUpdates` builds it: one flat bag, `is<UpdateType>` set, `force` on top. */
 export function oracleInput(
   config: Record<string, unknown>,
   dep: DependencyDescriptor,
 ): Record<string, unknown> {
-  return { ...config, ...dep, depName: dep.depName ?? dep.packageName };
+  const { updateType } = dep;
+  return {
+    ...config,
+    ...dep,
+    depName: dep.depName ?? dep.packageName,
+    ...(updateType ? { [`is${updateType[0]?.toUpperCase()}${updateType.slice(1)}`]: true } : {}),
+    ...(config.force as Record<string, unknown> | undefined),
+  };
 }
 
-/**
- * The oracle for the 012 update-type flattening step: exactly upstream's two
- * lines in `flattenUpdates` after `applyPackageRules` — merge
- * `config[updateType]` up, then delete every update-type block.
- *
- * `UPDATE_TYPE_KEYS` comes from the engine on purpose: the engine exports it so
- * consumers stop restating the list, and an oracle that restated it could agree
- * with a wrong simulator. `mergeChildConfig` is deep-imported so the oracle uses
- * Renovate's own merge — resolved untouched in the golden project and through
- * the shim plugin in the shimmed one, exactly as each suite needs.
- */
-export function oracleFlatten(raw: Record<string, unknown>): Record<string, unknown> {
-  const updateType = typeof raw.updateType === "string" ? raw.updateType : undefined;
-  const block = updateType !== undefined ? raw[updateType] : undefined;
-  const out =
-    block && typeof block === "object"
-      ? (mergeChildConfig(raw, block as Record<string, unknown>) as Record<string, unknown>)
-      : { ...raw };
+/** Merges `config[updateType]` up with Renovate's own merge. */
+function oracleMergeBlock(raw: Record<string, unknown>): Record<string, unknown> {
+  const { updateType } = raw;
+  const block = typeof updateType === "string" ? raw[updateType] : undefined;
+  return mergeChildConfig(raw, block as Record<string, unknown>) as Record<string, unknown>;
+}
+
+/** `UPDATE_TYPE_KEYS` comes from the engine so the list is not restated here;
+ *  `flattenUpdates` itself is the reference in `flatten-updates.node.test.ts`. */
+function oracleDropBlocks(raw: Record<string, unknown>): Record<string, unknown> {
+  const out = { ...raw };
   for (const key of UPDATE_TYPE_KEYS) {
     delete out[key];
   }
   return out;
+}
+
+/**
+ * What Renovate's `flattenUpdates` computes for one update, from its own
+ * `applyPackageRules` and `mergeChildConfig`: rules, block, rules — and block,
+ * rules, block, rules for lock file maintenance. This is the oracle for
+ * `rawFinalConfig`. Resolved untouched in the golden project and through the
+ * shim plugin in the shimmed one.
+ */
+export async function oracleUpdate(
+  config: Record<string, unknown>,
+  dep: DependencyDescriptor,
+): Promise<Record<string, unknown>> {
+  const input = oracleInput(config, dep);
+  if (dep.updateType === "lockFileMaintenance") {
+    const first = await applyPackageRules({ ...oracleMergeBlock(input) });
+    return oracleDropBlocks(await applyPackageRules(oracleMergeBlock(first)));
+  }
+  const first = await applyPackageRules(input);
+  return applyPackageRules(oracleDropBlocks(oracleMergeBlock(first)));
 }

@@ -23,6 +23,7 @@ export {
   type DependencyDescriptor,
   type FlattenResult,
   type MergedKey,
+  keysSetAfterBlock,
   type MergeStep,
   type RuleEvaluation,
   simulatePackageRules,

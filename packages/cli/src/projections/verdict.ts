@@ -7,10 +7,11 @@ import {
   consumedAuthoredBlocks,
   verdictText,
 } from "@renovate-config-debugger/app/headless";
-import type {
-  FlattenResult,
-  RuleAttribution,
-  SimulationResult,
+import {
+  type FlattenResult,
+  keysSetAfterBlock,
+  type RuleAttribution,
+  type SimulationResult,
 } from "@renovate-config-debugger/engine";
 import { layerLabel } from "./provenance";
 
@@ -97,7 +98,13 @@ function flattenedNote(sim: SimulationResult, applied: AppliedBlock | null): str
     );
   }
   const keys = applied.changed.map((key) => `\`${key}\``).join(", ");
-  return `the \`${updateType}\` block merged up and set: ${keys}`;
+  const again = keysSetAfterBlock(sim.flattened, sim.mergeSteps);
+  const tail =
+    again.length > 0
+      ? `. Matching rules then set ${again.map((key) => `\`${key}\``).join(", ")} again: Renovate ` +
+        "evaluates the rules a second time after this merge"
+      : "";
+  return `the \`${updateType}\` block merged up and set: ${keys}${tail}`;
 }
 
 /** `sim.flattened`, additively — every existing field stays where it was, so a

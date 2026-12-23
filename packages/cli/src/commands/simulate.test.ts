@@ -500,6 +500,22 @@ describe("simulate answers in one sentence", () => {
     expect(payload.flattened.note).toBe("the `minor` block merged up and set: `automerge`");
   });
 
+  test("a rule that wins over the block in the second pass is reported as winning", async () => {
+    const run = await runCli([
+      "simulate",
+      fixture("automerge-block-overruled.json"),
+      "--format",
+      "json",
+      "--dep",
+      '{"depName":"react","currentValue":"17.0.0","newValue":"17.1.0"}',
+    ]);
+    const payload = run.json() as VerdictJson;
+    expect(payload.verdict.text).toBe(
+      "This minor update WOULD NOT automerge (your `minor` block enables it, but a matching rule turns it off again).",
+    );
+    expect(payload.flattened.note).toContain("Matching rules then set `automerge` again");
+  });
+
   /** The disambiguation: `merged` is empty for a major update, and used to be
    *  the whole story. The block exists — it is Renovate's own — and the
    *  authored `minor` block is the one that was dropped without applying. */
