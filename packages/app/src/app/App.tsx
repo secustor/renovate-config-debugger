@@ -66,6 +66,12 @@ import { AppBanners } from "@/app/AppBanners";
 import { ResultsPane } from "@/app/ResultsPane";
 import { preloadRunChunks } from "@/app/preload-run-chunks";
 import type { RepoConnectOffer } from "@/types/repo";
+import type { LayerFileId } from "@/lib/config-files";
+import { formatConfigText } from "@/lib/format-config";
+import { withoutSecrets } from "@/lib/share-secrets";
+import { flushSync } from "react-dom";
+import { useLoadAccess } from "./use-load-access";
+import { useConfigFiles } from "./use-config-files";
 
 /** What a caller may ask of a run. Every request reaches the queue except one
  *  refused before it starts, by layers that would not parse — see `onRun`. */
@@ -135,12 +141,7 @@ export function App() {
   // against `content` to tell the reader that what they are looking at no
   // longer describes what is in the editor — see `resultsStale` below.
   const [lastRunContent, setLastRunContent] = useState<string | null>(null);
-  // Roadmap 076: and the same fact about the two 008 merge layers, which are
-  // now edited INSIDE the results pane (their pipeline stage cards). Before the
-  // move an edited layer was three disclosures away from the results and out of
-  // the stale banner's scope by construction; now a reader can retype the
-  // global config with the merge diff on screen beside it, so the banner has to
-  // cover them or it is lying in the one place it is most visible.
+  // Roadmap 076: and the same fact about the two 008 merge layers.
   const [lastRunLayerKey, setLastRunLayerKey] = useState<string | null>(null);
   // Roadmap 033: the four per-host PATs (state, validated storage reads and
   // change handlers) as one table-driven hook — the inputs and the invalid-
@@ -354,21 +355,9 @@ export function App() {
     jumpToTab("pipeline");
   }, [jumpToTab, setSelectedStage]);
 
-  /**
-   * Roadmap 076 (design turn 18d): the Advanced zone's cross-link to the two
-   * self-hosted layers, which are edited on their own pipeline stage cards now.
-   * Lands on the FIRST of the two (global) — the rail's `inherit` node is one
-   * click along from there, and a link that landed between them would have to
-   * pick one anyway.
-   */
-  const onShowPipelineLayers = useCallback(() => {
-    setSelectedStage("global");
-    jumpToTab("pipeline");
-  }, [jumpToTab, setSelectedStage]);
-
   /** Roadmap 045/076: where a probe that just filled (or failed to fill) the
-   *  inherited layer points. It used to unfold two disclosures; the layer's
-   *  editor is the `inherit` stage card now, so the reveal is the selection.
+   *  inherited layer points. It used to unfold two disclosures; the
+   *  `inherit` stage card reports on the probe, so the reveal is the selection.
    *  Deliberately does NOT switch tabs: a repo load ends in a run, and that
    *  run's own landing (`executeRun`) is what decides where the reader is put.
    *
@@ -443,18 +432,6 @@ export function App() {
   // has painted. Both halves live in the hook; `result` is the trigger.
   const preservedScroll = usePreservedScroll(resultsColRef, result);
 
-  // A validation message's REPO-config `packageRules[repoIndex]` → the editor
-  // line. Reads `packageRuleOffsets`, which is rescanned on every edit — so
-  // the memoized panels get the stable wrapper below (032, latest-ref idiom)
-  // and a click always jumps against offsets from the CURRENT text, never a
-  // closure over stale one.
-  const focusEditorRepoIndex = useStableCallback((repoIndex: number) => {
-    const offset = packageRuleOffsets?.[repoIndex];
-    if (offset !== undefined) {
-      configEditorRef.current?.highlightOffset(offset);
-    }
-  });
-
   useEffect(() => {
     // Roadmap 028: a new run invalidates the previous run's async counts —
     // the effective key stats and the Overview's behavior count (083), both
@@ -520,6 +497,15 @@ export function App() {
     repoInput,
     revealInheritedStage,
   });
+  const loadAccess = useLoadAccess({
+    platform,
+    endpoint,
+    reference: repoInput,
+    guarded: untrustedGuard !== null,
+    signedIn,
+    hostTokens,
+    customHostRules,
+  });
   // Roadmap 048: the load-from-repo cluster — the disclosure and its focus
   // hand-back, the branch/tag field, the in-flight flag, the auth hint, and the
   // load itself. Everything the load acts on is either declared above or (for
@@ -548,6 +534,7 @@ export function App() {
     // real `inheritConfig` run resolves it.
     resolveInheritedConfig: async (args) =>
       inheritAuto ? await probeInheritedConfig(args) : inheritedParse.config,
+    access: loadAccess,
     onRepoLoaded: repoProvenance.recordLoad,
   });
   // Roadmap 078: the loaded repo's extracted dependencies — discovered on
@@ -641,15 +628,63 @@ export function App() {
     query: repoInput,
     onPick: setRepoInput,
   });
-  // Roadmap 032/076: the inherited layer's editor lives INSIDE the memoized
-  // results pane now, so its change handler has to be identity-stable or the
-  // `panels` memo reconciles all seven panels on every keystroke. The hook
-  // redeclares `applyInheritedText` every render (it closes over the probe
-  // metadata that any hand edit clears), hence the latest-ref idiom.
-  // `setGlobalText` is a plain setter and is already stable.
+  // Identity-stable because the config files below are memoized on it; the hook
+  // redeclares `applyInheritedText` every render.
   const onInheritedTextChange = useStableCallback((text: string) => {
     applyInheritedText(text);
   });
+  // Roadmap 097: the editor's documents — the repo config and the two layers.
+  const layerTexts = useMemo(
+    () => ({
+      global: { text: globalText, setText: setGlobalText },
+      inherit: { text: inheritedText, setText: onInheritedTextChange },
+    }),
+    [globalText, setGlobalText, inheritedText, onInheritedTextChange],
+  );
+  const files = useConfigFiles(editorKey, layerTexts);
+  const layerErrors = { global: globalParse.error, inherit: inheritedParse.error };
+  const activeLayer =
+    files.active === "repo"
+      ? null
+      : {
+          id: files.active,
+          value: layerTexts[files.active].text,
+          onChange: layerTexts[files.active].setText,
+          error: layerErrors[files.active],
+        };
+  /** From outside the config column: show the layer and put the caret in it,
+   *  a frame later because its editor may only be mounting now. */
+  const onOpenLayer = useStableCallback((id: LayerFileId) => {
+    files.open(id);
+    requestAnimationFrame(() => configEditorRef.current?.focus());
+  });
+  // A validation message's REPO-config `packageRules[repoIndex]` → the editor
+  // line. Reads `packageRuleOffsets`, which is rescanned on every edit — so
+  // the memoized panels get the stable wrapper below (032, latest-ref idiom)
+  // and a click always jumps against offsets from the CURRENT text, never a
+  // closure over stale one.
+  const focusEditorRepoIndex = useStableCallback((repoIndex: number) => {
+    const offset = packageRuleOffsets?.[repoIndex];
+    if (offset !== undefined) {
+      // The offset is the repo config's, whose editor may be behind a layer's.
+      flushSync(() => files.open("repo"));
+      configEditorRef.current?.highlightOffset(offset);
+    }
+  });
+
+  function onFormat() {
+    if (activeLayer === null) {
+      configDoc.formatConfig();
+      return;
+    }
+    const formatted = formatConfigText(activeLayer.value, true);
+    if ("problem" in formatted) {
+      setNotice(formatted.problem);
+    } else {
+      setNotice(null);
+      activeLayer.onChange(formatted.formatted);
+    }
+  }
   // Roadmap 076: the layer pair the CURRENT inputs would run with, against the
   // pair the displayed result was computed from (`lastRunLayerKey`).
   const currentLayerKey = useMemo(
@@ -678,14 +713,16 @@ export function App() {
   function blockedByLayerErrors(): boolean {
     if (globalParse.error) {
       applyFatal(
-        `The global config is not valid JSON (${globalParse.error}). Fix it on the Pipeline tab's Global config stage, or clear it to run.`,
+        `The global config is not valid JSON (${globalParse.error}). Fix it in the editor's Global config tab, or remove it to run.`,
       );
+      files.open("global");
       return true;
     }
     if (inheritedParse.error) {
       applyFatal(
-        `The inherited config is not valid JSON (${inheritedParse.error}). Fix it on the Pipeline tab's Inherited config stage, or clear it to run.`,
+        `The inherited config is not valid JSON (${inheritedParse.error}). Fix it in the editor's Inherited config tab, or remove it to run.`,
       );
+      files.open("inherit");
       return true;
     }
     if (endpoint && !isValidEndpoint(endpoint)) {
@@ -1224,8 +1261,8 @@ export function App() {
       platform,
       endpoint,
       renovate,
-      globalConfig: globalParse.config,
-      inheritedConfig: inheritedParse.config,
+      globalConfig: globalParse.config && withoutSecrets(globalParse.config).config,
+      inheritedConfig: inheritedParse.config && withoutSecrets(inheritedParse.config).config,
       platformOverride: platformOverride && hasGlobalContext,
       view,
       sim,
@@ -1387,7 +1424,7 @@ export function App() {
       onSignOut={onSignOut}
       hostTokens={hostTokens}
       customHostRules={customHostRules}
-      onShowPipelineLayers={onShowPipelineLayers}
+      onOpenGlobalConfig={() => onOpenLayer("global")}
       suppressTokens={untrustedGuard !== null}
     />
   );
@@ -1472,6 +1509,7 @@ export function App() {
             logSource={logView === null ? null : repoDepsSourceLabel(logView)}
             repo={repoInput}
             onRepoChange={setRepoInput}
+            access={loadAccess.view}
             inheritAuto={inheritAuto}
             onInheritAutoChange={onInheritAutoFieldChange}
             inheritRepo={inheritFields.repo}
@@ -1483,7 +1521,9 @@ export function App() {
             onFileNameChange={(value) => configDoc.setFileName(value as ConfigFileName)}
             canRevert={configDoc.canRevert}
             onRevert={configDoc.revert}
-            onFormat={configDoc.formatConfig}
+            onFormat={onFormat}
+            files={files}
+            layer={activeLayer}
             onSignIn={onSignIn}
             untrustedHost={untrustedGuard ? untrustedGuard.host : null}
             onTrustUntrustedHost={onTrustUntrustedHost}
@@ -1511,15 +1551,12 @@ export function App() {
               focusResultsRef={focusResultsRef}
               // Roadmap 076: the editor's text OR either merge layer — both are
               // inputs to the run, and both are editable while the result is on
-              // screen (the layers on their own pipeline stage cards). This is
+              // screen. This is
               // the keystroke-scoped cluster the run-view context refuses (086).
               resultsStale={content !== lastRunContent || currentLayerKey !== lastRunLayerKey}
-              globalText={globalText}
-              onGlobalTextChange={setGlobalText}
-              inheritedText={inheritedText}
-              onInheritedTextChange={onInheritedTextChange}
-              globalParse={globalParse}
-              inheritedParse={inheritedParse}
+              hasGlobalConfig={globalText.trim() !== ""}
+              hasInheritedConfig={inheritedText.trim() !== ""}
+              onOpenLayer={onOpenLayer}
               inheritState={inheritState}
             />
           ) : null}

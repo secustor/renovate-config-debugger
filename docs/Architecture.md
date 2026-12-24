@@ -15,15 +15,16 @@ A pnpm workspace with four packages.
 (`renovate/dist/config/**`, plus `renovate/dist/modules/manager/**` for
 extraction) and records the pipeline trace: parse, migrate, massage, validate,
 resolve presets, merge, the packageRules simulator, and the extract phase that
-runs Renovate's own managers over a manifest (roadmap 087/090). Three modules —
-and only three — hold that deep-import surface: `src/renovate-adapter.ts` for
-engine code, `src/shims/renovate-internals.ts` for the shims (which
+runs Renovate's own managers over a manifest (roadmap 087/090). Four modules —
+and only four — hold that deep-import surface: `src/renovate-adapter.ts` for
+engine code, `src/renovate-options.ts` for the option table (which the editor
+schema imports on its own), `src/shims/renovate-internals.ts` for the shims (which
 cannot go through the adapter without closing an import cycle, since the adapter
 re-exports the very `config/presets/index.js` whose children the shims replace),
 and `src/node-managers.ts` for the managers only the CLI runs. Those need Node
 builtins or are too large for the browser, so the app must not import that file
 (`test/node-managers-stay-out.node.test.ts`); the CLI hands them to `extractDeps`.
-All three are the places to look when a Renovate release moves a file.
+All four are the places to look when a Renovate release moves a file.
 
 **`packages/app`** is the React 19 SPA that renders the trace. `src/features/`
 holds the feature slices (dependencies, editor, effective-config, overview,

@@ -1,7 +1,7 @@
 import type { RefObject } from "react";
 import { CopyButton } from "@/components/CopyButton";
-import { openPickerOnEnter } from "@/lib/select-picker";
 import { RunButton } from "./RunButton";
+import { FileTabs, type FileTabsProps } from "./FileTabs";
 
 /**
  * Roadmap 040 — the config column's action row: file name (and its copy), the
@@ -32,8 +32,10 @@ import { RunButton } from "./RunButton";
  */
 
 interface Props {
-  fileName: string;
-  onFileNameChange: (value: string) => void;
+  /** The editor's documents. Copy and Format act on the one on screen. */
+  tabs: FileTabsProps;
+  /** What the document on screen is called. */
+  documentName: string;
   /** Roadmap 075: the repo-load overlay's trigger — the button focus comes back
    *  to when the overlay closes (`use-repo-load.ts`). */
   repoFormOpen: boolean;
@@ -73,8 +75,8 @@ interface Props {
 }
 
 export function ConfigToolbar({
-  fileName,
-  onFileNameChange,
+  tabs,
+  documentName,
   repoFormOpen,
   repoToggleRef,
   onToggleRepoForm,
@@ -94,24 +96,11 @@ export function ConfigToolbar({
 }: Props) {
   return (
     <div className="toolbar">
-      {/* Roadmap 039: `.ctl` gives form controls the same metrics as
-          `.btn-*`, so this row is ONE height end to end. 075: it is also the
-          card's file-name label now — the title bar it replaced said the same
-          name in text beside it. */}
-      <select
-        className="ctl"
-        aria-label="Config file name"
-        value={fileName}
-        onChange={(e) => onFileNameChange(e.target.value)}
-        onKeyDown={openPickerOnEnter}
-      >
-        <option value="renovate.json">renovate.json</option>
-        <option value="renovate.json5">renovate.json5</option>
-      </select>
+      <FileTabs {...tabs} />
       {/* Roadmap 077 (Proposal F): the document's copy, beside its name — the
           text as it stands in the editor, edits and all. Icon-only: the name
           it copies is already printed next to it. */}
-      <CopyButton iconOnly getText={getConfigText} label={`Copy ${fileName}`} />
+      <CopyButton iconOnly getText={getConfigText} label={`Copy ${documentName}`} />
       <span className="toolbar-spacer" />
       {/* Security 2026-07-25: the standing reminder. Small, but right
           where the risk materializes — the Run button — and it never
@@ -121,7 +110,7 @@ export function ConfigToolbar({
       {untrustedHost !== null ? (
         <span
           className="pill pill-warn untrusted-endpoint-chip"
-          title="A shared link chose this host. Runs leave your sign-in and tokens behind until you allow it."
+          title="You have not used your tokens with this host yet. Runs leave your sign-in and tokens behind until you allow it."
         >
           runs against {untrustedHost} without tokens
           <button type="button" className="untrusted-endpoint-allow" onClick={onTrustUntrustedHost}>
