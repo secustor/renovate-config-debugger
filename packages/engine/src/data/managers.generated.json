@@ -123,5 +123,64 @@
     "vendir",
     "woodpecker",
     "xcodegen"
-  ]
+  ],
+  "updateDependency": [
+    "ant",
+    "bun",
+    "copier",
+    "deno",
+    "git-submodules",
+    "gomod",
+    "gradle",
+    "hermit",
+    "homebrew",
+    "maven",
+    "npm"
+  ],
+  "bumpPackageVersion": [
+    "cargo",
+    "helmv3",
+    "julia",
+    "maven",
+    "npm",
+    "nuget",
+    "ocb",
+    "pep621",
+    "poetry",
+    "sbt"
+  ],
+  "updateLockedDependency": [
+    "bundler",
+    "cargo",
+    "composer",
+    "gemspec",
+    "mise",
+    "npm",
+    "paket",
+    "pep621",
+    "poetry",
+    "terraform"
+  ],
+  "unlistedRegistryAliases": [
+    "azure-pipelines",
+    "bazel-module",
+    "circleci",
+    "fleet",
+    "flux",
+    "github-actions",
+    "helm-values",
+    "quadlet",
+    "sveltos"
+  ],
+  "supersedes": {
+    "bun": [
+      "npm"
+    ],
+    "deno": [
+      "npm"
+    ],
+    "poetry": [
+      "pep621"
+    ]
+  }
 }

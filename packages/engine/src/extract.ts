@@ -16,6 +16,7 @@
  * matches their `managerFilePatterns` too, and `extractCustomDeps` runs one
  * block over one file with the block itself as the extractor's config.
  */
+import { supersedes } from "./data/managers.generated.json";
 import { errorMessage } from "./errors";
 import {
   type CustomExtractionReport,
@@ -131,11 +132,10 @@ type ExtractResult =
 export const EXTRACTABLE_MANAGERS: readonly string[] = Object.keys(managerExtractors);
 
 /** Upstream's `supersedesManagers` among the extractable managers: when the key
- *  extracts a file, the listed managers' results for it are dropped. Pinned to
- *  upstream by a golden drift test. */
-export const SUPERSEDES_MANAGERS: Readonly<Record<string, readonly string[]>> = {
-  poetry: ["pep621"],
-};
+ *  extracts a file, the listed managers' results for it are dropped. */
+export const SUPERSEDES_MANAGERS: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
+  Object.entries(supersedes).filter(([name]) => EXTRACTABLE_MANAGERS.includes(name)),
+);
 
 /**
  * One `customManagers[]` block, as it arrives from a RESOLVED config: data,

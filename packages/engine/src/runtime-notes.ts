@@ -1,34 +1,10 @@
 /**
  * Hand-written runtime facts about options that the one-line upstream metadata lacks.
- * Each entry cites the pinned `renovate/dist` source; `runtime-notes.test.ts` pins the lists.
+ * Each entry cites the pinned `renovate/dist` source; the lists in them are generated.
  */
 
-import { BUMP_VERSION_MANAGERS } from "./manager-capabilities";
-
-/** Managers that read `registryAliases` without being in its `supportedManagers`. */
-export const UNLISTED_REGISTRY_ALIASES_MANAGERS = [
-  "azure-pipelines",
-  "bazel-module",
-  "circleci",
-  "fleet",
-  "flux",
-  "github-actions",
-  "helm-values",
-  "quadlet",
-  "sveltos",
-] as const;
-
-/** Datasources that put `constraints` on releases, so `strict` can filter them. */
-export const CONSTRAINTS_DATASOURCES = [
-  "crate",
-  "dart",
-  "go",
-  "jenkins-plugins",
-  "npm",
-  "packagist",
-  "pypi",
-  "rubygems",
-] as const;
+import { releaseConstraints } from "./data/datasources.generated.json";
+import { bumpPackageVersion, unlistedRegistryAliases } from "./data/managers.generated.json";
 
 export const RUNTIME_NOTES: Readonly<Record<string, string>> = {
   // workers/repository/updates/generate.js (pending filter, highest value), update/branch/index.js
@@ -38,7 +14,7 @@ export const RUNTIME_NOTES: Readonly<Record<string, string>> = {
     "does not exist yet.",
   // modules/manager/*/index.js (`bumpPackageVersion`)
   bumpVersion:
-    `Implemented for ${BUMP_VERSION_MANAGERS.join(", ")}; supportedManagers is incomplete. ` +
+    `Implemented for ${bumpPackageVersion.join(", ")}; supportedManagers is incomplete. ` +
     "Otherwise use bumpVersions.",
   // workers/repository/update/branch/index.js
   bumpVersions:
@@ -47,7 +23,7 @@ export const RUNTIME_NOTES: Readonly<Record<string, string>> = {
   // modules/manager/maven/extract.js, modules/manager/*
   registryAliases:
     "For maven only image references; see urlReplacements. Also read by " +
-    `${UNLISTED_REGISTRY_ALIASES_MANAGERS.join(", ")}, which the metadata omits.`,
+    `${unlistedRegistryAliases.join(", ")}, which the metadata omits.`,
   // util/url-replacements.js, util/http/url-replacements.js, util/http/http.js
   urlReplacements:
     "Sends registry requests to a mirror or proxy. Maven datasource GET/HEAD requests only; " +
@@ -64,6 +40,6 @@ export const RUNTIME_NOTES: Readonly<Record<string, string>> = {
   // modules/datasource/common.js, modules/datasource/*
   constraintsFiltering:
     "`strict` filters only releases whose datasource returns constraints: " +
-    `${CONSTRAINTS_DATASOURCES.join(", ")} (go through a GOPROXY). For others, such as nuget, ` +
+    `${releaseConstraints.join(", ")} (go through a GOPROXY). For others, such as nuget, ` +
     "maven and docker, it does nothing; use allowedVersions.",
 };

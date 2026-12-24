@@ -15,6 +15,7 @@
  * probe per candidate — hence a 404 reads as null rather than
  * `PRESET_DEP_NOT_FOUND`.
  */
+import { config as configFileNames } from "../data/repository-files.generated.json";
 import { isString } from "../is";
 import { jsonDocument } from "../json";
 import type { HostPlatform } from "./presets/host-transport";
@@ -62,29 +63,9 @@ export class RepoConfigNotFoundError extends Error {
   }
 }
 
-/**
- * Mirrors `configFileNames` in renovate/dist/config/app-strings.js after
- * brace-expansion (`renovate.json{,c,5}` → .json/.jsonc/.json5), in order.
- * detectConfigFile walks this list and the first existing file wins. Hardcoded
- * because upstream exports `getConfigFileNames()`, not the raw `configFileNames`
- * array; `test/repo-config-drift.node.test.ts` fails when the two diverge.
- */
-export const CONFIG_FILE_NAMES = [
-  "renovate.json",
-  "renovate.jsonc",
-  "renovate.json5",
-  ".github/renovate.json",
-  ".github/renovate.jsonc",
-  ".github/renovate.json5",
-  ".gitlab/renovate.json",
-  ".gitlab/renovate.jsonc",
-  ".gitlab/renovate.json5",
-  ".renovaterc",
-  ".renovaterc.json",
-  ".renovaterc.jsonc",
-  ".renovaterc.json5",
-  "package.json",
-];
+/** The places upstream's `detectConfigFile` looks in, in order; the first existing file wins.
+ *  Without the ones it adds for a platform other than GitHub and GitLab. */
+export const CONFIG_FILE_NAMES: readonly string[] = configFileNames;
 
 function locate(req: { platform: string; repo: string; endpoint?: string }): {
   module: RepoPlatformModule;

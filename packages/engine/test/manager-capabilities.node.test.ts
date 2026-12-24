@@ -1,23 +1,12 @@
-/** Fails when a Renovate update adds or removes a manager function that the
- *  hand-kept tables name. */
+/** The range strategies of the managers, which `renovate-adapter.ts` imports one by one. */
 import { allManagersList, get, getRangeStrategy } from "renovate/dist/modules/manager/index.js";
 import { describe, expect, it } from "vitest";
-import {
-  BUMP_VERSION_MANAGERS,
-  UPDATE_DEPENDENCY_MANAGERS,
-  UPDATE_LOCKED_DEPENDENCY_MANAGERS,
-} from "../src/manager-capabilities";
 import { managerRangeStrategies } from "../src/renovate-adapter";
 import { effectiveRangeStrategy } from "../src/simulate-effects";
 
-it.each([
-  ["updateDependency", UPDATE_DEPENDENCY_MANAGERS],
-  ["bumpPackageVersion", BUMP_VERSION_MANAGERS],
-  ["updateLockedDependency", UPDATE_LOCKED_DEPENDENCY_MANAGERS],
-  ["getRangeStrategy", Object.keys(managerRangeStrategies)],
-])("%s: the table names the managers that implement it", (name, table) => {
-  const implementing = allManagersList.filter((manager) => get(manager, name));
-  expect([...table].toSorted()).toEqual(implementing.toSorted());
+it("managerRangeStrategies names the managers that implement getRangeStrategy", () => {
+  const implementing = allManagersList.filter((manager) => get(manager, "getRangeStrategy"));
+  expect(Object.keys(managerRangeStrategies).toSorted()).toEqual(implementing.toSorted());
 });
 
 describe("effectiveRangeStrategy (oracle parity)", () => {

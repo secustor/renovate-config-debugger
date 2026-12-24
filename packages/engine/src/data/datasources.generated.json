@@ -175,5 +175,60 @@
     "unity3d": "unity3d",
     "unity3d-packages": "unity3d-packages",
     "unpkg": "semver-coerced"
-  }
+  },
+  "releaseConstraints": [
+    "crate",
+    "dart",
+    "go",
+    "jenkins-plugins",
+    "npm",
+    "packagist",
+    "pypi",
+    "rubygems"
+  ],
+  "osvEcosystems": {
+    "clojure": "Maven",
+    "crate": "crates.io",
+    "go": "Go",
+    "golang-version": "Go",
+    "gradle-version": "Maven",
+    "hackage": "Hackage",
+    "hex": "Hex",
+    "maven": "Maven",
+    "npm": "npm",
+    "nuget": "NuGet",
+    "packagist": "Packagist",
+    "pypi": "PyPI",
+    "rubygems": "RubyGems"
+  },
+  "githubAlertDatasources": [
+    [
+      "github-tags"
+    ],
+    [
+      "packagist"
+    ],
+    [
+      "go"
+    ],
+    [
+      "maven",
+      "clojure"
+    ],
+    [
+      "npm"
+    ],
+    [
+      "nuget"
+    ],
+    [
+      "pypi"
+    ],
+    [
+      "rubygems"
+    ],
+    [
+      "crate"
+    ]
+  ]
 }

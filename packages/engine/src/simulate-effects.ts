@@ -1,6 +1,9 @@
 import { isString } from "./is";
 import { jsonEqual } from "./json";
-import { BUMP_VERSION_MANAGERS, UPDATE_LOCKED_DEPENDENCY_MANAGERS } from "./manager-capabilities";
+import {
+  bumpPackageVersion as bumpVersionManagers,
+  updateLockedDependency as updateLockedDependencyManagers,
+} from "./data/managers.generated.json";
 import { getDefaultConfig, getOptions, managerRangeStrategies } from "./renovate-adapter";
 import type { DependencyDescriptor, MergeStep } from "./simulate-package-rules";
 
@@ -67,7 +70,7 @@ export function managerStrategy(
   }
   const ask = managerRangeStrategies[manager];
   if (!ask) {
-    const automatic = UPDATE_LOCKED_DEPENDENCY_MANAGERS.includes(manager)
+    const automatic = updateLockedDependencyManagers.includes(manager)
       ? "update-lockfile"
       : "replace";
     return { configured, effective: lockfileOnly(configured === "auto" ? automatic : configured) };
@@ -135,7 +138,7 @@ export function effectNotes(
     if (
       bumpVersion &&
       !jsonEqual(bumpVersion, defaults.bumpVersion) &&
-      !BUMP_VERSION_MANAGERS.includes(manager)
+      !bumpVersionManagers.includes(manager)
     ) {
       notes.push(`\`bumpVersion\` has no effect for ${manager}; use \`bumpVersions\``);
     }
