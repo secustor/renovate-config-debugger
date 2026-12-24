@@ -34,12 +34,9 @@ function renderMigrate(migrate: StageStatus) {
       finalMigrated={undefined}
       migrationStepIndex={0}
       onMigrationStepChange={vi.fn()}
-      globalText=""
-      onGlobalTextChange={vi.fn()}
-      inheritedText=""
-      onInheritedTextChange={vi.fn()}
-      globalParse={{}}
-      inheritedParse={{}}
+      hasGlobalConfig={false}
+      hasInheritedConfig={false}
+      onOpenLayer={vi.fn()}
       inheritState={null}
     />,
   );
