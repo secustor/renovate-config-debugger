@@ -20,7 +20,9 @@ export async function probe(
   });
   if (res.status >= 500) {
     throw new ExternalHostError(
-      new Error(`${platform} failed to answer (HTTP ${res.status})`),
+      Object.assign(new Error(`${platform} failed to answer (HTTP ${res.status})`), {
+        statusCode: res.status,
+      }),
       platform,
     );
   }

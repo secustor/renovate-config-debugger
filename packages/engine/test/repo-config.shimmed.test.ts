@@ -171,7 +171,7 @@ describe("fetchRepoConfig — errors", () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response("", { status: 504 }));
     vi.stubGlobal("fetch", fetchMock);
     await expect(fetchRepoConfig({ platform: "gitea", repo: "org/repo" })).rejects.toMatchObject({
-      err: { message: expect.stringMatching(/HTTP 504/) },
+      err: { message: expect.stringMatching(/HTTP 504/), statusCode: 504 },
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
