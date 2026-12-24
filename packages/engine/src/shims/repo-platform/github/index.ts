@@ -16,6 +16,11 @@ export const github: ListingRepoPlatform = {
     return res.ok ? res.text() : null;
   },
 
+  async canRead({ repo, endpoint }, ref, signal) {
+    const res = await probe("github", githubContentUrl(endpoint, repo, "", ref), endpoint, signal);
+    return res.ok;
+  },
+
   /** One `git/trees?recursive=1` request; GitHub flags a tree it truncated itself. */
   async listFiles({ repo, endpoint }, ref, signal) {
     const url = githubTreeUrl(endpoint, repo, ref || "HEAD");

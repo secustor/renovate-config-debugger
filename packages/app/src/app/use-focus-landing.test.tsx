@@ -65,14 +65,6 @@ describe("useFocusLanding", () => {
     expect(landsAfterTypingIn(content, content)).toBe(false);
   });
 
-  it("abandons it when a 008 layer box was typed into — same run, same staleness", () => {
-    // `globalConfig` / `inheritedConfig` are part of the run App assembles
-    // (`lib/run-inputs.ts`), so an edit there dates the results exactly as an
-    // edit to the config document does.
-    const layer = fieldIn(document.body, "textarea", "layer-editor");
-    expect(landsAfterTypingIn(layer, layer)).toBe(false);
-  });
-
   it("keeps it when the typing was not the config the run describes", () => {
     // 2026-08-11 review: the simulator's `packageName`, the repo-load form's
     // repo box, a host field — none of them is text any run read, and cancelling

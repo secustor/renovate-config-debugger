@@ -163,23 +163,33 @@ export async function openMigrateStage(page: Page): Promise<void> {
   await expect(page.locator("#panel-pipeline .card-title").first()).toContainText("Stage: Migrate");
 }
 
+const LAYER_NAMES = { global: "Global config", inherit: "Inherited config" } as const;
+
 /**
- * Roadmap 076 (design turn 18d): the two 008 merge layers are EDITED on the
- * pipeline stage cards that report on them, so reaching either editor is "open
- * Pipeline, select that stage" — and, as a consequence, a layer cannot be
- * touched at all until a run exists. Every spec that pastes a global or
- * inherited config goes through here, so "where the layers live" is spelled
- * once (exactly as `openMigrateStage` spells the rewrite stepper's home).
- *
- * Returns the stage card's layer textarea, since every caller's next line fills
- * it or asserts on its value.
+ * Roadmap 097: a self-hosted layer is a document of the config editor. Shows
+ * it, adding its tab when it has none, and returns its editable content.
  */
+export async function openLayerFile(page: Page, layer: "global" | "inherit"): Promise<Locator> {
+  const name = LAYER_NAMES[layer];
+  const tab = page.locator(".file-tabs").getByRole("button", { name, exact: true });
+  if ((await tab.count()) > 0) {
+    await tab.click();
+  } else {
+    await page.getByRole("combobox", { name: "Add a bot config" }).selectOption(layer);
+  }
+  const editor = page.locator(".layer-file .cm-content");
+  await expect(editor).toBeVisible();
+  return editor;
+}
+
+/** The pipeline stage that reports on a layer (008): what the last inherited
+ *  probe did, and the way to the layer's document. */
 export async function openLayerStage(page: Page, stage: "global" | "inherit"): Promise<Locator> {
   await openTab(page, "pipeline");
   await page.locator(`.stage-rail-btn[data-stage="${stage}"]`).click();
-  const editor = page.locator("#panel-pipeline textarea.layer-editor");
-  await expect(editor).toBeVisible();
-  return editor;
+  const note = page.locator("#panel-pipeline .stage-layer-note");
+  await expect(note).toBeVisible();
+  return note;
 }
 
 /** The repo-load form, opened from the editor card's title bar. */
