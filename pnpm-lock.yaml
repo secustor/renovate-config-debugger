@@ -346,8 +346,8 @@ importers:
         specifier: 2.0.3
         version: 2.0.3
       renovate:
-        specifier: 45.44.5
-        version: 45.44.5(supports-color@10.2.2)(typanion@3.14.0)
+        specifier: 45.45.3
+        version: 45.45.3(supports-color@10.2.2)(typanion@3.14.0)
     devDependencies:
       typescript:
         specifier: 7.1.2
@@ -614,8 +614,8 @@ packages:
     resolution: {integrity: sha512-ooWCrlZP11i8GImSjTHYHLkvFDP48nS4+204nGb1RiX/WXYHmJA2III9/e2DWVabCESdW7hBAEzHRqUn9OUVvQ==}
     engines: {node: '>=0.1.90'}
 
-  '@containerbase/base@15.1.52':
-    resolution: {integrity: sha512-FWUNFFFxbd3NkDf+jYsXEaffo18rnlGNXg9VSU4m3Ru/vZafruDWzwkFdFvryz+gOdLyX2Zc78F+AQNQN4oPaw==}
+  '@containerbase/base@15.1.53':
+    resolution: {integrity: sha512-6lfPzZT621BLtueYs/c1LR3JBv5qEBc3AHIY36CTFZBIa8P0Y4Z8SEGnbwsyVg3XcC7iz2Rpgtm8E6Y7t1GsXg==}
     engines: {node: '>=24.10.0'}
     peerDependencies:
       zod: ^4.0.0
@@ -1954,8 +1954,8 @@ packages:
       '@opentelemetry/api':
         optional: true
 
-  '@renovatebot/base-image@14.16.13':
-    resolution: {integrity: sha512-u+wuVg4vSaq/sBrV+y3/bGZadLBk2CUbl5Y8XSxapF8g2WR/bJg6pq6vBL0eRXxsNSstBfdslfE+iz7VNOpgTQ==}
+  '@renovatebot/base-image@14.16.16':
+    resolution: {integrity: sha512-86sUarV/kykZWan0jR5SBqZSxx+rsbNMHvLc8bGIGj9Wo14DsYFWhVbuK+bVIxokdtu0QI3xjmNz4cQ1f9ZtBQ==}
     engines: {node: '>=24.10.0'}
     peerDependencies:
       zod: ^4.0.0
@@ -3608,8 +3608,8 @@ packages:
     resolution: {integrity: sha512-DG+DAAkRtno+oDr/GBsliAkhN9+zczOPM5qXk3efDZY3qvyRnZU+NwQlb/IOY6cSnxxTR9z3aHCcShJyjb0hJA==}
     engines: {node: '>=22'}
 
-  got@16.3.1:
-    resolution: {integrity: sha512-H3SyD3m+Fi6JFZumyYcoFsHBwQe0XJCjehROEK58rG9RYsKDjdAafvCuLJUCN8UkmeRSlGbm+ggO5s6pcMs75Q==}
+  got@16.3.2:
+    resolution: {integrity: sha512-EdhBdIVjgAKgNuzwlztWXtyPyqaRfN8SUioBJiODIZfBLzJRhFXEvP35Jl9Zk6R3iUxq9N+Y6mWEpRW0Jpd8RA==}
     engines: {node: '>=22'}
 
   graceful-fs@4.2.10:
@@ -4569,8 +4569,8 @@ packages:
     engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
     hasBin: true
 
-  node-html-parser@9.0.21:
-    resolution: {integrity: sha512-HGMYwG8mb3+mbib2YfiaT3FK2ODqvMpEtWj8X5LqsFZkOPKfSitcgS7+txVALR4lGu8LMtU1jWUP++kTOoGalw==}
+  node-html-parser@9.0.22:
+    resolution: {integrity: sha512-R7HD3fEyVwkK7bTGYVEZSJF6XhTOvshPDSenuDVv7wDqXlnGxddVsyT3KkWFneKuTX0n2jnru3Hq01xEDbEPXA==}
 
   nopt@10.0.1:
     resolution: {integrity: sha512-df3sBr/6ax9hSGuC3CspvLlbnX8cP5L5nZwXF8cGN8l0zSWR6BvzmQ6jPUKjvo6+/xdpkNvEcucBNUdBeeV13g==}
@@ -4996,8 +4996,8 @@ packages:
     resolution: {integrity: sha512-BcO2AITrmcLMT9E6ePMePF2b8zIO3bDQrwcojnCZFncJ0V5cdITS09TOST7mj1wm/lCCMPmwkYUX3kY5zdLifA==}
     engines: {node: ^10 || ^12 || >=14}
 
-  prettier@3.10.2:
-    resolution: {integrity: sha512-VQGIFOC0JNYLvfT57+Tre9wvgpc1Njx0JcnTDwRD6IFQGPTfPMghvi2A7gSwa/I0emKTK4KpBIN4mWYHyCDNDQ==}
+  prettier@3.10.3:
+    resolution: {integrity: sha512-BTnIlluKDaNehpeqxmLdnGWzqQymkp9A7bk0oPcKBeXaTGreVa0Kc/Wmu/T1baKNCbxvDPBVCaRP4ZGCfL16QA==}
     engines: {node: '>=14'}
     hasBin: true
 
@@ -5151,8 +5151,8 @@ packages:
   remark@15.0.1:
     resolution: {integrity: sha512-Eht5w30ruCXgFmxVUSlNWQ9iiimq07URKeFS3hNc8cUWy1llX4KDWfyEDZRycMc+znsN9Ux5/tJ/BFdgdOwA3A==}
 
-  renovate@45.44.5:
-    resolution: {integrity: sha512-pg8S6YrEwtieS8DqWvgpm4kvOdfTgk/jztgrWobD7kvvbC7PlCJaND34rd3P7EKw/e8IFcERlQKARTLk+HBFpA==}
+  renovate@45.45.3:
+    resolution: {integrity: sha512-6JTeiqaGHlsGe/btibUEDdpRd/+MFNZUixkStFZaZUl0Wf9JUCWUPpQV2Rs++raf9CiGK+JaCxcqgRPrQrUp6w==}
     engines: {node: ^24.22.3 || ^26.13.1, pnpm: ^11.0.0}
     hasBin: true
 
@@ -6540,7 +6540,7 @@ snapshots:
   '@colors/colors@1.5.0':
     optional: true
 
-  '@containerbase/base@15.1.52(zod@4.6.7)':
+  '@containerbase/base@15.1.53(zod@4.6.7)':
     dependencies:
       semver: 7.8.6
     optionalDependencies:
@@ -7517,9 +7517,9 @@ snapshots:
     optionalDependencies:
       '@opentelemetry/api': 1.10.0
 
-  '@renovatebot/base-image@14.16.13(zod@4.6.7)':
+  '@renovatebot/base-image@14.16.16(zod@4.6.7)':
     dependencies:
-      '@containerbase/base': 15.1.52(zod@4.6.7)
+      '@containerbase/base': 15.1.53(zod@4.6.7)
     optionalDependencies:
       zod: 4.6.7
 
@@ -7539,7 +7539,7 @@ snapshots:
 
   '@renovatebot/osv-offline-db@4.5.13(supports-color@10.2.2)(zod@4.6.7)':
     dependencies:
-      '@containerbase/base': 15.1.52(zod@4.6.7)
+      '@containerbase/base': 15.1.53(zod@4.6.7)
       debug: 4.4.3(supports-color@10.2.2)
     transitivePeerDependencies:
       - supports-color
@@ -9339,7 +9339,7 @@ snapshots:
       type-fest: 5.10.0
       uint8array-extras: 1.6.0
 
-  got@16.3.1:
+  got@16.3.2:
     dependencies:
       '@sindresorhus/is': 8.1.0
       byte-counter: 0.1.0
@@ -10479,7 +10479,7 @@ snapshots:
       which: 7.0.0
     optional: true
 
-  node-html-parser@9.0.21:
+  node-html-parser@9.0.22:
     dependencies:
       css-select: 7.0.0
       entities: 8.1.0
@@ -10849,7 +10849,7 @@ snapshots:
       picocolors: 1.1.1
       source-map-js: 1.3.0
 
-  prettier@3.10.2: {}
+  prettier@3.10.3: {}
 
   pretty-format@27.5.1:
     dependencies:
@@ -11067,7 +11067,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  renovate@45.44.5(supports-color@10.2.2)(typanion@3.14.0):
+  renovate@45.45.3(supports-color@10.2.2)(typanion@3.14.0):
     dependencies:
       '@aws-sdk/client-codecommit': 3.1176.0
       '@aws-sdk/client-ec2': 3.1176.0
@@ -11100,7 +11100,7 @@ snapshots:
       '@pnpm/parse-overrides': 1001.0.4
       '@qnighy/marshal': 0.1.3
       '@redis/client': 6.4.0(@opentelemetry/api@1.10.0)
-      '@renovatebot/base-image': 14.16.13(zod@4.6.7)
+      '@renovatebot/base-image': 14.16.16(zod@4.6.7)
       '@renovatebot/detect-tools': 5.0.0
       '@renovatebot/good-enough-parser': 4.0.3
       '@renovatebot/osv-offline': 4.5.13(supports-color@10.2.2)(zod@4.6.7)
@@ -11142,7 +11142,7 @@ snapshots:
       glob: 14.0.9
       global-agent: 3.0.0
       google-auth-library: 11.4.0(supports-color@10.2.2)
-      got: 16.3.1
+      got: 16.3.2
       graph-data-structure: 4.5.0
       handlebars: 4.7.10
       ignore: 7.0.17
@@ -11160,13 +11160,13 @@ snapshots:
       moo: 0.5.3
       ms: 2.1.3
       neotraverse: 1.0.2
-      node-html-parser: 9.0.21
+      node-html-parser: 9.0.22
       p-all: 5.0.1
       p-map: 7.1.2
       p-queue: 10.0.0
       p-throttle: 8.1.1
       parse-link-header: 2.0.0
-      prettier: 3.10.2
+      prettier: 3.10.3
       protobufjs: 8.8.1
       punycode: 2.3.1
       remark: 15.0.1(supports-color@10.2.2)
