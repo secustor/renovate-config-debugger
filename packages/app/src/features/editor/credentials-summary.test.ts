@@ -8,6 +8,14 @@ const NONE = [
   { id: "forgejo" as const, host: "codeberg.org", value: "" },
 ];
 
+function customRules(count: number) {
+  return Array.from({ length: count }, (_, i) => ({
+    host: `registry${i}.example`,
+    hostType: "npm",
+    token: "t",
+  }));
+}
+
 function withToken(id: "github" | "gitlab" | "gitea" | "forgejo", value: string) {
   return NONE.map((token) => (token.id === id ? { ...token, value } : token));
 }
@@ -20,7 +28,7 @@ describe("credentialsLine (roadmap 076/077, Proposal F)", () => {
         signedIn: false,
         platform: "github",
         endpoint: "https://api.github.com",
-        customHostCount: 0,
+        customHostRules: [],
         suppressTokens: false,
       }),
     ).toBe("github.com anonymous");
@@ -33,7 +41,7 @@ describe("credentialsLine (roadmap 076/077, Proposal F)", () => {
         signedIn: false,
         platform: "github",
         endpoint: "",
-        customHostCount: 0,
+        customHostRules: [],
         suppressTokens: false,
       }),
     ).toBe("github.com anonymous");
@@ -46,10 +54,26 @@ describe("credentialsLine (roadmap 076/077, Proposal F)", () => {
         signedIn: false,
         platform: "github",
         endpoint: "https://ghe.example/api/v3",
-        customHostCount: 0,
+        customHostRules: [],
         suppressTokens: false,
       }),
     ).toBe("ghe.example anonymous");
+  });
+
+  it("counts a rule for the platform's own server as its credential", () => {
+    expect(
+      credentialsLine({
+        tokens: NONE,
+        signedIn: false,
+        platform: "gitlab",
+        endpoint: "https://gitlab.corp.example/api/v4",
+        customHostRules: [
+          { host: "gitlab.corp.example", hostType: "gitlab", token: "t" },
+          ...customRules(1),
+        ],
+        suppressTokens: false,
+      }),
+    ).toBe("gitlab.corp.example ✓ · +1");
   });
 
   it("marks github.com authenticated on a sign-in", () => {
@@ -59,7 +83,7 @@ describe("credentialsLine (roadmap 076/077, Proposal F)", () => {
         signedIn: true,
         platform: "github",
         endpoint: "https://api.github.com",
-        customHostCount: 0,
+        customHostRules: [],
         suppressTokens: false,
       }),
     ).toBe("github.com ✓");
@@ -72,7 +96,7 @@ describe("credentialsLine (roadmap 076/077, Proposal F)", () => {
         signedIn: true,
         platform: "github",
         endpoint: "https://api.github.com",
-        customHostCount: 0,
+        customHostRules: [],
         suppressTokens: false,
       }),
     ).toBe("github.com ✓");
@@ -88,7 +112,7 @@ describe("credentialsLine (roadmap 076/077, Proposal F)", () => {
         signedIn: false,
         platform: "github",
         endpoint: "https://api.github.com",
-        customHostCount: 0,
+        customHostRules: [],
         suppressTokens: false,
       }),
     ).toBe("github.com anonymous · +2");
@@ -101,7 +125,7 @@ describe("credentialsLine (roadmap 076/077, Proposal F)", () => {
         signedIn: true,
         platform: "gitlab",
         endpoint: "",
-        customHostCount: 0,
+        customHostRules: [],
         suppressTokens: false,
       }),
     ).toBe("gitlab.com ✓ · +1");
@@ -122,7 +146,7 @@ describe("credentialsLine (roadmap 076/077, Proposal F)", () => {
         signedIn: false,
         platform: "github",
         endpoint: "https://api.github.com",
-        customHostCount: 0,
+        customHostRules: [],
         suppressTokens: false,
       }),
     ).toBe("github.com anonymous");
@@ -137,7 +161,7 @@ describe("credentialsLine (roadmap 076/077, Proposal F)", () => {
         signedIn: true,
         platform: "github",
         endpoint: "https://ghe.example/api/v3",
-        customHostCount: 0,
+        customHostRules: [],
         suppressTokens: true,
       }),
     ).toBe("ghe.example anonymous");
@@ -153,7 +177,7 @@ describe("credentialsLine (roadmap 076/077, Proposal F)", () => {
         signedIn: true,
         platform: "github",
         endpoint: "https://ghe.example/api/v3",
-        customHostCount: 1,
+        customHostRules: customRules(1),
         suppressTokens: true,
       }),
     ).toBe("ghe.example anonymous · +3");
@@ -166,7 +190,7 @@ describe("credentialsLine (roadmap 076/077, Proposal F)", () => {
         signedIn: false,
         platform: "github",
         endpoint: "https://api.github.com",
-        customHostCount: 1,
+        customHostRules: customRules(1),
         suppressTokens: false,
       }),
     ).toBe("github.com anonymous · +1");

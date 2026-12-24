@@ -362,7 +362,7 @@
       }
     },
     {
-      // …and the four places that ARE allowed to reach into renovate/dist.
+      // …and the five places that ARE allowed to reach into renovate/dist.
       // The shims cannot use the adapter (it re-exports config/presets/index.js,
       // whose per-host children the preset shims replace — that is an import
       // cycle), so they get their own ledger; naming the ONE file here, rather
@@ -370,6 +370,7 @@
       "files": [
         "packages/engine/src/renovate-adapter.ts",
         "packages/engine/src/node-managers.ts",
+        "packages/engine/src/renovate-options.ts",
         "packages/engine/src/shims/renovate-internals.ts",
         "packages/engine/src/types/**"
       ],
