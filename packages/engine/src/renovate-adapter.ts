@@ -1,10 +1,11 @@
 /**
- * One of the TWO modules that deep-import renovate/dist; the other is
- * ./shims/renovate-internals.ts, which exists because a shim routing through
+ * One of the THREE modules that deep-import renovate/dist. ./renovate-options.ts
+ * holds the option table, which the editor schema needs on its own;
+ * ./shims/renovate-internals.ts exists because a shim routing through
  * this file would close an import cycle (this module re-exports
  * config/presets/index.js, whose per-host children the preset shims replace).
  *
- * Renovate has no public API — when a release moves a file, those two are the
+ * Renovate has no public API — when a release moves a file, those three are the
  * only places to fix. Lint enforces the boundary (.oxlintrc.json).
  */
 export { parseFileConfig } from "renovate/dist/config/parse.js";
@@ -34,9 +35,7 @@ export { getManagerNames } from "renovate/dist/config/modules-data.js";
 export { getConfig as getDefaultConfig } from "renovate/dist/config/defaults.js";
 export { GlobalConfig } from "renovate/dist/config/global.js";
 export { InheritConfig } from "renovate/dist/config/inherit.js";
-export { getOptions } from "renovate/dist/config/options/index.js";
-// `parents` alone is partial since upstream added `scopes`; this is the set its validator enforces.
-export { getAllowedParents } from "renovate/dist/config/options/scopes.js";
+export { getAllowedParents, getOptions } from "./renovate-options";
 // The simulator (006) needs the matcher registry only: `applyPackageRules`'s
 // merge tail is replicated in simulate-package-rules.ts, which needs a record of
 // every single merge. The golden/shimmed tests use the original as the oracle.

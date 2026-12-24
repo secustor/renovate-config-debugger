@@ -417,7 +417,7 @@ export interface RunPlatformContext {
  * one. Kept in sync by construction: any divergence here would make the app
  * warn about a different host than the run actually contacts.
  */
-function resolveEffectivePlatformContext(payload: RunPlatformContext): {
+export function resolveEffectivePlatformContext(payload: RunPlatformContext): {
   platform: string;
   endpoint: string;
   globalEndpoint: string | undefined;
