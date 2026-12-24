@@ -1,7 +1,7 @@
 import { isPlainObject } from "@renovate-config-debugger/engine/is";
 
-/** Renovate's own `redactedFields` (lib/util/sanitize.ts), plus the option that
- *  is a map of nothing but secrets. */
+/** Renovate's own `redactedFields` (lib/util/sanitize.ts), plus the options it
+ *  does not redact by name whose values can hold a credential. */
 const SECRET_KEYS: ReadonlySet<string> = new Set([
   "authorization",
   "token",
@@ -17,6 +17,13 @@ const SECRET_KEYS: ReadonlySet<string> = new Set([
   "httpsPrivateKey",
   "httpsCertificateAuthority",
   "secrets",
+  "gitPrivateKeyPassphrase",
+  "env",
+  "processEnv",
+  "customEnvVariables",
+  "dockerCliOptions",
+  "headers",
+  "redisUrl",
 ]);
 
 function strip(value: unknown, removed: Set<string>): unknown {

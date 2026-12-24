@@ -1,3 +1,5 @@
+import { useRef } from "react";
+import { flushSync } from "react-dom";
 import {
   type ConfigFileId,
   LAYER_FILE_IDS,
@@ -44,6 +46,7 @@ function RepoTab({
   return (
     <select
       className="ctl"
+      data-active-file
       aria-label="Config file name"
       value={fileName}
       onChange={(e) => onFileNameChange(e.target.value)}
@@ -67,6 +70,7 @@ function LayerTab({
       <button
         type="button"
         className="file-tab"
+        data-active-file={active === id ? true : undefined}
         aria-pressed={active === id}
         onClick={() => onOpen(id)}
       >
@@ -124,18 +128,30 @@ export function FileTabs({
   onOpen,
   onClose,
 }: FileTabsProps) {
+  const rootRef = useRef<HTMLSpanElement>(null);
+  /** Applies `change`; if it took the focused control away, the tab on screen
+   *  gets the focus, so a keyboard user keeps their place. */
+  function keepFocus(change: () => void) {
+    flushSync(change);
+    const root = rootRef.current;
+    if (root !== null && !root.contains(document.activeElement)) {
+      root.querySelector<HTMLElement>("[data-active-file]")?.focus();
+    }
+  }
+  const openFile = (id: ConfigFileId) => keepFocus(() => onOpen(id));
+  const closeFile = (id: LayerFileId) => keepFocus(() => onClose(id));
   return (
-    <span className="file-tabs">
+    <span className="file-tabs" ref={rootRef}>
       <RepoTab
         fileName={fileName}
         onFileNameChange={onFileNameChange}
         active={active}
-        onOpen={onOpen}
+        onOpen={openFile}
       />
       {openLayers.map((id) => (
-        <LayerTab key={id} id={id} active={active} onOpen={onOpen} onClose={onClose} />
+        <LayerTab key={id} id={id} active={active} onOpen={openFile} onClose={closeFile} />
       ))}
-      <AddLayer openLayers={openLayers} onOpen={onOpen} />
+      <AddLayer openLayers={openLayers} onOpen={openFile} />
     </span>
   );
 }

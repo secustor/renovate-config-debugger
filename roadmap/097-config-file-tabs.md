@@ -31,8 +31,9 @@ entries in the file-name select.
 ## Credentials
 
 A bot's config is where its credentials live, and share links carry both layers.
-`lib/share-secrets.ts` drops Renovate's own `redactedFields` and `secrets` from
-them at any depth. The same encoding carries the session across the GitHub
+`lib/share-secrets.ts` drops Renovate's own `redactedFields` from them at any depth,
+and every option whose values can hold a credential, such as `secrets`, `env` and
+host rule `headers`. The same encoding carries the session across the GitHub
 sign-in, so a token typed into a layer has to be entered again after it.
 
 ## Limits

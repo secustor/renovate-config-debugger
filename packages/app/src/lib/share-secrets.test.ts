@@ -19,6 +19,19 @@ describe("withoutSecrets", () => {
     expect(removed.toSorted()).toEqual(["password", "secrets", "token"]);
   });
 
+  test("drops the options whose values can hold a credential", () => {
+    const { config } = withoutSecrets({
+      gitPrivateKeyPassphrase: "p",
+      env: { TOKEN: "t" },
+      processEnv: { AWS_SECRET_ACCESS_KEY: "k" },
+      customEnvVariables: { TOKEN: "t" },
+      dockerCliOptions: "--env TOKEN=t",
+      redisUrl: "redis://:p@cache.example",
+      hostRules: [{ matchHost: "a.example", headers: { Authorization: "t" } }],
+    });
+    expect(config).toEqual({ hostRules: [{ matchHost: "a.example" }] });
+  });
+
   test("leaves a config without credentials as it is", () => {
     const config = { extends: ["config:recommended"], packageRules: [{ automerge: true }] };
     expect(withoutSecrets(config)).toEqual({ config, removed: [] });

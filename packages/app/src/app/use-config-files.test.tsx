@@ -50,6 +50,18 @@ describe("useConfigFiles", () => {
     expect(result.current.layers.global.text).toBe('{"platform":"gitlab"}');
   });
 
+  test("showing a layer just written keeps that text over a closed one", () => {
+    const { result } = mount();
+    act(() => result.current.layers.global.setText('{"old":true}'));
+    act(() => result.current.files.close("global"));
+    act(() => {
+      result.current.layers.global.setText('{"new":true}');
+      result.current.files.show("global");
+    });
+    expect(result.current.layers.global.text).toBe('{"new":true}');
+    expect(result.current.files.active).toBe("global");
+  });
+
   test("loading a repo config puts it on screen", () => {
     const { result, rerender } = mount();
     act(() => result.current.files.open("global"));

@@ -16,6 +16,9 @@ export interface ConfigFiles {
   openLayers: LayerFileId[];
   /** Shows a document, opening its tab when it has none. */
   open: (id: ConfigFileId) => void;
+  /** Shows a layer whose text was just written, so no closed text comes back
+   *  over it. Identity-stable: the writer's `layers` may be a render behind. */
+  show: (id: LayerFileId) => void;
   /** Turns a layer off. Its text comes back if the tab is reopened. */
   close: (id: LayerFileId) => void;
 }
@@ -39,20 +42,25 @@ export function useConfigFiles(
   );
   const active = selected === "repo" || openLayers.includes(selected) ? selected : "repo";
 
+  const show = useCallback((id: LayerFileId) => {
+    delete closedText.current[id];
+    setSelected(id);
+    setOpened((ids) => (ids.includes(id) ? ids : [...ids, id]));
+  }, []);
+
   const open = useCallback(
     (id: ConfigFileId) => {
-      setSelected(id);
       if (id === "repo") {
+        setSelected(id);
         return;
       }
-      setOpened((ids) => (ids.includes(id) ? ids : [...ids, id]));
       const previous = closedText.current[id];
-      delete closedText.current[id];
+      show(id);
       if (previous !== undefined && layers[id].text === "") {
         layers[id].setText(previous);
       }
     },
-    [layers],
+    [layers, show],
   );
 
   const close = useCallback(
@@ -65,5 +73,5 @@ export function useConfigFiles(
     [layers],
   );
 
-  return { active, openLayers, open, close };
+  return { active, openLayers, open, show, close };
 }
