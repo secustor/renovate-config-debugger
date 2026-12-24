@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Writes `src/data/version-availability.generated.json`: the options, allowed values, presets,
+ * Writes `packages/engine/src/data/version-availability.generated.json`: the options, allowed values, presets,
  * managers, datasources and versionings that a Renovate release since {@link FIRST_VERSION}
  * added or removed, each with the versions that have it.
  *
@@ -31,7 +31,7 @@ interface AvailabilityFile extends AvailabilityRanges {
 }
 
 const outPath = fileURLToPath(
-  new URL("../src/data/version-availability.generated.json", import.meta.url),
+  new URL("../../engine/src/data/version-availability.generated.json", import.meta.url),
 );
 const pinned = currentBuild().compat["renovate"] ?? "";
 
@@ -242,7 +242,7 @@ function check(): void {
   const found = readFile()?.renovateVersion ?? "no file";
   if (found !== pinned) {
     throw new Error(
-      `src/data/version-availability.generated.json is not for Renovate ${pinned} (found: ${found}).\n` +
+      `packages/engine/src/data/version-availability.generated.json is not for Renovate ${pinned} (found: ${found}).\n` +
         "Run `pnpm --filter @renovate-config-debugger/cli generate:version-availability`.",
     );
   }

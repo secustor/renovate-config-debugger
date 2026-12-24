@@ -179,7 +179,7 @@ declare module "renovate/dist/config/modules-data.js" {
 }
 
 declare module "renovate/dist/modules/datasource/common.js" {
-  export function getDefaultVersioning(datasource: string): string;
+  export function getDefaultVersioning(datasource: string | undefined): string;
 }
 
 declare module "renovate/dist/util/package-rules/index.js" {
@@ -302,6 +302,7 @@ declare module "renovate/dist/workers/repository/updates/flatten.js" {
 }
 
 declare module "renovate/dist/modules/versioning/index.js" {
+  export const defaultVersioning: { id: string };
   /**
    * The subset of Renovate's VersioningApi the engine reads. `getMajor`/
    * `getMinor` return null when the input isn't a version the scheme can parse.
@@ -443,10 +444,17 @@ declare module "renovate/dist/config/app-strings.js" {
 }
 
 declare module "renovate/dist/modules/datasource/api.js" {
-  // The names and `defaultVersioning` are read; the lookup oracle test stubs the
-  // two methods.
-  interface Datasource {
+  // `scripts/datasource-facts.ts` reads the facts; the lookup oracle test stubs `getReleases`
+  // and `postprocessRelease`.
+  export interface Datasource {
     defaultVersioning?: string;
+    releaseTimestampSupport: boolean;
+    releaseTimestampNote?: string;
+    sourceUrlSupport: string;
+    sourceUrlNote?: string;
+    registryStrategy: string;
+    getDefaultRegistryUrls(packageName: string): string[] | undefined;
+    supportsCustomRegistry(packageName: string): boolean;
     getReleases(config: unknown): Promise<unknown>;
     postprocessRelease?(config: unknown, release: unknown): Promise<unknown>;
   }

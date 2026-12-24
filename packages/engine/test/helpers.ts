@@ -9,7 +9,7 @@ import { mergeChildConfig } from "renovate/dist/config/utils.js";
 import { applyPackageRules } from "renovate/dist/util/package-rules/index.js";
 import type { DependencyDescriptor, ExtractOutcome } from "../src/index";
 import { UPDATE_TYPE_KEYS } from "../src/index";
-import { DATASOURCE_DEFAULT_VERSIONINGS } from "../src/registry-names.generated";
+import { defaultVersioning } from "../src/simulate-base";
 
 /**
  * Roadmap 041: `typescript/no-non-null-assertion` is an error everywhere, so
@@ -84,7 +84,7 @@ export function oracleInput(
     return input;
   }
   // The lookup writes this one onto the dependency; `flattenUpdates` expects it there.
-  const versioning = input.versioning ?? DATASOURCE_DEFAULT_VERSIONINGS[datasource ?? ""];
+  const versioning = input.versioning ?? defaultVersioning(datasource);
   return applyDatasourceDefaultConfig({ ...input, ...(versioning ? { versioning } : {}) });
 }
 

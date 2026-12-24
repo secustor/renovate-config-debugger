@@ -41,7 +41,7 @@
   },
   "scripts": {
     "rcd": "node ./bin/rcd-dev.mjs",
-    "build": "node scripts/check-compat.ts && node scripts/generate-option-docs.ts --check && node scripts/generate-version-availability.ts --check && node scripts/generate-renovate-package.ts --check && node ../engine/scripts/generate-datasource-facts.mjs --check && vite build",
+    "build": "node scripts/check-compat.ts && node scripts/generate-option-docs.ts --check && node scripts/generate-version-availability.ts --check && node scripts/generate-renovate-package.ts --check && node ../engine/scripts/generate-data.ts --check && vite build",
     "generate:option-docs": "node scripts/generate-option-docs.ts",
     "generate:renovate-package": "node scripts/generate-renovate-package.ts",
     "generate:version-availability": "node scripts/generate-version-availability.ts",

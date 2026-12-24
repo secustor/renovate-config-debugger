@@ -2,8 +2,8 @@ import { renovateVersion } from "@renovate-config-debugger/engine";
 import type { PackageRef } from "./renovate-source";
 
 /**
- * The data files under `src/data/`, generated from the pinned Renovate and loaded only when a
- * question needs one. `generate:registries` in the engine writes them all.
+ * The engine's `data/*` files that only the CLI reads, generated from the pinned Renovate and
+ * loaded only when a question needs one. `generate:registries` in the engine writes them all.
  */
 
 interface OptionDocsFile {
@@ -12,7 +12,7 @@ interface OptionDocsFile {
   sections: Readonly<Record<string, string>>;
 }
 
-/** See `packages/engine/scripts/generate-datasource-facts.mjs` for where each fact comes from. */
+/** See `packages/engine/scripts/datasource-facts.ts` for where each fact comes from. */
 export interface DatasourceFacts {
   releaseTimestamps: "yes" | "no" | "depends";
   releaseTimestampsNote?: string;
@@ -77,7 +77,7 @@ export async function loadGenerated<T extends { renovateVersion: string }>(
   return {
     ok: false,
     problem:
-      `Renovate's ${what} not available: the generated file in packages/cli/src/data ${found}. ` +
+      `Renovate's ${what} not available: the generated file in packages/engine/src/data ${found}. ` +
       "Run `pnpm --filter @renovate-config-debugger/engine generate:registries`.",
   };
 }
@@ -86,13 +86,13 @@ export function loadOptionDocs(): Promise<Loaded<OptionDocsFile>> {
   return loadGenerated(
     "documentation text is",
     async (): Promise<OptionDocsFile> =>
-      (await import("./data/option-docs.generated.json")).default,
+      (await import("@renovate-config-debugger/engine/data/option-docs")).default,
   );
 }
 
 export function loadDatasourceFacts(): Promise<Loaded<DatasourceFactsFile>> {
   return loadGenerated("datasource facts are", async () => {
-    const file = await import("./data/datasource-facts.generated.json");
+    const file = await import("@renovate-config-debugger/engine/data/datasource-facts");
     // JSON types every string field as `string`; the generator writes the narrower values.
     return file.default as DatasourceFactsFile;
   });
@@ -102,7 +102,7 @@ export function loadVersionAvailability(): Promise<Loaded<VersionAvailabilityFil
   return loadGenerated(
     "version availability table is",
     async (): Promise<VersionAvailabilityFile> =>
-      (await import("./data/version-availability.generated.json")).default,
+      (await import("@renovate-config-debugger/engine/data/version-availability")).default,
   );
 }
 
@@ -110,6 +110,6 @@ export function loadPackageRef(): Promise<Loaded<PackageRef>> {
   return loadGenerated(
     "package hash is",
     async (): Promise<PackageRef> =>
-      (await import("./data/renovate-package.generated.json")).default,
+      (await import("@renovate-config-debugger/engine/data/renovate-package")).default,
   );
 }
