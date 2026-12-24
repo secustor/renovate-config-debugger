@@ -18,15 +18,19 @@ function fail(what: string): never {
   throw new Error(`packages/engine/scripts/generate-data.ts: ${what}`);
 }
 
+/** Both files are keyed by name, so a new manager or datasource is one new entry. */
 function managerFile() {
-  return { names: [...managers.keys()].toSorted() };
+  return {
+    managers: Object.fromEntries([...managers.keys()].toSorted().map((name) => [name, {}])),
+  };
 }
 
 function datasourceFile() {
   const names = [...datasources.keys()].toSorted();
   return {
-    names,
-    defaultVersionings: Object.fromEntries(names.map((name) => [name, getDefaultVersioning(name)])),
+    datasources: Object.fromEntries(
+      names.map((name) => [name, { defaultVersioning: getDefaultVersioning(name) }]),
+    ),
   };
 }
 
