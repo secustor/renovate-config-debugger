@@ -163,7 +163,77 @@ describe("fetchRepoConfig — errors", () => {
     await expect(fetchRepoConfig({ platform: "github", repo: "org/repo" })).rejects.toMatchObject({
       name: "RepoConfigNotFoundError",
       probed: expect.arrayContaining(["renovate.json", "package.json"]),
+      repoReadable: false,
     });
+  });
+
+  it("aborts on a server error instead of reading it as an absent file", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response("", { status: 504 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(fetchRepoConfig({ platform: "gitea", repo: "org/repo" })).rejects.toMatchObject({
+      err: { message: expect.stringMatching(/HTTP 504/) },
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+function serveRepo(repoUrl: string, treeUrl: string | null) {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((url: string) =>
+      Promise.resolve(
+        url === repoUrl
+          ? ok(JSON.stringify({ default_branch: "main" }))
+          : url === treeUrl
+            ? ok("[]")
+            : notFound(),
+      ),
+    ),
+  );
+}
+
+describe("fetchRepoConfig — a readable repository without a config", () => {
+  const hosts = [
+    {
+      platform: "github",
+      repoUrl: "https://api.github.com/repos/org/repo",
+      treeUrl: (ref?: string) =>
+        `https://api.github.com/repos/org/repo/contents/${ref ? `?ref=${ref}` : ""}`,
+    },
+    {
+      platform: "gitlab",
+      repoUrl: "https://gitlab.com/api/v4/projects/org%2Frepo",
+      treeUrl: (ref = "main") =>
+        `https://gitlab.com/api/v4/projects/org%2Frepo/repository/tree?recursive=true&pagination=keyset&per_page=1&ref=${ref}`,
+    },
+    {
+      platform: "gitea",
+      repoUrl: "https://gitea.com/api/v1/repos/org/repo",
+      treeUrl: (ref = "main") =>
+        `https://gitea.com/api/v1/repos/org/repo/git/trees/${ref}?recursive=true&page=1&per_page=1`,
+    },
+    {
+      platform: "forgejo",
+      repoUrl: "https://codeberg.org/api/v1/repos/org/repo",
+      treeUrl: (ref = "main") =>
+        `https://codeberg.org/api/v1/repos/org/repo/git/trees/${ref}?recursive=true&page=1&per_page=1`,
+    },
+  ] as const;
+
+  it.each(hosts)("$platform: says the repository was readable", async (host) => {
+    for (const ref of [undefined, "dev"]) {
+      serveRepo(host.repoUrl, host.treeUrl(ref));
+      await expect(
+        fetchRepoConfig({ platform: host.platform, repo: "org/repo", ...(ref ? { ref } : {}) }),
+      ).rejects.toMatchObject({ name: "RepoConfigNotFoundError", repoReadable: true });
+    }
+  });
+
+  it.each(hosts)("$platform: a missing branch is not readable", async (host) => {
+    serveRepo(host.repoUrl, null);
+    await expect(
+      fetchRepoConfig({ platform: host.platform, repo: "org/repo", ref: "nope" }),
+    ).rejects.toMatchObject({ name: "RepoConfigNotFoundError", repoReadable: false });
   });
 });
 

@@ -302,6 +302,7 @@ export function useRepoLoad(host: RepoLoadHost): RepoLoad {
     setRepoAuthHint(null);
     try {
       let loaded: { fileName: string; content: string };
+      let hasConfig = true;
       if (parsed.path !== undefined) {
         // Roadmap 085: the reference named an exact file, so discovery would
         // be inventing behavior — read THAT file, or say it is not there.
@@ -335,7 +336,7 @@ export function useRepoLoad(host: RepoLoadHost): RepoLoad {
         // Empty config file is `{}` upstream — the same rule discovery applies.
         loaded = { fileName: parsed.path, content: content.trim() === "" ? "{}" : content };
       } else {
-        loaded = await loadRepoConfig(
+        const found = await loadRepoConfig(
           {
             platform: repoPlatform,
             repo: parsed.repo,
@@ -344,6 +345,10 @@ export function useRepoLoad(host: RepoLoadHost): RepoLoad {
           },
           { suppressTokens },
         );
+        // A self-hosted bot may keep every rule in its global config, so a repo
+        // without a config of its own still loads, as an empty one.
+        hasConfig = found !== null;
+        loaded = found ?? { fileName: "renovate.json", content: "{}" };
       }
       const nextFileName: ShareFileName = configFileNameFor(loaded.fileName);
       if (knownHost) {
@@ -357,8 +362,11 @@ export function useRepoLoad(host: RepoLoadHost): RepoLoad {
       }
       loadConfigText(loaded.content);
       setFileName(nextFileName);
+      const source = `${parsed.repo}${effectiveRef ? `@${effectiveRef}` : ""}`;
       setNotice(
-        `Loaded ${loaded.fileName} from ${parsed.repo}${effectiveRef ? `@${effectiveRef}` : ""}`,
+        hasConfig
+          ? `Loaded ${loaded.fileName} from ${source}`
+          : `No Renovate config in ${source}, so it was loaded with an empty one ({}).`,
       );
       // Roadmap 078: the config on screen now demonstrably came from this
       // repository — record it so the Tests tab can offer its dependencies.
@@ -400,12 +408,12 @@ export function useRepoLoad(host: RepoLoadHost): RepoLoad {
         { suppressTokens },
       );
     } catch (err) {
-      const e = err as { name?: string; probed?: string[]; err?: { message?: string } };
+      const e = err as { name?: string };
       let detail = "";
       if (e?.name === "RepoConfigNotFoundError") {
-        const count = e.probed?.length ?? 0;
+        const source = `${parsed.repo}${effectiveRef ? `@${effectiveRef}` : ""}`;
         setFatal(
-          `No Renovate config found in ${parsed.repo} (tried ${count} locations). It may keep its config elsewhere, on a non-default branch, or in a private repo needing a token.`,
+          `Could not read ${source}. Check the name and branch — or, for a private repo, sign in or add a token.`,
         );
       } else {
         detail = causedErrorMessage(err);

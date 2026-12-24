@@ -167,3 +167,38 @@ describe("a repo load under a standing untrusted-endpoint guard", () => {
     expect(recorded.runs.at(-1)?.suppressTokens).toBe(true);
   });
 });
+
+describe("a repository without a Renovate config", () => {
+  test("loads as an empty config and stays connected for its dependencies", async () => {
+    vi.mocked(loadRepoConfig).mockResolvedValueOnce(null);
+    const loadConfigText = vi.fn();
+    const setNotice = vi.fn();
+    const globalConfig = { labels: ["deps"] };
+
+    await loadFrom({ repoInput: "gitlab.com/group/app", loadConfigText, setNotice, globalConfig });
+
+    expect(loadConfigText).toHaveBeenCalledWith("{}");
+    expect(setNotice).toHaveBeenLastCalledWith(
+      "No Renovate config in group/app, so it was loaded with an empty one ({}).",
+    );
+    expect(recorded.loaded.at(-1)).toMatchObject({ platform: "gitlab", repo: "group/app" });
+    expect(recorded.runs.at(-1)?.inputs).toMatchObject({
+      fileName: "renovate.json",
+      content: "{}",
+      globalConfig,
+    });
+  });
+
+  test("one that cannot be read fails, asking for access", async () => {
+    vi.mocked(loadRepoConfig).mockRejectedValueOnce(
+      Object.assign(new Error("not found"), { name: "RepoConfigNotFoundError" }),
+    );
+    const setFatal = vi.fn();
+
+    await loadFrom({ setFatal });
+
+    expect(setFatal).toHaveBeenLastCalledWith(expect.stringContaining("Could not read owner/repo"));
+    expect(recorded.loaded).toEqual([]);
+    expect(recorded.runs).toEqual([]);
+  });
+});
