@@ -1,6 +1,5 @@
 import { isNullOrUndefined, isPlainObject, isString, ownValue } from "./is";
 import { jsonEqual } from "./json";
-import { defaultVersionings } from "../data/datasources.generated.json";
 import { managerScoped } from "../data/options.generated.json";
 import {
   applyDatasourceDefaultConfig,
@@ -8,6 +7,7 @@ import {
   getManagerConfig,
   getManagerNames,
 } from "./renovate-adapter";
+import { DATASOURCES } from "./registries";
 
 type Config = Record<string, unknown>;
 
@@ -56,7 +56,8 @@ export function defaultVersioning(datasource: unknown): string | undefined {
   if (!isString(datasource)) {
     return undefined;
   }
-  return ownValue(defaultVersionings, datasource.startsWith("custom.") ? "custom" : datasource);
+  const name = datasource.startsWith("custom.") ? "custom" : datasource;
+  return ownValue(DATASOURCES, name)?.defaultVersioning;
 }
 
 /** `parentDir` and `packageFileDir`, which upstream derives for templates. */

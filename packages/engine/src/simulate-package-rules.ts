@@ -1,5 +1,5 @@
 import { errorMessage } from "./errors";
-import { isNullOrUndefined, isPlainObject, isString } from "./is";
+import { isNullOrUndefined, isPlainObject, isString, ownValue } from "./is";
 import { jsonEqual, jsonText } from "./json";
 import { snapshot } from "./lib";
 import { enqueueEngineTask } from "./pipeline";
@@ -30,7 +30,7 @@ import {
 import { alertRule, type SimulatedVulnerability } from "./simulate-vulnerability";
 import { type SimulatedBranch, simulateBranch } from "./simulate-branch";
 import { baseConfig, type ConfigLayer, MANAGER_SCOPED_OPTIONS, ruleCount } from "./simulate-base";
-import { updateDependency as updateDependencyManagers } from "../data/managers.generated.json";
+import { MANAGERS } from "./registries";
 import { updateTypeBlocks } from "../data/options.generated.json";
 import { templateVariables } from "./template-variables";
 import { countNoun } from "./text";
@@ -970,7 +970,7 @@ function noteAutoReplace(before: Config, after: Config, notes: string[]): void {
   if (
     isString(manager) &&
     before.depName !== after.depName &&
-    !updateDependencyManagers.includes(manager)
+    ownValue(MANAGERS, manager)?.updateDependency !== true
   ) {
     notes.push(
       `overrideDepName changes the name to \`${String(after.depName)}\`, but the ${manager} manager writes updates ` +
