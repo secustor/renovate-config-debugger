@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Writes the files under `src/data/` that the installed Renovate alone decides. With `--check` it
+ * Writes the files under `data/` that the installed Renovate alone decides. With `--check` it
  * only compares. `generate:registries` runs it, then the three CLI scripts that need more input.
  *
  * It runs in plain Node because the `api.js` maps import every manager and datasource, which the
@@ -79,7 +79,7 @@ function datasourceFile() {
   };
 }
 
-/** File name under `src/data/` to its content. */
+/** File name under `data/` to its content. */
 export function dataFiles(): Record<string, string> {
   const files = {
     managers: managerFile(),
@@ -96,7 +96,7 @@ export function dataFiles(): Record<string, string> {
 }
 
 export function dataPath(file: string): string {
-  return fileURLToPath(new URL(`../src/data/${file}`, import.meta.url));
+  return fileURLToPath(new URL(`../data/${file}`, import.meta.url));
 }
 
 if (import.meta.main) {

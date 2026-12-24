@@ -1,6 +1,6 @@
 import { isNullOrUndefined, isPlainObject, isString, ownValue } from "./is";
 import { jsonEqual } from "./json";
-import { defaultVersionings } from "./data/datasources.generated.json";
+import { defaultVersionings } from "../data/datasources.generated.json";
 import {
   applyDatasourceDefaultConfig,
   getDefaultConfig,

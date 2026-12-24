@@ -3,8 +3,8 @@
  * Each entry cites the pinned `renovate/dist` source; the lists in them are generated.
  */
 
-import { releaseConstraints } from "./data/datasources.generated.json";
-import { bumpPackageVersion, unlistedRegistryAliases } from "./data/managers.generated.json";
+import { releaseConstraints } from "../data/datasources.generated.json";
+import { bumpPackageVersion, unlistedRegistryAliases } from "../data/managers.generated.json";
 
 export const RUNTIME_NOTES: Readonly<Record<string, string>> = {
   // workers/repository/updates/generate.js (pending filter, highest value), update/branch/index.js

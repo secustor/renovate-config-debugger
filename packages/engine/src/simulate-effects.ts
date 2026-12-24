@@ -3,7 +3,7 @@ import { jsonEqual } from "./json";
 import {
   bumpPackageVersion as bumpVersionManagers,
   updateLockedDependency as updateLockedDependencyManagers,
-} from "./data/managers.generated.json";
+} from "../data/managers.generated.json";
 import { getDefaultConfig, getOptions, managerRangeStrategies } from "./renovate-adapter";
 import type { DependencyDescriptor, MergeStep } from "./simulate-package-rules";
 

@@ -16,7 +16,7 @@
  * matches their `managerFilePatterns` too, and `extractCustomDeps` runs one
  * block over one file with the block itself as the extractor's config.
  */
-import { supersedes } from "./data/managers.generated.json";
+import { supersedes } from "../data/managers.generated.json";
 import { errorMessage } from "./errors";
 import {
   type CustomExtractionReport,
