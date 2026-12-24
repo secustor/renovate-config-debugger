@@ -2,6 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { UntrustedEndpointGuard } from "@/lib/share";
 import type { RunInputs } from "@/lib/run-inputs";
+import { resolveLoadHost } from "@/lib/load-access";
 import type { LoadedRepo } from "@/types/repo";
 import { type RepoLoadHost, useRepoLoad } from "./use-repo-load";
 
@@ -38,7 +39,20 @@ interface Recorded {
 
 let recorded: Recorded;
 
-function makeHost(overrides: Partial<RepoLoadHost>, guard: UntrustedEndpointGuard): RepoLoadHost {
+/** The form's answers: which endpoint is agreed to. */
+function fakeAccess({ confirmed = null }: { confirmed?: string | null }): RepoLoadHost["access"] {
+  return {
+    resolve: (reference) =>
+      resolveLoadHost(reference, { platform: "github", endpoint: "https://api.github.com" }, null),
+    confirmedEndpoint: () => confirmed,
+    commitToken: () => null,
+  };
+}
+
+function makeHost(
+  overrides: Partial<RepoLoadHost>,
+  guard: UntrustedEndpointGuard | null,
+): RepoLoadHost {
   const guardRef: { current: UntrustedEndpointGuard | null } = { current: guard };
   return {
     platform: "github",
@@ -65,6 +79,7 @@ function makeHost(overrides: Partial<RepoLoadHost>, guard: UntrustedEndpointGuar
       recorded.inherited.push({ suppressTokens: args.suppressTokens });
       return Promise.resolve(undefined);
     },
+    access: fakeAccess({}),
     oauthConfigured: false,
     onRepoLoaded: (repo) => {
       recorded.loaded.push(repo);
@@ -75,7 +90,7 @@ function makeHost(overrides: Partial<RepoLoadHost>, guard: UntrustedEndpointGuar
 
 async function loadFrom(
   overrides: Partial<RepoLoadHost>,
-  guard: UntrustedEndpointGuard = standingGuard(),
+  guard: UntrustedEndpointGuard | null = standingGuard(),
 ): Promise<void> {
   const { result } = renderHook(() => useRepoLoad(makeHost(overrides, guard)));
   await act(async () => {
@@ -200,5 +215,63 @@ describe("a repository without a Renovate config", () => {
     expect(setFatal).toHaveBeenLastCalledWith(expect.stringContaining("Could not read owner/repo"));
     expect(recorded.loaded).toEqual([]);
     expect(recorded.runs).toEqual([]);
+  });
+});
+
+const CORP = "https://gitlab.corp.example/api/v4";
+
+describe("a repository on a server the app does not know", () => {
+  test("is loaded without credentials until the user gives one for that server", async () => {
+    const applyPlatformContext = vi.fn();
+    await loadFrom({ repoInput: "gitlab.corp.example/group/app", applyPlatformContext }, null);
+
+    expect(vi.mocked(loadRepoConfig).mock.calls[0]).toEqual([
+      expect.objectContaining({ platform: "gitlab", repo: "group/app", endpoint: CORP }),
+      { suppressTokens: true },
+    ]);
+    expect(recorded.guards.at(-1)).toEqual({ endpoints: [CORP], host: CORP, acknowledged: true });
+    expect(recorded.runs.at(-1)?.suppressTokens).toBe(true);
+    // A remembered endpoint would outlive the guard, and the token below.
+    expect(applyPlatformContext).toHaveBeenCalledWith("gitlab", CORP, { persist: false });
+  });
+
+  test("uses the credential given for it", async () => {
+    const access = fakeAccess({ confirmed: CORP });
+    const applyPlatformContext = vi.fn();
+    await loadFrom(
+      { repoInput: "gitlab.corp.example/group/app", access, applyPlatformContext },
+      null,
+    );
+    expect(applyPlatformContext).toHaveBeenCalledWith("gitlab", CORP, { persist: false });
+
+    expect(vi.mocked(loadRepoConfig).mock.calls[0]?.[1]).toEqual({ suppressTokens: false });
+    expect(recorded.guards).toEqual([]);
+    expect(recorded.runs.at(-1)?.suppressTokens).toBe(false);
+  });
+
+  test("is addressed without the path the server is installed under", async () => {
+    const endpoint = "https://git.corp.example/gitlab/api/v4";
+    const access = {
+      ...fakeAccess({}),
+      resolve: (reference: string) =>
+        resolveLoadHost(reference, { platform: "gitlab", endpoint }, null),
+    };
+    await loadFrom({ repoInput: "https://git.corp.example/gitlab/group/app", access }, null);
+
+    expect(vi.mocked(loadRepoConfig).mock.calls[0]?.[0]).toMatchObject({
+      repo: "group/app",
+      endpoint,
+    });
+    expect(recorded.loaded.at(-1)).toMatchObject({ repo: "group/app" });
+  });
+
+  test("asks what an unrecognizable server runs", async () => {
+    const setNotice = vi.fn();
+    await loadFrom({ repoInput: "code.corp.example/group/app", setNotice }, null);
+
+    expect(setNotice).toHaveBeenLastCalledWith(
+      expect.stringContaining("Choose what code.corp.example runs"),
+    );
+    expect(loadRepoConfig).not.toHaveBeenCalled();
   });
 });

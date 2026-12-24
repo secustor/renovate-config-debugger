@@ -13,7 +13,7 @@ import type { LogDeps } from "@/app/use-log-deps";
 import type { RepoLoad } from "@/app/use-repo-load";
 import { StageRailPreview } from "@/components/StageRail";
 import type { PresetHoverContext } from "@/lib/preset-hover";
-import type { RepoPickerView } from "@/types/repo";
+import type { LoadAccessView, RepoPickerView } from "@/types/repo";
 import { LAYER_FILE_LABELS } from "@/lib/config-files";
 import type { ConfigFiles } from "./use-config-files";
 
@@ -54,6 +54,7 @@ interface ConfigColumnProps {
    *  (see `useRepoLoad`'s own note on `repoInput`). */
   repo: string;
   onRepoChange: (value: string) => void;
+  access: LoadAccessView;
   inheritAuto: boolean;
   onInheritAutoChange: (value: boolean) => void;
   inheritRepo: string;
@@ -138,6 +139,7 @@ export function ConfigColumn({
   logSource,
   repo,
   onRepoChange,
+  access,
   inheritAuto,
   onInheritAutoChange,
   inheritRepo,
@@ -220,6 +222,7 @@ export function ConfigColumn({
         loading: repoLoad.repoLoading,
         onSubmit: () => void repoLoad.onLoadRepo(),
         onClose: repoLoad.closeRepoForm,
+        access,
         inheritAuto,
         onInheritAutoChange,
         inheritRepo,

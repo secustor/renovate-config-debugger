@@ -369,10 +369,8 @@ export function isValidRepoRefPart(value: string): boolean {
 
 /** A parsed repo reference's HOST. Same slug rule as a path segment plus an
  *  optional `:port` — a self-hosted reference like `gitea.example.com:3000/o/r`
- *  must keep reaching the "Unknown host … set its endpoint under Advanced
- *  options" guidance rather than the generic "not a repo reference" refusal.
- *  The host never composes a URL (it only reaches `data/host-tokens`'
- *  `platformForHost`). */
+ *  must keep reaching the form's questions about that server rather than the generic "not a repo reference" refusal.
+ *  It composes the API address the form suggests (`lib/load-access.ts`). */
 export function isValidRepoHost(value: string): boolean {
   if (value.length > MAX_REPO_REF_LENGTH) {
     return false;

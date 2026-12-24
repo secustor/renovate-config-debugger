@@ -21,21 +21,16 @@ import { type RefObject, useCallback, useRef, useState } from "react";
 import { ESCAPE_PRIORITY } from "@/lib/escape-stack";
 import { useEscapeLayer } from "@/hooks/use-escape-layer";
 import type { RepoPlatform, TraceResult } from "@renovate-config-debugger/engine";
-import { defaultEndpointFor } from "@/data/platform-endpoints";
-import { isFetchablePlatform, platformForHost } from "@/data/host-tokens";
 import { isGithubRateLimited } from "@/lib/github-failure";
 import { isValidRepoHost, isValidRepoRefPart } from "@/lib/input-schemas";
 import { configFileNameFor, parseRepoReference } from "@/lib/repo-reference";
-import {
-  type ShareFileName,
-  type UntrustedEndpointGuard,
-  untrustedEndpointsFor,
-  untrustedGuardForPolicy,
-} from "@/lib/share";
+import { guardAfterLoad, loadHostProblem, repoOnServer } from "@/lib/load-access";
+import type { ShareFileName, UntrustedEndpointGuard } from "@/lib/share";
 import { extractPackageJsonConfig, loadRepoConfig, loadRepoFile } from "@/platform/run";
 import type { RunInputs } from "@/lib/run-inputs";
 import { causedErrorMessage } from "@renovate-config-debugger/engine/errors";
 import type { LoadedRepo } from "@/types/repo";
+import type { LoadAccess } from "./use-load-access";
 
 /**
  * What the load needs from App.tsx. Handed in fresh every render and read
@@ -93,6 +88,9 @@ export interface RepoLoadHost {
     loadedRepo: string;
     suppressTokens: boolean;
   }) => Promise<Record<string, unknown> | undefined>;
+  /** The server a reference is on, the token for it, and the global config to
+   *  load along. */
+  access: Pick<LoadAccess, "resolve" | "confirmedEndpoint" | "commitToken">;
   /** Whether OAuth is configured at all — a failure only offers the sign-in
    *  hint when signing in is actually possible (009). */
   oauthConfigured: boolean;
@@ -148,6 +146,7 @@ export function useRepoLoad(host: RepoLoadHost): RepoLoad {
     platformOverride,
     repoInput,
     resolveInheritedConfig,
+    access,
     oauthConfigured,
     onRepoLoaded,
   } = host;
@@ -210,7 +209,8 @@ export function useRepoLoad(host: RepoLoadHost): RepoLoad {
   // from a known host (and sets the platform context so a later run resolves
   // `local>` correctly); a bare slug uses the current platform context.
   async function onLoadRepo(reference?: string) {
-    const parsed = parseRepoReference(reference ?? repoInput);
+    const typed = reference ?? repoInput;
+    const parsed = parseRepoReference(typed);
     // Roadmap 085: the reference itself may pin a branch (`@ref`, a /tree/
     // URL) or an exact file (a /blob/ URL). The form's own ref field wins when
     // BOTH name one — it is the more deliberate gesture — and an explicit
@@ -233,69 +233,60 @@ export function useRepoLoad(host: RepoLoadHost): RepoLoad {
       );
       return;
     }
-    let repoPlatform: RepoPlatform;
-    let repoEndpoint: string;
-    const knownHost = parsed.host ? platformForHost(parsed.host) : undefined;
-    if (parsed.host && !knownHost) {
+    const target = access.resolve(typed);
+    if (target === null) {
       setNotice(
-        `Unknown host ${parsed.host}. Set its host and API endpoint under Advanced — hosts & credentials → "Repository host", then load with the owner/repo form.`,
+        `The current repository host (${platform}) can't be fetched from the browser. Choose github, gitlab, gitea or forgejo under Advanced — hosts & credentials → "Repository host", or use a full URL.`,
       );
       return;
     }
-    if (knownHost) {
-      repoPlatform = knownHost;
-      repoEndpoint = defaultEndpointFor(knownHost) ?? "";
-    } else {
-      if (!isFetchablePlatform(platform)) {
-        setNotice(
-          `The current repository host (${platform}) can't be fetched from the browser. Choose github, gitlab, gitea or forgejo under Advanced — hosts & credentials → "Repository host", or use a full URL.`,
-        );
-        return;
-      }
-      repoPlatform = platform;
-      repoEndpoint = endpoint;
+    const hostProblem = loadHostProblem(target);
+    if (target.platform === null || hostProblem !== null) {
+      setNotice(hostProblem);
+      return;
     }
+    const repoPlatform = target.platform;
+    const repoEndpoint = target.endpoint;
+    const repo = parsed.host === null ? parsed.repo : repoOnServer(parsed.repo, repoEndpoint);
 
     if (blockedByLayerErrors()) {
       return;
     }
-    // Security 2026-07-25: a load from a KNOWN host replaces the TOOLBAR's
+    const tokenProblem = reference === undefined ? access.commitToken(target) : null;
+    if (tokenProblem !== null) {
+      setNotice(tokenProblem);
+      return;
+    }
+    // Security 2026-07-25: a load that names a host replaces the TOOLBAR's
     // platform context, but a link's 008 global layer is still in the editor
     // and still wins the engine's resolution — so the guard is re-derived from
-    // the endpoints this load's run would actually apply, and ends only if none
-    // of them is untrusted. A bare `owner/repo` load reuses the current
-    // endpoint, which may be the host the link chose.
-    // One flag for the whole load: file probe, inherited probe, the run, and
-    // the provenance record `onRepoLoaded` keeps (087).
+    // the endpoints this load's run would actually apply (`guardAfterLoad`). A
+    // bare `owner/repo` load reuses the current endpoint, which may be the host
+    // the link chose.
+    const replacesContext = target.origin !== "context";
     const runEndpoint = repoEndpoint || endpoint;
     const standingGuard = untrustedGuardRef.current;
-    let suppressTokens = standingGuard !== null;
-    let nextGuard = standingGuard;
-    if (knownHost && standingGuard !== null) {
-      const surviving = untrustedEndpointsFor({
-        platform: repoPlatform,
-        endpoint: runEndpoint,
-        globalConfig,
-        platformOverride,
-      });
-      const rederived = untrustedGuardForPolicy({
-        endpoint: runEndpoint,
-        untrustedEndpoints: surviving,
-      });
-      // The acknowledgement carries over only while every surviving host was
-      // already named by the guard the user clicked past; a host that was not
-      // (the global layer was hand-edited since) raises the banner again.
-      nextGuard =
-        rederived === null
-          ? null
-          : {
-              ...rederived,
-              acknowledged:
-                standingGuard.acknowledged &&
-                rederived.endpoints.every((url) => standingGuard.endpoints.includes(url)),
-            };
-      suppressTokens = surviving.length > 0;
-    }
+    const nextGuard = guardAfterLoad({
+      standing: standingGuard,
+      context: { platform: repoPlatform, endpoint: runEndpoint, globalConfig, platformOverride },
+      replacesContext,
+      confirmedEndpoint: access.confirmedEndpoint(target),
+    });
+    // One flag for the whole load: file probe, inherited probe, the run, and
+    // the provenance record `onRepoLoaded` keeps (087).
+    const suppressTokens = nextGuard !== null;
+    /** Applies the platform context and guard a successful load ends in. A load
+     *  that failed changes neither: the link's endpoint would still be live. */
+    const applyContext = () => {
+      if (replacesContext) {
+        // A custom host is never remembered: its token and its guard end with
+        // the tab, and a public host's sign-in would then go there unasked.
+        applyPlatformContext(repoPlatform, repoEndpoint, { persist: target.origin === "known" });
+      }
+      if (nextGuard !== standingGuard) {
+        applyUntrustedGuard(nextGuard);
+      }
+    };
     setRepoLoading(true);
     setFatal(null);
     setNotice(null);
@@ -309,7 +300,7 @@ export function useRepoLoad(host: RepoLoadHost): RepoLoad {
         const raw = await loadRepoFile(
           {
             platform: repoPlatform,
-            repo: parsed.repo,
+            repo,
             path: parsed.path,
             endpoint: repoEndpoint || undefined,
             ref: effectiveRef || undefined,
@@ -319,7 +310,7 @@ export function useRepoLoad(host: RepoLoadHost): RepoLoad {
         const refLabel = effectiveRef ? `@${effectiveRef}` : "";
         if (raw === null) {
           setFatal(
-            `No ${parsed.path} in ${parsed.repo}${refLabel}. Check the path and branch — or, for a private repo, sign in or add a token.`,
+            `No ${parsed.path} in ${repo}${refLabel}. Check the path and branch — or, for a private repo, sign in or add a token.`,
           );
           if (oauthConfigured && repoPlatform === "github") {
             setRepoAuthHint({ rateLimited: false });
@@ -330,7 +321,7 @@ export function useRepoLoad(host: RepoLoadHost): RepoLoad {
           ? await extractPackageJsonConfig(raw)
           : raw;
         if (content === null) {
-          setFatal(`${parsed.path} in ${parsed.repo}${refLabel} has no "renovate" key.`);
+          setFatal(`${parsed.path} in ${repo}${refLabel} has no "renovate" key.`);
           return;
         }
         // Empty config file is `{}` upstream — the same rule discovery applies.
@@ -339,7 +330,7 @@ export function useRepoLoad(host: RepoLoadHost): RepoLoad {
         const found = await loadRepoConfig(
           {
             platform: repoPlatform,
-            repo: parsed.repo,
+            repo,
             endpoint: repoEndpoint || undefined,
             ref: effectiveRef || undefined,
           },
@@ -351,18 +342,10 @@ export function useRepoLoad(host: RepoLoadHost): RepoLoad {
         loaded = found ?? { fileName: "renovate.json", content: "{}" };
       }
       const nextFileName: ShareFileName = configFileNameFor(loaded.fileName);
-      if (knownHost) {
-        applyPlatformContext(repoPlatform, repoEndpoint, { persist: true });
-        // The guard describes the platform context in force, so it may only be
-        // relaxed where that context actually changes: a load that failed above
-        // left the link's endpoint live, and must leave its guard standing too.
-        if (standingGuard !== null) {
-          applyUntrustedGuard(nextGuard);
-        }
-      }
+      applyContext();
       loadConfigText(loaded.content);
       setFileName(nextFileName);
-      const source = `${parsed.repo}${effectiveRef ? `@${effectiveRef}` : ""}`;
+      const source = `${repo}${effectiveRef ? `@${effectiveRef}` : ""}`;
       setNotice(
         hasConfig
           ? `Loaded ${loaded.fileName} from ${source}`
@@ -372,7 +355,7 @@ export function useRepoLoad(host: RepoLoadHost): RepoLoad {
       // repository — record it so the Tests tab can offer its dependencies.
       onRepoLoaded({
         platform: repoPlatform,
-        repo: parsed.repo,
+        repo,
         ...(repoEndpoint === "" ? {} : { endpoint: repoEndpoint }),
         ...(effectiveRef === "" ? {} : { ref: effectiveRef }),
         suppressTokens,
@@ -392,7 +375,7 @@ export function useRepoLoad(host: RepoLoadHost): RepoLoad {
       const inheritedForRun = await resolveInheritedConfig({
         platform: repoPlatform,
         endpoint: repoEndpoint,
-        loadedRepo: parsed.repo,
+        loadedRepo: repo,
         suppressTokens,
       });
       await onRun(
@@ -411,7 +394,7 @@ export function useRepoLoad(host: RepoLoadHost): RepoLoad {
       const e = err as { name?: string };
       let detail = "";
       if (e?.name === "RepoConfigNotFoundError") {
-        const source = `${parsed.repo}${effectiveRef ? `@${effectiveRef}` : ""}`;
+        const source = `${repo}${effectiveRef ? `@${effectiveRef}` : ""}`;
         setFatal(
           `Could not read ${source}. Check the name and branch — or, for a private repo, sign in or add a token.`,
         );
