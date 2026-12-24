@@ -241,6 +241,11 @@
   color: var(--ink);
 }
 
+/* As wide as its `+`, not as its longest option. */
+.ctl.file-tab-add {
+  width: 3.25rem;
+}
+
 .file-tab-close {
   padding-inline: 0.15rem 0.35rem;
 }

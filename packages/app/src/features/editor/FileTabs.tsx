@@ -92,7 +92,7 @@ function AddLayer({ openLayers, onOpen }: Pick<FileTabsProps, "openLayers" | "on
   }
   return (
     <select
-      className="ctl"
+      className="ctl file-tab-add"
       aria-label="Add a bot config"
       title="Self-hosted bot? Add its global or inherited config"
       value=""
