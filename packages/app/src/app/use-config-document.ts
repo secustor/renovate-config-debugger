@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
-import { jsonFile } from "@renovate-config-debugger/engine/json";
 import { DEFAULT_CONFIG } from "@/data/starter-configs";
+import { formatConfigText } from "@/lib/format-config";
 import { findPackageRuleOffsets } from "@/lib/rule-locate";
 
 /**
@@ -85,24 +85,15 @@ export function useConfigDocument(host: ConfigDocumentHost): ConfigDocument {
    * The parse happens HERE, on the click — never per keystroke, which roadmap
    * 032 measures and this must not make more expensive. Deliberately NOT
    * `loadConfigText`: formatting is an edit, not a load, and moving the revert
-   * baseline would quietly retire "Revert to loaded config". Strict JSON only —
-   * a `.json5` document that is also valid JSON reformats, and one using
-   * JSON5's own syntax says so rather than being silently rewritten into JSON
-   * with its comments discarded.
+   * baseline would quietly retire "Revert to loaded config".
    */
   const formatConfig = useCallback(() => {
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(content);
-    } catch {
-      setNotice(
-        fileName.endsWith(".json5")
-          ? "Can't format: this reformats strict JSON, and this document is either invalid or uses JSON5 syntax (comments, unquoted keys, trailing commas) that reformatting would discard."
-          : "Can't format: fix the JSON syntax first — the editor's markers show where.",
-      );
+    const result = formatConfigText(content, fileName.endsWith(".json5"));
+    if ("problem" in result) {
+      setNotice(result.problem);
       return;
     }
-    const formatted = jsonFile(parsed);
+    const { formatted } = result;
     if (formatted === content) {
       showToast("Already formatted");
       return;

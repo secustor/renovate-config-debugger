@@ -37,12 +37,9 @@ function column(resultsStale: boolean) {
         resultsColRef={{ current: null }}
         focusResultsRef={{ current: false }}
         resultsStale={resultsStale}
-        globalText=""
-        onGlobalTextChange={() => {}}
-        inheritedText=""
-        onInheritedTextChange={() => {}}
-        globalParse={{}}
-        inheritedParse={{}}
+        hasGlobalConfig={false}
+        hasInheritedConfig={false}
+        onOpenLayer={() => {}}
         inheritState={null}
       />
     </RunViewContext.Provider>

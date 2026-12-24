@@ -4,13 +4,14 @@ import CodeMirror, {
   type ReactCodeMirrorRef,
 } from "@uiw/react-codemirror";
 import { json } from "@codemirror/lang-json";
-import { forwardRef, type ReactNode, useEffect, useImperativeHandle, useMemo, useRef } from "react";
+import { forwardRef, type ReactNode, useImperativeHandle, useMemo, useRef } from "react";
 import { useLatestRef } from "@/hooks/use-latest-ref";
 import type { PresetHoverContext } from "@/lib/preset-hover";
 import { flashTarget, motionScrollOptions } from "@/lib/motion";
 import { useEffectiveScheme } from "./use-effective-scheme";
 import { oneDarkAccessible } from "./one-dark-accessible";
 import { runKeymap } from "./run-keymap";
+import { useSchemaExtensions } from "./use-schema-extensions";
 
 interface Props {
   fileName: string;
@@ -29,6 +30,9 @@ interface Props {
   /** Roadmap 075: a layer over the editor's document — the repo-load panel,
    *  which is about to replace it. `null` when nothing is covering it. */
   overlay: ReactNode;
+  /** The self-hosted layer on screen instead of the repo config, or null. The
+   *  repo editor stays mounted behind it, keeping its caret and undo history. */
+  layer: ReactNode;
 }
 
 /**
@@ -45,23 +49,13 @@ export interface ConfigEditorHandle {
 }
 
 export const ConfigEditor = forwardRef<ConfigEditorHandle, Props>(function ConfigEditor(
-  { fileName, value, onChange, onRun, presetHover, titleBar, overlay },
+  { fileName, value, onChange, onRun, presetHover, titleBar, layer, overlay },
   ref,
 ) {
-  // Kept current every render so the once-built hover extension reads fresh
-  // tree data (a Run updates it without remounting the editor). Roadmap 032's
-  // latest-ref helper rather than a hand-rolled `useRef` + render-time write:
-  // both refs here are the idiom exactly — written per render, dereferenced
-  // only from a hover or a keypress, i.e. always after the commit.
-  const presetHoverRef = useLatestRef(presetHover);
   // Same idiom, same reason: the run keymap is built once, and reads whatever
   // `onRun` is current when the chord is actually pressed.
   const onRunRef = useLatestRef(onRun);
-  // Roadmap 031: the editor mounts with plain JSON language support only —
-  // the ~160 kB gz schema layer (codemirror-json-schema + Renovate's own
-  // schema JSON + its markdown/yaml stack) is `import()`ed after mount and
-  // swapped in through this compartment, so first paint and typing never
-  // wait on it; schema lint/hover appears a beat later.
+  // Filled in by `useSchemaExtensions` once the schema layer has loaded.
   const compartment = useMemo(() => new Compartment(), []);
   const extensions = useMemo(
     () => [
@@ -83,41 +77,13 @@ export const ConfigEditor = forwardRef<ConfigEditorHandle, Props>(function Confi
   );
   const cmRef = useRef<ReactCodeMirrorRef>(null);
 
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      try {
-        const { buildSchemaExtensions, warmSchemaCaches } =
-          await import("@/platform/editor-schema");
-        const schemaExtensions = await buildSchemaExtensions(
-          fileName.endsWith(".json5"),
-          presetHoverRef,
-        );
-        if (cancelled) {
-          return;
-        }
-        // The view exists by now: CodeMirror (a child) creates it in its own
-        // mount effect, and child effects flush before this one — and the
-        // awaits above put this a macrotask later regardless.
-        const view = cmRef.current?.view;
-        view?.dispatch({ effects: compartment.reconfigure(schemaExtensions) });
-        // Only once the extensions are installed: the first schema query walks
-        // Renovate's whole $ref graph (~1.1s), and whichever one goes first
-        // pays for it. Do it at idle so it is never a keystroke.
-        if (view) {
-          warmSchemaCaches(view);
-        }
-      } catch {
-        // Schema layer failed to load (e.g. offline after first paint) — the
-        // plain JSON editor keeps working; lint/hover just never appears.
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-    // `presetHoverRef` is listed for the same reason as in the memo above —
-    // an identity-pinned ref object, so this stays a per-file registration.
-  }, [fileName, compartment, presetHoverRef]);
+  useSchemaExtensions({
+    cmRef,
+    compartment,
+    json5: fileName.endsWith(".json5"),
+    layer: null,
+    presetHover,
+  });
 
   useImperativeHandle(
     ref,
@@ -150,8 +116,15 @@ export const ConfigEditor = forwardRef<ConfigEditorHandle, Props>(function Confi
         // Scroll the CARD, not the editor's own scroller: the card carries the
         // file-name title bar, and landing with that off-screen would put the
         // reader in a text box with no label above it.
-        (view.dom.closest(".card") ?? view.dom).scrollIntoView(motionScrollOptions("start"));
-        view.focus();
+        const card = view.dom.closest(".card");
+        (card ?? view.dom).scrollIntoView(motionScrollOptions("start"));
+        // While a layer is on screen, "the editor" is the layer's.
+        const layerContent = card?.querySelector<HTMLElement>(".layer-file .cm-content");
+        if (layerContent) {
+          layerContent.focus();
+        } else {
+          view.focus();
+        }
       },
     }),
     [],
@@ -174,6 +147,7 @@ export const ConfigEditor = forwardRef<ConfigEditorHandle, Props>(function Confi
       <div className="editor-body">
         <CodeMirror
           ref={cmRef}
+          hidden={layer !== null}
           value={value}
           onChange={onChange}
           extensions={extensions}
@@ -189,6 +163,7 @@ export const ConfigEditor = forwardRef<ConfigEditorHandle, Props>(function Confi
           minHeight="14rem"
           maxHeight="28rem"
         />
+        {layer}
         {overlay}
       </div>
     </div>
