@@ -1,4 +1,4 @@
-import { defaultVersionings } from "./data/datasources.generated.json";
+import { defaultVersionings } from "../data/datasources.generated.json";
 import { isNonEmptyString, isNullOrUndefined, isPlainObject, isString, ownValue } from "./is";
 import { jsonEqual, jsonText } from "./json";
 import { listDatasourceNames, listManagerNames } from "./registries";

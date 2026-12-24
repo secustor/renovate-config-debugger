@@ -23,7 +23,7 @@
         ],
         "executionMode": "update",
         "fileFilters": [
-          "packages/engine/src/data/*.generated.json",
+          "packages/engine/data/*.generated.json",
           "packages/engine/test/__snapshots__/**"
         ]
       }

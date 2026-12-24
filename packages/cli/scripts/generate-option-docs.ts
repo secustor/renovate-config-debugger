@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Writes `packages/engine/src/data/option-docs.generated.json`: the option documentation from the renovate git
+ * Writes `packages/engine/data/option-docs.generated.json`: the option documentation from the renovate git
  * tag that equals the pinned version (the published package ships no docs). With `--check` it
  * only verifies, offline, that the committed file is for that version; the build runs that.
  *
@@ -18,7 +18,7 @@ const ATTEMPTS = 4;
 const MIN_SECTIONS = 300;
 
 const outPath = fileURLToPath(
-  new URL("../../engine/src/data/option-docs.generated.json", import.meta.url),
+  new URL("../../engine/data/option-docs.generated.json", import.meta.url),
 );
 const version = currentBuild().compat["renovate"];
 
@@ -54,7 +54,7 @@ async function generate(): Promise<void> {
   if (count < MIN_SECTIONS) {
     throw new Error(`only ${count} option sections found in Renovate ${version}'s docs`);
   }
-  mkdirSync(new URL("../../engine/src/data/", import.meta.url), { recursive: true });
+  mkdirSync(new URL("../../engine/data/", import.meta.url), { recursive: true });
   writeFileSync(outPath, `${JSON.stringify({ renovateVersion: version, sections }, null, 2)}\n`);
   process.stdout.write(`Wrote ${count} option sections from Renovate ${version} to ${outPath}\n`);
 }
@@ -65,7 +65,7 @@ function check(): void {
     : "no file";
   if (found !== version) {
     throw new Error(
-      `packages/engine/src/data/option-docs.generated.json is not for Renovate ${version} (found: ${found}).\n` +
+      `packages/engine/data/option-docs.generated.json is not for Renovate ${version} (found: ${found}).\n` +
         "Run `pnpm --filter @renovate-config-debugger/cli generate:option-docs`.",
     );
   }

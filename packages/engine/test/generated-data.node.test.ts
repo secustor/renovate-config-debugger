@@ -1,5 +1,5 @@
 /**
- * Regenerates `src/data/` in memory from the installed Renovate and compares. A failure means that
+ * Regenerates `data/` in memory from the installed Renovate and compares. A failure means that
  * nobody ran the engine's `generate:registries` after a Renovate update. The option docs, the
  * version table and the package hash need more input, so the CLI checks those.
  */

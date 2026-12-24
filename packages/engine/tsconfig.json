@@ -6,5 +6,5 @@
     // `node file.ts` runs `scripts/`, so their imports need the real extension.
     "allowImportingTsExtensions": true
   },
-  "include": ["src", "test", "scripts", "vitest.config.ts"]
+  "include": ["data", "src", "test", "scripts", "vitest.config.ts"]
 }

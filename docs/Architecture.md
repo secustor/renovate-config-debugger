@@ -27,7 +27,7 @@ All three are the places to look when a Renovate release moves a file.
 
 Lists that copy facts from Renovate, because a runtime import would pull every
 manager and datasource into the browser, are not kept by hand: they are
-`src/data/*.generated.json`. `generate:registries` writes them all and runs as a
+`packages/engine/data/*.generated.json`. `generate:registries` writes them all and runs as a
 `postUpgradeTasks` step of the Renovate update (`renovate.json`). The scripts in
 `scripts/` run in plain Node, so they may import any `renovate/dist` module.
 `test/generated-data.node.test.ts` regenerates in memory and fails when a file is

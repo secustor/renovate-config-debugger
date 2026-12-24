@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { expect, it } from "vitest";
-import facts from "../src/data/datasource-facts.generated.json";
+import facts from "../data/datasource-facts.generated.json";
 
 const root = join(
   dirname(createRequire(import.meta.url).resolve("renovate/package.json")),
