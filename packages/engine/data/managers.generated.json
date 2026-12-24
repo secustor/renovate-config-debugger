@@ -1,5 +1,5 @@
 {
-  "renovateVersion": "45.47.1",
+  "renovateVersion": "45.47.2",
   "custom": [
     "regex",
     "jsonata"
