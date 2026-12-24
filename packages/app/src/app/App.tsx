@@ -70,6 +70,7 @@ import type { LayerFileId } from "@/lib/config-files";
 import { formatConfigText } from "@/lib/format-config";
 import { withoutSecrets } from "@/lib/share-secrets";
 import { flushSync } from "react-dom";
+import { useLoadAccess } from "./use-load-access";
 import { useConfigFiles } from "./use-config-files";
 
 /** What a caller may ask of a run. Every request reaches the queue except one
@@ -496,6 +497,15 @@ export function App() {
     repoInput,
     revealInheritedStage,
   });
+  const loadAccess = useLoadAccess({
+    platform,
+    endpoint,
+    reference: repoInput,
+    guarded: untrustedGuard !== null,
+    signedIn,
+    hostTokens,
+    customHostRules,
+  });
   // Roadmap 048: the load-from-repo cluster — the disclosure and its focus
   // hand-back, the branch/tag field, the in-flight flag, the auth hint, and the
   // load itself. Everything the load acts on is either declared above or (for
@@ -524,6 +534,7 @@ export function App() {
     // real `inheritConfig` run resolves it.
     resolveInheritedConfig: async (args) =>
       inheritAuto ? await probeInheritedConfig(args) : inheritedParse.config,
+    access: loadAccess,
     onRepoLoaded: repoProvenance.recordLoad,
   });
   // Roadmap 078: the loaded repo's extracted dependencies — discovered on
@@ -1498,6 +1509,7 @@ export function App() {
             logSource={logView === null ? null : repoDepsSourceLabel(logView)}
             repo={repoInput}
             onRepoChange={setRepoInput}
+            access={loadAccess.view}
             inheritAuto={inheritAuto}
             onInheritAutoChange={onInheritAutoFieldChange}
             inheritRepo={inheritFields.repo}

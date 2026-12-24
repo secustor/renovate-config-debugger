@@ -110,7 +110,7 @@ export function ConfigToolbar({
       {untrustedHost !== null ? (
         <span
           className="pill pill-warn untrusted-endpoint-chip"
-          title="A shared link chose this host. Runs leave your sign-in and tokens behind until you allow it."
+          title="You have not used your tokens with this host yet. Runs leave your sign-in and tokens behind until you allow it."
         >
           runs against {untrustedHost} without tokens
           <button type="button" className="untrusted-endpoint-allow" onClick={onTrustUntrustedHost}>

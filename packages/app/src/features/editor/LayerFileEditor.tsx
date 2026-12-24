@@ -5,6 +5,7 @@ import CodeMirror, {
 } from "@uiw/react-codemirror";
 import { json } from "@codemirror/lang-json";
 import { useMemo, useRef } from "react";
+import { jsonFile } from "@renovate-config-debugger/engine/json";
 import { Term } from "@/components/glossary";
 import { useLatestRef } from "@/hooks/use-latest-ref";
 import { LAYER_FILE_LABELS, type LayerFileId } from "@/lib/config-files";
@@ -17,6 +18,15 @@ import { useSchemaExtensions } from "./use-schema-extensions";
 const PLACEHOLDERS: Record<LayerFileId, string> = {
   global: '{ "globalExtends": ["local>my-org/renovate-config"], "platform": "gitlab" }',
   inherit: '{ "extends": ["github>my-org/renovate-config"], "automerge": false }',
+};
+
+const EXAMPLES: Record<LayerFileId, string> = {
+  global: jsonFile({
+    onboarding: false,
+    requireConfig: "optional",
+    globalExtends: ["config:recommended"],
+  }),
+  inherit: jsonFile({ extends: ["config:recommended"], automerge: false }),
 };
 
 function GlobalNote() {
@@ -77,6 +87,13 @@ export function LayerFileEditor({
       {error === undefined ? null : (
         <p className="layer-editor-error">Not valid JSON: {error}. Fix or remove it to run.</p>
       )}
+      {value.trim() === "" ? (
+        <p className="layer-file-note">
+          <button type="button" className="digest-link" onClick={() => onChange(EXAMPLES[id])}>
+            Use an example
+          </button>
+        </p>
+      ) : null}
       <CodeMirror
         ref={cmRef}
         value={value}

@@ -102,6 +102,7 @@ Full context and architecture: [docs/Architecture.md](../docs/Architecture.md).
 | [095](095-load-dependencies-from-a-renovate-log.md)     | Load dependencies from a Renovate log                                | M21                  | in progress                                                                                                                                          |
 | [096](096-docker-release-tags.md)                       | Docker release tags: versioned, attested, `latest` follows releases  | M21                  | done                                                                                                                                                 |
 | [097](097-config-file-tabs.md)                          | Config file tabs: global and inherited config in the editor          | M21                  | done                                                                                                                                                 |
+| [098](098-load-access.md)                               | Access in the load form                                              | M21                  | done                                                                                                                                                 |
 
 M5/M6 items derive from the [2026-07 persona UX study](2026-07-persona-ux-study.md):
 three real discussion-board configuration problems, each replayed against the live

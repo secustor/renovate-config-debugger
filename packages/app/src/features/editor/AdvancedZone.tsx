@@ -129,7 +129,7 @@ export function AdvancedZone({
     signedIn: oauthConfigured && signedIn,
     platform: displayPlatform,
     endpoint: displayEndpoint,
-    customHostCount: customHostRules.rules.length,
+    customHostRules: customHostRules.rules,
     suppressTokens,
   });
   return (
