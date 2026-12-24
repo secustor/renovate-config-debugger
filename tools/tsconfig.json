@@ -18,6 +18,7 @@
     "release/**/*.ts",
     "lint/**/*.ts",
     "docs/**/*.ts",
+    "plugin-evals/**/*.ts",
     "verify-deployment.ts",
     // Lives at the repo root but configures the tools/ specs, so no package
     // project covers it.
