@@ -18,7 +18,8 @@ import { jsonLanguage } from "@codemirror/lang-json";
 import { jsonCompletion, jsonSchema, jsonSchemaHover } from "codemirror-json-schema";
 import type { RefObject } from "react";
 import { isString } from "@renovate-config-debugger/engine/is";
-import { renovateSchema } from "@renovate-config-debugger/engine/schema";
+import { layerSchema, renovateSchema } from "@renovate-config-debugger/engine/schema";
+import type { LayerFileId } from "@/lib/config-files";
 import type { PresetNodeState } from "@renovate-config-debugger/engine";
 import type { PresetHoverContext, PresetHoverInfo } from "@/lib/preset-hover";
 import { plural } from "@/lib/format";
@@ -346,10 +347,11 @@ function jsonFlavor() {
  */
 export async function buildSchemaExtensions(
   isJson5: boolean,
+  layer: LayerFileId | null,
   ctxRef: RefObject<PresetHoverContext | null>,
 ): Promise<Extension[]> {
   const flavor = isJson5 ? await json5Flavor() : jsonFlavor();
-  const base = flavor.schema(renovateSchema);
+  const base = flavor.schema(layer === null ? renovateSchema : layerSchema(layer));
   const completion = flavor.completion();
   const hover = flavor.hover();
   warmupSteps = buildWarmupSteps(hover, completion);
