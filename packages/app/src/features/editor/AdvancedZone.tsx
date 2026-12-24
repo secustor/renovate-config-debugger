@@ -9,8 +9,8 @@ import { HostAccessSection } from "./HostAccessSection";
  *
  * 040 made it the single collapsed home of everything a typical repo user never
  * touches. 076 (design turn 18e/18d) narrows that to what it is actually good
- * at: **hosts & credentials**. The two self-hosted config layers moved to the
- * pipeline stage nodes that report on them (`StageLayerEditor`), and what is
+ * at: **hosts & credentials**. The two self-hosted config layers are tabs
+ * of the config editor (097), and what is
  * left is the fetch context — which host `local>` presets resolve against — and
  * a `hostRules`-shaped list of the credentials this tab is carrying.
  *
@@ -65,11 +65,8 @@ export interface AdvancedZoneProps {
    *  list plus its add/remove, passed as one prop because the three are one
    *  hook's return and never travel apart. */
   customHostRules: CustomHostRules;
-  /** Roadmap 076: takes the reader to the global-config stage on the Pipeline
-   *  tab, where the two merge layers are edited now. Always a live link: the
-   *  zone is shell-only (ConfigColumn renders it once a result exists), so the
-   *  pipeline it points at is always there. */
-  onShowPipelineLayers: () => void;
+  /** Shows the editor's global config tab, opening it when there is none. */
+  onOpenGlobalConfig: () => void;
   /** While the untrusted-endpoint guard stands every run is executed with
    *  tokens suppressed, so the collapsed line may not claim one is in force. */
   suppressTokens: boolean;
@@ -77,15 +74,15 @@ export interface AdvancedZoneProps {
 
 /** The panel's opening line (Proposal F verbatim): what the drawer is FOR, and
  *  the one sentence that says where the two merge layers went. */
-function AdvancedIntro({ onShowPipelineLayers }: Pick<AdvancedZoneProps, "onShowPipelineLayers">) {
+function AdvancedIntro({ onOpenGlobalConfig }: Pick<AdvancedZoneProps, "onOpenGlobalConfig">) {
   return (
     <p className="advanced-intro">
-      Credentials for fetching presets and dependency data. Self-hosted bot layers (global,
-      inherited) live on the{" "}
-      <button type="button" className="digest-link" onClick={onShowPipelineLayers}>
-        Pipeline track
-      </button>
-      .
+      Credentials for fetching presets and dependency data. A self-hosted bot&apos;s own config goes
+      in the editor&apos;s{" "}
+      <button type="button" className="digest-link" onClick={onOpenGlobalConfig}>
+        Global config
+      </button>{" "}
+      tab.
     </p>
   );
 }
@@ -124,7 +121,7 @@ export function AdvancedZone({
   onSignOut,
   hostTokens,
   customHostRules,
-  onShowPipelineLayers,
+  onOpenGlobalConfig,
   suppressTokens,
 }: AdvancedZoneProps) {
   const line = credentialsLine({
@@ -132,7 +129,7 @@ export function AdvancedZone({
     signedIn: oauthConfigured && signedIn,
     platform: displayPlatform,
     endpoint: displayEndpoint,
-    customHostCount: customHostRules.rules.length,
+    customHostRules: customHostRules.rules,
     suppressTokens,
   });
   return (
@@ -147,7 +144,7 @@ export function AdvancedZone({
           panel renders ABOVE the summary bar — loose children would each be
           reversed against one another. */}
       <div className="advanced-drawer-body">
-        <AdvancedIntro onShowPipelineLayers={onShowPipelineLayers} />
+        <AdvancedIntro onOpenGlobalConfig={onOpenGlobalConfig} />
 
         <HostAccessSection
           hostSectionOpen={hostSectionOpen}

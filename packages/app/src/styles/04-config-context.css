@@ -61,22 +61,22 @@
 
 /* ---------- global + inherited config layers (008) ---------- */
 
-textarea.layer-editor {
-  background: var(--canvas);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  color: inherit;
-  font-family: var(--font-mono);
-  font-size: 0.85rem;
-  line-height: 1.45;
-  padding: 0.5rem 0.6rem;
-  resize: vertical;
-  width: 100%;
+.layer-file {
+  display: flex;
+  flex-direction: column;
 }
 
-textarea.layer-editor:focus {
-  border-color: var(--accent);
-  outline: 1px solid var(--accent);
+.layer-file-note {
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.8rem;
+  margin: 0;
+  padding: 0.4rem 0.75rem;
+}
+
+.layer-file > .layer-editor-error {
+  margin: 0;
+  padding: 0.4rem 0.75rem;
 }
 
 .layer-editor-error {

@@ -657,7 +657,8 @@
      the column: it is a layer, not a row. */
   .app-split.has-results .editor-shell > .card,
   .app-split.has-results .editor-body,
-  .app-split.has-results .editor-body > div:not(.repo-overlay) {
+  .app-split.has-results .editor-body > div:not(.repo-overlay),
+  .app-split.has-results .layer-file > div {
     display: flex;
     flex: 1 1 auto;
     flex-direction: column;

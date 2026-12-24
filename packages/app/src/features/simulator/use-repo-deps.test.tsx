@@ -231,3 +231,23 @@ it("aborts the walk a newer discovery supersedes", async () => {
   expect(first.signal.aborted).toBe(true);
   expect(seen.view.status).toBe("ready");
 });
+
+it("reports a file the host failed to serve as unreadable and reads the others", async () => {
+  const files = ["a/package.json", "b/package.json"].map((path) => ({ path, managers: ["npm"] }));
+  loadEngine.mockResolvedValue({
+    matchExtractableManagers: () => ({ files, managersConsidered: 1, customManagersConsidered: 0 }),
+    extractDeps: () => Promise.resolve({ ok: false, reason: "no-deps", message: "" }),
+    SUPERSEDES_MANAGERS: {},
+  });
+  loadRepoFile.mockImplementation(({ path }: { path: string }) =>
+    path.startsWith("a/")
+      ? Promise.reject(Object.assign(new Error("x"), { err: { statusCode: 502 } }))
+      : Promise.resolve("{}"),
+  );
+  render(<Harness customManagers={[]} />);
+  await act(async () => {
+    seen.ensure();
+  });
+  expect(seen.view.status).toBe("ready");
+  expect(seen.view.files.map(({ outcome }) => outcome)).toEqual(["unreadable", "no-deps"]);
+});

@@ -3,8 +3,8 @@ import { EmptyNote } from "@/components/EmptyNote";
 import { MigrationSteps } from "@/components/MigrationSteps";
 import { StageRail } from "@/components/StageRail";
 import { STAGE_LABELS } from "@/data/stage-copy";
+import type { LayerFileId } from "@/lib/config-files";
 import type { InheritLayerState } from "@/lib/inherit-probe";
-import type { LayerParseResult } from "@/lib/input-schemas";
 import { presetTreeSummary } from "@/lib/preset-tree-stats";
 import { getStageActivity } from "@/lib/stage-activity";
 import { stageHint } from "@/lib/stage-delta";
@@ -12,7 +12,7 @@ import { ExtractPhase } from "./ExtractPhase";
 import { PhasePicker } from "./PhasePicker";
 import type { PipelinePhase } from "./phases";
 import { StageDiff } from "./StageDiff";
-import { StageLayerEditor } from "./StageLayerEditor";
+import { StageLayerNote } from "./StageLayerNote";
 import type { RepoConnectOffer, RepoDepsView } from "@/types/repo";
 
 /**
@@ -26,7 +26,7 @@ import type { RepoConnectOffer, RepoDepsView } from "@/types/repo";
  *
  * The promotion rule diagnosed it mechanically, and this move is the fix that
  * diagnosis pointed at: `StageDiff` sat in the shared layer with exactly one
- * consumer, and `StageLayerEditor` sat in the EDITOR slice although its only
+ * consumer, and `StageLayerNote` sat in the EDITOR slice although its only
  * consumer was this card — a cross-slice edge that survived only because the
  * shell was the one doing the importing. Both were misfiled because there was
  * nowhere to file them. Now there is, and they live here.
@@ -101,69 +101,12 @@ function StageCardHeader({
   );
 }
 
-/**
- * Roadmap 076: the layer editor a `global` / `inherit` stage card carries,
- * picked by stage. Its own component so the card's JSX stays a flat list —
- * and so the choice of which layer is being edited is made once, in one
- * place, rather than three times over in three ternaries.
- *
- * Driven by the SELECTED stage, not the deferred one: this is an input, and an
- * input that lags a click by a frame is an input that eats the first keystroke
- * typed into it.
- */
-function StageLayerSlot({
-  stage,
-  globalText,
-  onGlobalTextChange,
-  inheritedText,
-  onInheritedTextChange,
-  globalParse,
-  inheritedParse,
-  inheritState,
-}: StageLayersProps & { stage: StageId }) {
-  if (stage === "global") {
-    return (
-      <StageLayerEditor
-        kind="global"
-        value={globalText}
-        onChange={onGlobalTextChange}
-        parse={globalParse}
-      />
-    );
-  }
-  if (stage === "inherit") {
-    return (
-      <StageLayerEditor
-        kind="inherit"
-        value={inheritedText}
-        onChange={onInheritedTextChange}
-        parse={inheritedParse}
-        inheritState={inheritState}
-      />
-    );
-  }
-  return null;
-}
-
-/**
- * Roadmap 076 (design turn 18d): the two 008 merge layers are EDITED on the
- * stage nodes that report on them. App owns the text (a share link carries it,
- * the repo load's probe fills it) and the callbacks are identity-stable per the
- * 032 contract, so the panels memo above still keeps its element tree across
- * keystrokes.
- *
- * Named as an interface rather than passed as one object: the shell forwards
- * these seven straight through from `App`, and bundling them into a value it
- * would have to build per render is exactly how a memo's identity — and with
- * it 032's "typing reconciles no panel" contract — gets lost.
- */
+/** What the two self-hosted stages (008) say about their layer. Booleans rather
+ *  than the texts, so typing in a layer's editor reconciles no panel (032). */
 export interface StageLayersProps {
-  globalText: string;
-  onGlobalTextChange: (value: string) => void;
-  inheritedText: string;
-  onInheritedTextChange: (value: string) => void;
-  globalParse: LayerParseResult;
-  inheritedParse: LayerParseResult;
+  hasGlobalConfig: boolean;
+  hasInheritedConfig: boolean;
+  onOpenLayer: (id: LayerFileId) => void;
   /** Roadmap 045: what the last inherited-config probe did, or null. */
   inheritState: InheritLayerState | null;
 }
@@ -185,12 +128,9 @@ function ConfigPhase({
   finalMigrated,
   migrationStepIndex,
   onMigrationStepChange,
-  globalText,
-  onGlobalTextChange,
-  inheritedText,
-  onInheritedTextChange,
-  globalParse,
-  inheritedParse,
+  hasGlobalConfig,
+  hasInheritedConfig,
+  onOpenLayer,
   inheritState,
 }: ConfigPhaseProps) {
   return (
@@ -208,16 +148,14 @@ function ConfigPhase({
           effectiveKeys={effectiveKeys}
           rendering={deferredStage !== selectedStage}
         />
-        <StageLayerSlot
-          stage={selectedStage}
-          globalText={globalText}
-          onGlobalTextChange={onGlobalTextChange}
-          inheritedText={inheritedText}
-          onInheritedTextChange={onInheritedTextChange}
-          globalParse={globalParse}
-          inheritedParse={inheritedParse}
-          inheritState={inheritState}
-        />
+        {selectedStage === "global" || selectedStage === "inherit" ? (
+          <StageLayerNote
+            id={selectedStage}
+            present={selectedStage === "global" ? hasGlobalConfig : hasInheritedConfig}
+            onOpen={onOpenLayer}
+            inheritState={inheritState}
+          />
+        ) : null}
         <StageDiff result={result} stage={deferredStage} />
       </div>
       {/* Roadmap 075 (iteration 3): the Rewrites tab, folded in. The
@@ -251,8 +189,7 @@ interface ConfigPhaseProps extends StageLayersProps {
    * point of this panel's wiring:
    *
    * `selectedStage` is what the user just clicked — it drives the rail's
-   * selection and the layer editor, both of which are inputs, and an input that
-   * lags a click by a frame eats the first keystroke typed into it.
+   * selection and the layer note, which are cheap and must not lag the click.
    *
    * `deferredStage` lags under load (`useDeferredValue` in App) and drives the
    * expensive renders — the whole-stage diff and the rewrite stepper — so a

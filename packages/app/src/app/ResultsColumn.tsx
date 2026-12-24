@@ -64,12 +64,9 @@ export function ResultsColumn({
   resultsColRef,
   focusResultsRef,
   resultsStale,
-  globalText,
-  onGlobalTextChange,
-  inheritedText,
-  onInheritedTextChange,
-  globalParse,
-  inheritedParse,
+  hasGlobalConfig,
+  hasInheritedConfig,
+  onOpenLayer,
   inheritState,
 }: ResultsColumnProps) {
   // Roadmap 086: the run-scoped view cluster — everything here changes on a
@@ -233,7 +230,7 @@ export function ResultsColumn({
   // `onApplyFix`, `onCopySimLink`). The element tree here keeps its identity
   // across keystrokes, so React bails out of reconciling all seven panels —
   // typing re-renders App (and this shell) and nothing below it. A legitimate
-  // rebuild (a run, a stage click, a layer-editor keystroke) reconciles all
+  // rebuild (a run, a stage click) reconciles all
   // seven but re-renders only those whose props changed for six of them —
   // PipelinePanel is not memo()'d (and takes an inline callback below), so it
   // re-renders on every rebuild.
@@ -295,12 +292,9 @@ export function ResultsColumn({
           finalMigrated={finalMigrated}
           migrationStepIndex={migrationStepIndex}
           onMigrationStepChange={onMigrationStepChange}
-          globalText={globalText}
-          onGlobalTextChange={onGlobalTextChange}
-          inheritedText={inheritedText}
-          onInheritedTextChange={onInheritedTextChange}
-          globalParse={globalParse}
-          inheritedParse={inheritedParse}
+          hasGlobalConfig={hasGlobalConfig}
+          hasInheritedConfig={hasInheritedConfig}
+          onOpenLayer={onOpenLayer}
           inheritState={inheritState}
         />
       ),
@@ -379,12 +373,9 @@ export function ResultsColumn({
     finalMigrated,
     migrationStepIndex,
     onMigrationStepChange,
-    globalText,
-    onGlobalTextChange,
-    inheritedText,
-    onInheritedTextChange,
-    globalParse,
-    inheritedParse,
+    hasGlobalConfig,
+    hasInheritedConfig,
+    onOpenLayer,
     inheritState,
     onInject,
     selectedNodeId,
