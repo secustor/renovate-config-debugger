@@ -16,8 +16,8 @@
  * config arrives, before the run that processes it. Everything the cluster acts
  * on but does not own comes in through {@link InheritedConfigLayerHost}.
  *
- * Roadmap 076: the layer's EDITOR moved to the pipeline's inherited-config
- * stage card, so the three points where a probe used to open two nested
+ * Roadmap 076: the pipeline's inherited-config stage card reports on the probe,
+ * so the three points where a probe used to open two nested
  * disclosures now call one `revealInheritedStage` instead. Where that lands is
  * App's business, not this cluster's.
  */
@@ -47,8 +47,8 @@ export interface InheritedConfigLayerHost {
    *  user is still typing one. */
   repoInput: string;
   /**
-   * Roadmap 076: selects the inherited-config stage, whose card is where the
-   * layer is edited since the layers left the Advanced zone (design turn 18d).
+   * Roadmap 076: selects the inherited-config stage, whose card says what the
+   * probe did.
    * It used to be a pair of `setOpen(true)` calls — the zone, then the section
    * inside it — because that is where the layer lived; the reveal is one act
    * now, and App decides what "reveal" means.
