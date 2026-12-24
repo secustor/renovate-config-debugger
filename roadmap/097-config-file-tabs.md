@@ -41,4 +41,6 @@ sign-in, so a token typed into a layer has to be entered again after it.
 Renovate ships one schema, for repositories, and it rejects every global-only
 option. The engine's `layerSchema` derives one per layer from the option table: a
 global config may use all options, an inherited config only the global ones that
-declare `inheritConfigSupport`.
+declare `inheritConfigSupport`. The table is imported on its own
+(`renovate-options.ts`, about 30 kB gzipped into the editor's schema chunk), so
+a layer's editor never waits for the engine chunk.

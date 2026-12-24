@@ -8,7 +8,7 @@ const propertiesOf = (schema: Record<string, unknown>) =>
 
 describe("layerSchema", () => {
   test("a global config may use every top-level option", () => {
-    const schema = layerSchema("global", options);
+    const schema = layerSchema("global");
     const properties = propertiesOf(schema);
     expect(schema).not.toHaveProperty("not");
     const topLevel = options.filter(
@@ -24,7 +24,7 @@ describe("layerSchema", () => {
   });
 
   test("an inherited config may use only the global options that support it", () => {
-    const schema = layerSchema("inherit", options);
+    const schema = layerSchema("inherit");
     expect(propertiesOf(schema)).toHaveProperty("onboarding");
     expect(propertiesOf(schema)).not.toHaveProperty("platform");
     const { anyOf } = schema["not"] as { anyOf: unknown[] };

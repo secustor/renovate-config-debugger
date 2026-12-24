@@ -20,7 +20,6 @@ import type { RefObject } from "react";
 import { isString } from "@renovate-config-debugger/engine/is";
 import { layerSchema, renovateSchema } from "@renovate-config-debugger/engine/schema";
 import type { LayerFileId } from "@/lib/config-files";
-import { loadEngine } from "./engine-chunk";
 import type { PresetNodeState } from "@renovate-config-debugger/engine";
 import type { PresetHoverContext, PresetHoverInfo } from "@/lib/preset-hover";
 import { plural } from "@/lib/format";
@@ -338,25 +337,6 @@ function jsonFlavor() {
   };
 }
 
-/** One object per layer: json-schema-library memoizes on its identity. */
-const layerSchemas = new Map<LayerFileId, Record<string, unknown>>();
-
-/** The schema a document is checked against. A layer's needs Renovate's option
- *  table, which lives in the engine chunk its run is about to use anyway. */
-async function schemaFor(layer: LayerFileId | null): Promise<Record<string, unknown>> {
-  if (layer === null) {
-    return renovateSchema;
-  }
-  const cached = layerSchemas.get(layer);
-  if (cached !== undefined) {
-    return cached;
-  }
-  const engine = await loadEngine();
-  const schema = layerSchema(layer, engine.getOptionIndex().options.values());
-  layerSchemas.set(layer, schema);
-  return schema;
-}
-
 /**
  * Builds the full schema-aware extension set for the given file flavor: the
  * flavor resolves to four bindings, and the assembly below runs once for both.
@@ -371,7 +351,7 @@ export async function buildSchemaExtensions(
   ctxRef: RefObject<PresetHoverContext | null>,
 ): Promise<Extension[]> {
   const flavor = isJson5 ? await json5Flavor() : jsonFlavor();
-  const base = flavor.schema(await schemaFor(layer));
+  const base = flavor.schema(layer === null ? renovateSchema : layerSchema(layer));
   const completion = flavor.completion();
   const hover = flavor.hover();
   warmupSteps = buildWarmupSteps(hover, completion);

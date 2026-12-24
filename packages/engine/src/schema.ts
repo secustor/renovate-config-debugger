@@ -1,5 +1,5 @@
 import { isNullOrUndefined } from "./is";
-import type { OptionDoc } from "./option-docs";
+import { getAllowedParents, getOptions } from "./renovate-options";
 import schema from "renovate/renovate-schema.json";
 
 /**
@@ -33,11 +33,12 @@ export const renovateSchema: Record<string, unknown> = stripPercentKeys(schema) 
 export type SchemaLayer = "global" | "inherit";
 
 type JsonSchema = Record<string, unknown>;
+type RenovateOption = ReturnType<typeof getOptions>[number];
 
 /** The options whose value is itself a config. */
 const NESTED_CONFIGS: ReadonlySet<string> = new Set(["force", "onboardingConfig"]);
 
-function valueSchema(option: OptionDoc): JsonSchema {
+function valueSchema(option: RenovateOption): JsonSchema {
   const values = option.allowedValues === undefined ? {} : { enum: option.allowedValues };
   if (option.type === "array") {
     const items = { ...(option.subType === undefined ? {} : { type: option.subType }), ...values };
@@ -51,12 +52,12 @@ function valueSchema(option: OptionDoc): JsonSchema {
 }
 
 /** Same description shape as the entries Renovate generates itself. */
-function optionSchema(option: OptionDoc): JsonSchema {
-  const value = valueSchema(option);
+function optionSchema(option: RenovateOption): JsonSchema {
+  const url = `https://docs.renovatebot.com/self-hosted-configuration/#${option.name.toLowerCase()}`;
   return {
-    description: `${option.description}\nSee also: ${option.url}`,
-    markdownDescription: `${option.description}\n\nSee also: [${option.name}](${option.url})`,
-    ...value,
+    description: `${option.description}\nSee also: ${url}`,
+    markdownDescription: `${option.description}\n\nSee also: [${option.name}](${url})`,
+    ...valueSchema(option),
     ...(isNullOrUndefined(option.default) ? {} : { default: option.default }),
   };
 }
@@ -66,16 +67,16 @@ function optionSchema(option: OptionDoc): JsonSchema {
  * one, which rejects every `globalOnly` option: a global config may use all of
  * them, an inherited config those declaring `inheritConfigSupport`.
  */
-export function layerSchema(layer: SchemaLayer, options: Iterable<OptionDoc>): JsonSchema {
+function buildLayerSchema(layer: SchemaLayer): JsonSchema {
   const properties: JsonSchema = { ...(renovateSchema["properties"] as JsonSchema) };
   const rejected: { required: string[] }[] = [];
-  for (const option of options) {
+  for (const option of getOptions()) {
     if (!option.globalOnly) {
       continue;
     }
     if (layer === "inherit" && !option.inheritConfigSupport) {
       rejected.push({ required: [option.name] });
-    } else if (option.placement.kind === "unrestricted" || option.placement.topLevel) {
+    } else if (getAllowedParents(option)?.includes(".") ?? true) {
       properties[option.name] = optionSchema(option);
     }
   }
@@ -85,4 +86,16 @@ export function layerSchema(layer: SchemaLayer, options: Iterable<OptionDoc>): J
     properties,
     ...(rejected.length === 0 ? {} : { not: { anyOf: rejected } }),
   };
+}
+
+const layerSchemas = new Map<SchemaLayer, JsonSchema>();
+
+/** Cached: the editor's schema library memoizes on the object's identity. */
+export function layerSchema(layer: SchemaLayer): JsonSchema {
+  let built = layerSchemas.get(layer);
+  if (built === undefined) {
+    built = buildLayerSchema(layer);
+    layerSchemas.set(layer, built);
+  }
+  return built;
 }
