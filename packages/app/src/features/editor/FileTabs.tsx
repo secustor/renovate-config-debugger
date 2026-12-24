@@ -24,37 +24,39 @@ export interface FileTabsProps {
 }
 
 /** The repo document: its name picks the format while it is on screen, and
- *  brings it back while it is not. */
+ *  brings it back while it is not. The select stays in the layout behind the
+ *  button, so switching documents moves nothing. */
 function RepoTab({
   fileName,
   onFileNameChange,
   active,
   onOpen,
 }: Pick<FileTabsProps, "fileName" | "onFileNameChange" | "active" | "onOpen">) {
-  if (active !== "repo") {
-    return (
-      <button
-        type="button"
-        className="file-tab"
-        aria-pressed={false}
-        onClick={() => onOpen("repo")}
-      >
-        {fileName}
-      </button>
-    );
-  }
+  const isActive = active === "repo";
   return (
-    <select
-      className="ctl"
-      data-active-file
-      aria-label="Config file name"
-      value={fileName}
-      onChange={(e) => onFileNameChange(e.target.value)}
-      onKeyDown={openPickerOnEnter}
-    >
-      <option value="renovate.json">renovate.json</option>
-      <option value="renovate.json5">renovate.json5</option>
-    </select>
+    <span className={`file-tab-repo${isActive ? "" : " inactive"}`}>
+      <select
+        className="ctl"
+        data-active-file={isActive ? true : undefined}
+        aria-label="Config file name"
+        value={fileName}
+        onChange={(e) => onFileNameChange(e.target.value)}
+        onKeyDown={openPickerOnEnter}
+      >
+        <option value="renovate.json">renovate.json</option>
+        <option value="renovate.json5">renovate.json5</option>
+      </select>
+      {isActive ? null : (
+        <button
+          type="button"
+          className="file-tab"
+          aria-pressed={false}
+          onClick={() => onOpen("repo")}
+        >
+          {fileName}
+        </button>
+      )}
+    </span>
   );
 }
 

@@ -60,3 +60,34 @@ test("the editor knows the options of the layer on screen", async ({ page }) => 
   await inherited.fill('{ "platform": "gitlab" }');
   await expect(page.locator(".layer-file .cm-lintPoint")).toHaveCount(1);
 });
+
+test("switching documents moves none of the tabs", async ({ page }) => {
+  await gotoAppAtDefaultConfig(page);
+  await openLayerFile(page, "global");
+  await openLayerFile(page, "inherit");
+  const tabs = page.locator(".file-tabs > *");
+  const boxes = () =>
+    tabs.evaluateAll((els) =>
+      els.map((el) => {
+        const { x, y, width, height } = el.getBoundingClientRect();
+        return [x, y, width, height];
+      }),
+    );
+  const before = await boxes();
+  expect(before).toHaveLength(3);
+  await openLayerFile(page, "global");
+  expect(await boxes()).toEqual(before);
+  await page.getByRole("button", { name: "renovate.json", exact: true }).click();
+  await expect(page.getByLabel("Config file name")).toBeVisible();
+  expect(await boxes()).toEqual(before);
+
+  // The same in the narrower column beside the results.
+  await runAndAwaitResult(page);
+  // The run's entrance animation moves the whole column.
+  await page.evaluate(() =>
+    Promise.allSettled(document.getAnimations().map((animation) => animation.finished)),
+  );
+  const beside = await boxes();
+  await openLayerFile(page, "inherit");
+  expect(await boxes()).toEqual(beside);
+});

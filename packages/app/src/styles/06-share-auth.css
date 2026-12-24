@@ -212,6 +212,19 @@
   gap: 0.25rem;
 }
 
+/* Both states share one cell, sized by the select. */
+.file-tab-repo {
+  display: inline-grid;
+}
+
+.file-tab-repo > * {
+  grid-area: 1 / 1;
+}
+
+.file-tab-repo.inactive > .ctl {
+  visibility: hidden;
+}
+
 .file-tab-group {
   align-items: center;
   border: 1px solid transparent;
@@ -233,6 +246,12 @@
   font: inherit;
   font-size: 0.8rem;
   padding: 0.25rem 0.4rem;
+}
+
+/* The select's inset plus the 4px browsers add inside it, so the name stays put too. */
+.file-tab-repo > .file-tab {
+  padding-inline: calc(0.7rem + 5px);
+  text-align: start;
 }
 
 .file-tab:hover,
