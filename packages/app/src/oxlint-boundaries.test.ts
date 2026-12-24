@@ -163,15 +163,21 @@ const sourceFiles = filesUnder(srcDir, APP_SRC);
 const engineFiles = filesUnder(join(repoRoot, ENGINE_SRC), ENGINE_SRC);
 const cliFiles = filesUnder(join(repoRoot, CLI_SRC), CLI_SRC);
 
-/** The renovate/dist ledger: the two named files plus the ambient declarations,
+/** The renovate/dist ledger: the three named files plus the ambient declarations,
  *  the only places allowed to deep-import renovate. */
 const ADAPTER = `${ENGINE_SRC}/renovate-adapter.ts`;
+const OPTIONS = `${ENGINE_SRC}/renovate-options.ts`;
 const INTERNALS = `${ENGINE_SRC}/shims/renovate-internals.ts`;
 
 /** Engine files carry the renovate/dist fence and nothing else — the app-side
  *  banks are scoped to `packages/app/src/**` by a ruling the config records. */
 function expectedEngineBoundaries(file: string): Set<Boundary> {
-  if (file === ADAPTER || file === INTERNALS || file.startsWith(`${ENGINE_SRC}/types/`)) {
+  if (
+    file === ADAPTER ||
+    file === OPTIONS ||
+    file === INTERNALS ||
+    file.startsWith(`${ENGINE_SRC}/types/`)
+  ) {
     return new Set<Boundary>();
   }
   return new Set<Boundary>(["RENOVATE_DIST"]);
@@ -233,6 +239,7 @@ describe("oxlint import boundaries", () => {
     expect(sourceFiles).toContain(ZOD_SITE);
     expect(sourceFiles).toContain(SCHEMA_SITE);
     expect(engineFiles).toContain(ADAPTER);
+    expect(engineFiles).toContain(OPTIONS);
     expect(engineFiles).toContain(INTERNALS);
   });
 

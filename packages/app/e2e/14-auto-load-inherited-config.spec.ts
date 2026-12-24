@@ -2,6 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import {
   gotoAppAtDefaultConfig,
   loadRepo,
+  openLayerFile,
   openLayerStage,
   openRepoForm,
   resultsPanel,
@@ -66,14 +67,21 @@ async function startAtRepoForm(page: Page): Promise<void> {
   await openRepoForm(page);
 }
 
+/** Opens the inherited stage, whose card names what the probe did, and expects
+ *  the layer to hold the probed file's text. */
+async function expectInheritedLoaded(page: Page): Promise<void> {
+  await expect(await openLayerStage(page, "inherit")).toContainText("Edit the inherited config");
+  const lines = (await openLayerFile(page, "inherit")).locator(".cm-line");
+  await expect(lines).toHaveText(INHERITED_CONFIG.split("\n"));
+}
+
 function inheritCheckbox(page: Page) {
   return page.getByRole("checkbox", { name: /Also load the org/ });
 }
 
-/** Pastes `json` into the Global config layer — the pipeline's global stage
- *  card since 076, so this needs a run to have happened. */
+/** Pastes `json` into the Global config layer, then shows the repo config. */
 async function pasteGlobalConfig(page: Page, json: string): Promise<void> {
-  const editor = await openLayerStage(page, "global");
+  const editor = await openLayerFile(page, "global");
   await editor.fill(json);
 }
 
@@ -86,8 +94,7 @@ test("the checkbox defaults off, and a load performs no probe at all", async ({ 
 
   expect(seen).toContain(CONFIG_URL);
   expect(seen).not.toContain(PROBE_URL);
-  const inherited = await openLayerStage(page, "inherit");
-  await expect(inherited).toHaveValue("");
+  await expect(await openLayerStage(page, "inherit")).toContainText("Add an inherited config");
   await expect(page.locator(".layer-origin")).toHaveCount(0);
 });
 
@@ -116,8 +123,7 @@ test("ticking the checkbox then loading probes, fills the layer, and labels its 
   expect(seen.filter((url) => url === PROBE_URL)).toHaveLength(1);
 
   // The layer holds the fetched text and says where it came from.
-  const inherited = await openLayerStage(page, "inherit");
-  await expect(inherited).toHaveValue(INHERITED_CONFIG);
+  await expectInheritedLoaded(page);
   const origin = page.locator(".layer-origin");
   await expect(origin).toBeVisible();
   await expect(origin.locator(".badge.auto")).toHaveText("auto-loaded");
@@ -126,7 +132,7 @@ test("ticking the checkbox then loading probes, fills the layer, and labels its 
   await expect(origin).toContainText("editing makes it yours");
 
   // Editing it drops the origin line: from here it is an ordinary pasted layer.
-  await inherited.fill('{ "automerge": true }');
+  await (await openLayerFile(page, "inherit")).fill('{ "automerge": true }');
   await expect(page.locator(".layer-origin")).toHaveCount(0);
 });
 
@@ -137,9 +143,7 @@ test("a pasted global config with inheritConfig: true auto-checks the box, and a
   await startAtRepoForm(page);
   await expect(inheritCheckbox(page)).not.toBeChecked();
 
-  // 076: the global layer's editor is a pipeline stage card, so there has to be
-  // a run before there is anywhere to paste one. This first load probes nothing
-  // (the box is still off), which is the same starting point as before.
+  // This first load probes nothing: the box is still off.
   await loadRepo(page, "renovate-org/backend-api");
   expect(seen).not.toContain(PROBE_URL);
 
@@ -151,8 +155,7 @@ test("a pasted global config with inheritConfig: true auto-checks the box, and a
 
   await loadRepo(page);
   expect(seen).toContain(PROBE_URL);
-  const inherited = await openLayerStage(page, "inherit");
-  await expect(inherited).toHaveValue(INHERITED_CONFIG);
+  await expectInheritedLoaded(page);
 
   // A manual override sticks even after the global config that triggered the
   // auto-check is removed — the user owns the checkbox from the moment they
@@ -174,8 +177,7 @@ test("a missing inherited config leaves the layer empty with the quiet note", as
   await loadRepo(page, "renovate-org/backend-api");
   expect(seen).toContain(PROBE_URL);
 
-  const inherited = await openLayerStage(page, "inherit");
-  await expect(inherited).toHaveValue("");
+  await expect(await openLayerStage(page, "inherit")).toContainText("Add an inherited config");
   await expect(page.locator(".layer-origin")).toHaveCount(0);
   const note = page.locator(".advanced-note", { hasText: "No org inherited config" });
   await expect(note).toBeVisible();
@@ -191,7 +193,6 @@ test("an explicit inheritConfig: false still flags a found layer, once the box i
   const seen = await stubGithub(page, { [CONFIG_URL]: REPO_CONFIG, [PROBE_URL]: INHERITED_CONFIG });
   await startAtRepoForm(page);
 
-  // Same 076 preamble: one load, so the global layer has a card to be pasted on.
   await loadRepo(page, "renovate-org/backend-api");
   expect(seen).not.toContain(PROBE_URL);
 
@@ -205,8 +206,7 @@ test("an explicit inheritConfig: false still flags a found layer, once the box i
   await loadRepo(page);
   expect(seen).toContain(PROBE_URL);
 
-  const inherited = await openLayerStage(page, "inherit");
-  await expect(inherited).toHaveValue(INHERITED_CONFIG);
+  await expectInheritedLoaded(page);
   const origin = page.locator(".layer-origin");
   await expect(origin).toBeVisible();
   await expect(origin).not.toContainText("editing makes it yours");
@@ -223,7 +223,7 @@ test("a link copied after an auto-load carries the layer as text and fetches not
   await startAtRepoForm(page);
   await inheritCheckbox(page).check();
   await loadRepo(page, "renovate-org/backend-api");
-  await expect(await openLayerStage(page, "inherit")).toHaveValue(INHERITED_CONFIG);
+  await expectInheritedLoaded(page);
 
   await page.locator(".app-header").getByRole("button", { name: "Share" }).click();
   await expect.poll(() => page.url(), { timeout: 15_000 }).toContain("#config=");
@@ -236,7 +236,7 @@ test("a link copied after an auto-load carries the layer as text and fetches not
 
   // The layer arrives as content — as a PASTED layer, with no origin line and
   // without the link touching the platform API.
-  await expect(await openLayerStage(page, "inherit")).toHaveValue(INHERITED_CONFIG);
+  await expectInheritedLoaded(page);
   await expect(page.locator(".layer-origin")).toHaveCount(0);
   expect(seen).toEqual([]);
 });
