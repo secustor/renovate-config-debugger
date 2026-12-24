@@ -162,7 +162,7 @@ function exactVersion(value: unknown, config: Config): string | undefined {
         ? undefined
         : value;
   }
-  return /\d+\.\d+\.\d+/.test(value) ? value : undefined;
+  return /\d\.\d+\.\d/.test(value) ? value : undefined;
 }
 
 /** The fields upstream `lookupUpdates` and `generateUpdate` put on an update. */
