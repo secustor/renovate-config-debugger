@@ -3,7 +3,7 @@ import { PACKAGE_RULES_CONFIG, SEMANTIC_COMMITS_CONFIG } from "./fixtures";
 import {
   effectivePresetChip,
   expectRunIdle,
-  openLayerStage,
+  openLayerFile,
   openPresetTree,
   openSessionMenu,
   openSimulator,
@@ -49,7 +49,7 @@ test("⌘⏎ runs the pipeline from inside the editor, without inserting a blank
 
 test("⌘⏎ runs the pipeline from outside the editor too", async ({ page }) => {
   await page.goto("/");
-  await page.locator(".toolbar select").focus();
+  await page.getByLabel("Config file name").focus();
   await page.keyboard.press("ControlOrMeta+Enter");
   await expect(resultsPanel(page)).toBeVisible({ timeout: 30_000 });
 });
@@ -262,7 +262,7 @@ test("Enter in a simulator field simulates", async ({ page }) => {
 
 test("a finished run is announced instead of stealing focus", async ({ page }) => {
   await page.goto("/");
-  const fileSelect = page.locator(".toolbar select");
+  const fileSelect = page.getByLabel("Config file name");
   await fileSelect.focus();
   // Run by SHORTCUT, not by clicking — a click would move focus to the button
   // itself and the assertion below would be about the click, not about the run.
@@ -297,15 +297,15 @@ test("e and r jump between the panes, and never fire while typing", async ({ pag
   // Tab since roadmap 075: the toolbar is the editor card's TITLE bar now, so
   // it is no longer the tab stop after the document — and which control is is
   // beside this test's point, which is the suppression itself.
-  await page.locator(".toolbar select").focus();
-  await expect(page.locator(".toolbar select")).toBeFocused();
+  await page.getByLabel("Config file name").focus();
+  await expect(page.getByLabel("Config file name")).toBeFocused();
   await page.keyboard.press("r");
   // The type-ahead this suppression exists to protect IS the press's landing:
   // both options start with `r`, so the key moves the select to the next one.
   // Waiting for that before re-asserting focus is what makes the focus claim
   // able to fail — the shortcut would have moved it to the results strip.
-  await expect(page.locator(".toolbar select")).toHaveValue("renovate.json5");
-  await expect(page.locator(".toolbar select")).toBeFocused();
+  await expect(page.getByLabel("Config file name")).toHaveValue("renovate.json5");
+  await expect(page.getByLabel("Config file name")).toBeFocused();
 
   // …but from anywhere that is not a form control, `r` goes to the results.
   await page.locator("h1").click();
@@ -422,7 +422,7 @@ test("the file-name picker opens on Enter", async ({ page }) => {
   const opened = () =>
     page.evaluate(() => (window as typeof window & { pickerOpened?: string[] }).pickerOpened);
 
-  await page.locator(".toolbar select").focus();
+  await page.getByLabel("Config file name").focus();
   await page.keyboard.press("Enter");
   expect(await opened()).toEqual(["Config file name"]);
 
@@ -681,13 +681,11 @@ test("Escape in a combobox reaches the page's own layer on the second press", as
 test("a refused run says so, every time it is refused", async ({ page }) => {
   await page.goto("/");
   // Break the global-config layer so the run is refused before it starts.
-  // Roadmap 076: the layer is edited on the pipeline's own global stage card,
-  // so there has to be a run before there is one to break.
   await runAndAwaitResult(page);
-  await (await openLayerStage(page, "global")).fill("{ not json");
+  await (await openLayerFile(page, "global")).fill("{ not json");
 
   const live = page.locator("p.visually-hidden[role='status']");
-  await page.locator(".cm-content").click();
+  await page.locator(".layer-file .cm-content").click();
   await page.keyboard.press("ControlOrMeta+Enter");
   await expect(live).toContainText("Run blocked");
 

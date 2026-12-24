@@ -32,6 +32,9 @@ export interface RepoPlatformModule {
   ): Promise<string | null>;
   /** Only where a refless read is impossible (GitLab's raw endpoint needs a ref). */
   getDefaultBranch?(location: RepoLocation, signal?: AbortSignal): Promise<string>;
+  /** Whether the repository's files are readable at `ref` (default branch without
+   *  one). A 404 alone cannot say: a host answers it for a private repo too. */
+  canRead(location: RepoLocation, ref?: string, signal?: AbortSignal): Promise<boolean>;
   /** A recursive listing of the repository's files; absent where none is implemented. */
   listFiles?(location: RepoLocation, ref?: string, signal?: AbortSignal): Promise<RepoFileListing>;
 }

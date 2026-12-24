@@ -74,6 +74,18 @@ the other side of the dynamic-import boundary).
   the feature and the app-shell hook imports them — the 048 layering rule
   (features never import `@/app`), pointed the only allowed way.
 
+## A repository without a config (added 2026-12-24)
+
+A readable repository with no config file loads as `renovate.json` = `{}`: a
+self-hosted bot may keep every rule in its global config, and the repository's
+dependencies are useful either way. The notice says that is what happened.
+
+Hosts answer 404 for a private repository too, so once discovery is exhausted
+the engine makes one more request (`canRead`) and reports `repoReadable` on
+`RepoConfigNotFoundError`. A missing or private repository still fails, and a
+5xx fails the load rather than counting as "no such file". `rcd --repo` still
+exits with the error: there is no config to answer questions about.
+
 ## Deliberate non-features
 
 - No branch listing/autocomplete — the branch field stays free text.
