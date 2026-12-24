@@ -1,5 +1,5 @@
 {
-  "renovateVersion": "45.44.5",
+  "renovateVersion": "45.47.1",
   "firstVersion": "43.0.0",
   "options": {
     "allowCustomCrateGitRegistries": ">=44.118.0",
@@ -191,6 +191,7 @@
     "replacements:frsource-cypress-plugin-visual-regression-diff-to-pixsame": ">=45.26.0",
     "replacements:fseehawer-react-circular-slider-to-fiojs": ">=44.226.0",
     "replacements:home-operations-to-official": ">=43.64.0",
+    "replacements:jactionlint-to-arbitre": ">=45.47.0",
     "replacements:kaniko-to-community-fork": ">=45.6.0",
     "replacements:kotlin-logging-to-oshai": ">=43.93.0",
     "replacements:monochromata-cucumber-reporting-plugin-to-jvt": ">=44.196.0",
