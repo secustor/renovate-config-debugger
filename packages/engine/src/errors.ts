@@ -1,4 +1,4 @@
-import { isString } from "./is";
+import { isNumber, isString } from "./is";
 
 /**
  * Turning a caught `unknown` into something a person can read. Reachable from
@@ -27,4 +27,10 @@ export function errorMessage(err: unknown): string {
 export function causedErrorMessage(err: unknown): string {
   const cause = (err as { err?: { message?: unknown } } | null)?.err?.message;
   return isString(cause) ? cause : errorMessage(err);
+}
+
+/** The HTTP status on the same nested cause, when the fetcher recorded one. */
+export function causedStatusCode(err: unknown): number | undefined {
+  const status = (err as { err?: { statusCode?: unknown } } | null)?.err?.statusCode;
+  return isNumber(status) ? status : undefined;
 }
