@@ -16,7 +16,6 @@
  * matches their `managerFilePatterns` too, and `extractCustomDeps` runs one
  * block over one file with the block itself as the extractor's config.
  */
-import { supersedes } from "../data/managers.generated.json";
 import { errorMessage } from "./errors";
 import {
   type CustomExtractionReport,
@@ -41,6 +40,7 @@ import {
 } from "./renovate-adapter";
 import { resetLocalFiles, wasLookedUp } from "./shims/fs";
 import { setCurrentCollector, TraceCollector, withCollectorSuppressed } from "./trace/collector";
+import { MANAGERS } from "./registries";
 
 export interface ExtractFile {
   /** repo-relative path, e.g. `packages/app/package.json` */
@@ -134,7 +134,10 @@ export const EXTRACTABLE_MANAGERS: readonly string[] = Object.keys(managerExtrac
 /** Upstream's `supersedesManagers` among the extractable managers: when the key
  *  extracts a file, the listed managers' results for it are dropped. */
 export const SUPERSEDES_MANAGERS: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
-  Object.entries(supersedes).filter(([name]) => EXTRACTABLE_MANAGERS.includes(name)),
+  EXTRACTABLE_MANAGERS.flatMap((name) => {
+    const supersedes = ownValue(MANAGERS, name)?.supersedes;
+    return supersedes === undefined ? [] : [[name, supersedes]];
+  }),
 );
 
 /**

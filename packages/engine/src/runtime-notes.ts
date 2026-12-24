@@ -3,8 +3,7 @@
  * Each entry cites the pinned `renovate/dist` source; the lists in them are generated.
  */
 
-import { releaseConstraints } from "../data/datasources.generated.json";
-import { bumpPackageVersion, unlistedRegistryAliases } from "../data/managers.generated.json";
+import { DATASOURCES, MANAGERS, namesWith } from "./registries";
 
 export const RUNTIME_NOTES: Readonly<Record<string, string>> = {
   // workers/repository/updates/generate.js (pending filter, highest value), update/branch/index.js
@@ -14,7 +13,7 @@ export const RUNTIME_NOTES: Readonly<Record<string, string>> = {
     "does not exist yet.",
   // modules/manager/*/index.js (`bumpPackageVersion`)
   bumpVersion:
-    `Implemented for ${bumpPackageVersion.join(", ")}; supportedManagers is incomplete. ` +
+    `Implemented for ${namesWith(MANAGERS, "bumpPackageVersion").join(", ")}; supportedManagers is incomplete. ` +
     "Otherwise use bumpVersions.",
   // workers/repository/update/branch/index.js
   bumpVersions:
@@ -23,7 +22,7 @@ export const RUNTIME_NOTES: Readonly<Record<string, string>> = {
   // modules/manager/maven/extract.js, modules/manager/*
   registryAliases:
     "For maven only image references; see urlReplacements. Also read by " +
-    `${unlistedRegistryAliases.join(", ")}, which the metadata omits.`,
+    `${namesWith(MANAGERS, "unlistedRegistryAliases").join(", ")}, which the metadata omits.`,
   // util/url-replacements.js, util/http/url-replacements.js, util/http/http.js
   urlReplacements:
     "Sends registry requests to a mirror or proxy. Maven datasource GET/HEAD requests only; " +
@@ -40,6 +39,6 @@ export const RUNTIME_NOTES: Readonly<Record<string, string>> = {
   // modules/datasource/common.js, modules/datasource/*
   constraintsFiltering:
     "`strict` filters only releases whose datasource returns constraints: " +
-    `${releaseConstraints.join(", ")} (go through a GOPROXY). For others, such as nuget, ` +
+    `${namesWith(DATASOURCES, "releaseConstraints").join(", ")} (go through a GOPROXY). For others, such as nuget, ` +
     "maven and docker, it does nothing; use allowedVersions.",
 };

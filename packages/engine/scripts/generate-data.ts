@@ -39,43 +39,73 @@ function strings(what: string, value: unknown): string[] {
     : fail(`${what}: not a list of strings`);
 }
 
-type ManagerFunction = "updateDependency" | "bumpPackageVersion" | "updateLockedDependency";
+/** Keyed by name; a fact that does not apply is left out. */
+type Entry = Record<string, unknown>;
+
+function entriesOf(what: string, names: string[], entry: (name: string) => Entry) {
+  const entries = names.map((name) => {
+    const facts = Object.entries(entry(name)).filter(([, value]) => value !== undefined);
+    return [name, Object.fromEntries(facts) as Entry] as const;
+  });
+  return {
+    entries: Object.fromEntries(entries),
+    /** Fails when no entry has the fact: then upstream changed, not every manager. */
+    require: (...wanted: string[]) => {
+      const lost = wanted.filter((fact) => !entries.some(([, facts]) => fact in facts));
+      return lost.length === 0 || fail(`no ${what} has \`${lost.join("`, `")}\``);
+    },
+  };
+}
 
 function managerFile() {
-  const names = [...managers.keys()].toSorted();
-  const having = (name: ManagerFunction) => {
-    const found = names.filter((manager) => managers.get(manager)?.[name]);
-    return found.length > 0 ? found : fail(`no manager has \`${name}\``);
-  };
-  const aliasManagers = strings(
+  const listed = strings(
     "the supportedManagers of registryAliases",
     optionNamed("registryAliases").supportedManagers,
   );
-  const supersedes = names.flatMap((name) => {
-    const superseded = managers.get(name)?.supersedesManagers ?? [];
-    return superseded.length > 0 ? [[name, superseded] as const] : [];
+  const usingAliases = modulesUsing("manager", "registryAliases");
+  const { entries, require } = entriesOf("manager", [...managers.keys()].toSorted(), (name) => {
+    const manager = managers.get(name);
+    const supersedes = manager?.supersedesManagers ?? [];
+    return {
+      updateDependency: manager?.updateDependency ? true : undefined,
+      bumpPackageVersion: manager?.bumpPackageVersion ? true : undefined,
+      updateLockedDependency: manager?.updateLockedDependency ? true : undefined,
+      // Reads `registryAliases`, but the option's own metadata does not say so.
+      unlistedRegistryAliases:
+        usingAliases.includes(name) && !listed.includes(name) ? true : undefined,
+      supersedes: supersedes.length > 0 ? supersedes : undefined,
+    };
   });
-  return {
-    names,
-    updateDependency: having("updateDependency"),
-    bumpPackageVersion: having("bumpPackageVersion"),
-    updateLockedDependency: having("updateLockedDependency"),
-    // `custom` holds the managers in the list above, which the option names itself.
-    unlistedRegistryAliases: modulesUsing("manager", "registryAliases").filter(
-      (name) => name !== "custom" && !aliasManagers.includes(name),
-    ),
-    supersedes: supersedes.length > 0 ? Object.fromEntries(supersedes) : fail("none supersedes"),
-  };
+  require("updateDependency", "bumpPackageVersion", "updateLockedDependency", "supersedes");
+  return { managers: entries };
+}
+
+/** The one GitHub alert ecosystem that maps to the datasource. */
+function githubAlertEcosystem(datasource: string): string | undefined {
+  const found = Object.entries(githubEcosystemToDatasource)
+    .filter(([, names]) => names.some((name: string) => name === datasource))
+    .map(([ecosystem]) => ecosystem);
+  return found.length > 1 ? fail(`${datasource} has several GitHub ecosystems`) : found[0];
 }
 
 function datasourceFile() {
   const names = [...datasources.keys()].toSorted();
+  const osv = new Map<string, string>(Object.entries(datasourceToOsvEcosystem));
+  const mapped = [...osv.keys(), ...Object.values(githubEcosystemToDatasource).flat()];
+  const unknown = mapped.filter((name) => !datasources.has(name));
+  if (unknown.length > 0) {
+    fail(`the alert ecosystems name unknown datasources: ${unknown.join(", ")}`);
+  }
+  const withConstraints = modulesUsing("datasource", "constraints");
+  const { entries, require } = entriesOf("datasource", names, (name) => ({
+    defaultVersioning: getDefaultVersioning(name),
+    releaseConstraints: withConstraints.includes(name) ? true : undefined,
+    osvEcosystem: osv.get(name),
+    githubAlertEcosystem: githubAlertEcosystem(name),
+  }));
+  require("releaseConstraints", "osvEcosystem", "githubAlertEcosystem");
   return {
-    names,
-    defaultVersionings: Object.fromEntries(names.map((name) => [name, getDefaultVersioning(name)])),
-    releaseConstraints: modulesUsing("datasource", "constraints"),
-    osvEcosystems: datasourceToOsvEcosystem,
-    githubAlertDatasources: Object.values(githubEcosystemToDatasource),
+    datasources: entries,
   };
 }
 
