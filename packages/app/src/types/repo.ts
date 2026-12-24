@@ -1,4 +1,5 @@
 import type { RepoPlatform } from "@renovate-config-debugger/engine";
+import type { LoadHost } from "@/lib/load-access";
 import type { FormState } from "./simulator";
 
 /**
@@ -187,4 +188,17 @@ export interface RepoPickerView {
   /** Matches beyond the rows shown — the "and N more" line. */
   hiddenMatches: number;
   onPick: (name: string) => void;
+}
+
+/** What the load form asks about the server its reference is on. */
+export interface LoadAccessView {
+  /** Null while there is no usable reference, or nothing to ask. */
+  target: LoadHost | null;
+  /** A token or sign-in is already in place for that server. */
+  hasCredential: boolean;
+  /** The token being typed; stored only when the load is submitted. */
+  token: string;
+  onTokenChange: (value: string) => void;
+  onPlatformChange: (value: RepoPlatform) => void;
+  onEndpointChange: (value: string) => void;
 }

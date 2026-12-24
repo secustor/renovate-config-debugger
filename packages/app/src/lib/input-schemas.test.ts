@@ -150,6 +150,11 @@ describe("isValidConfigObject / parseLayerJson", () => {
   test("parseLayerJson: valid JSON object is accepted", () => {
     expect(parseLayerJson('{"platform": "gitlab"}')).toEqual({ config: { platform: "gitlab" } });
   });
+  test("parseLayerJson: comments and trailing commas are accepted", () => {
+    expect(parseLayerJson('{\n  // our host\n  "platform": "gitlab",\n}')).toEqual({
+      config: { platform: "gitlab" },
+    });
+  });
   test("parseLayerJson: invalid JSON keeps the native error text", () => {
     const result = parseLayerJson("{not json");
     expect(result.config).toBeUndefined();

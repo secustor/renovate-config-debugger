@@ -2,7 +2,8 @@ import { useEffect, useRef } from "react";
 import { Term } from "@/components/glossary";
 import type { StoredUser } from "@/platform/oauth";
 import { RepoPicker } from "./RepoPicker";
-import type { RepoPickerView } from "@/types/repo";
+import type { LoadAccessView, RepoPickerView } from "@/types/repo";
+import { LoadAccessRows } from "./LoadAccessRows";
 
 /**
  * Roadmap 039 — the repo-load disclosure's open state, one chrome row in 036's
@@ -36,6 +37,8 @@ export interface RepoLoadFormProps {
   loading: boolean;
   onSubmit: () => void;
   onClose: () => void;
+  /** The server the reference is on, and the token for it. */
+  access: LoadAccessView;
   /** 045: whether a successful load also probes for the inherited config. */
   inheritAuto: boolean;
   onInheritAutoChange: (value: boolean) => void;
@@ -59,6 +62,7 @@ export function RepoLoadForm({
   loading,
   onSubmit,
   onClose,
+  access,
   inheritAuto,
   onInheritAutoChange,
   inheritRepo,
@@ -129,6 +133,7 @@ export function RepoLoadForm({
           the inherit row (the design's "combined" variant) — picking only
           fills the reference field, so everything below applies unchanged. */}
       {picker ? <RepoPicker picker={picker} user={pickerUser} /> : null}
+      <LoadAccessRows access={access} />
       {/* Roadmap 045, corrected 2026-07-26: the sub-row. Off by default —
           `inheritConfig` itself defaults to false, and the Mend-hosted app
           currently disables it too — auto-checked only when a pasted global

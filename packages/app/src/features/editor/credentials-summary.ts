@@ -12,7 +12,9 @@
  */
 import { defaultEndpointFor } from "@/data/platform-endpoints";
 import type { HostTokenId } from "@/data/host-tokens";
+import type { CustomHostRule } from "@/lib/custom-host-rules";
 import { isValidToken } from "@/lib/input-schemas";
+import { hasTokenRule } from "@/lib/load-access";
 
 export interface CredentialsInput {
   /** The per-host tokens, exactly as `useHostTokens` reports them — `host` is
@@ -23,10 +25,9 @@ export interface CredentialsInput {
   signedIn: boolean;
   platform: string;
   endpoint: string;
-  /** Roadmap 076: how many custom `hostRules` rows the session carries. They
-   *  are credentials for hosts the four-row table does not name, so they can
-   *  never BE the primary host — they only ever add to the ` · +N` tail. */
-  customHostCount: number;
+  /** Roadmap 076: the custom `hostRules` rows. One that covers the primary host
+   *  is its credential; the others add to the ` · +N` tail. */
+  customHostRules: readonly CustomHostRule[];
   /** Security 2026-07-25: while the untrusted-endpoint guard stands the run
    *  carries no token to ANY host, so the line must not claim one. */
   suppressTokens: boolean;
@@ -62,11 +63,14 @@ export function credentialsLine(input: CredentialsInput): string {
   // "Carries a credential" is HostRows' rule: set AND valid — the app refuses to
   // save an invalid token, so the line must not claim one authenticates.
   const primaryValue = primary?.value ?? "";
+  const ruled =
+    primary !== undefined && hasTokenRule(input.customHostRules, primary.id, input.endpoint);
   const primaryAuthed =
     !input.suppressTokens &&
-    ((input.platform === "github" && input.signedIn) ||
+    (ruled ||
+      (input.platform === "github" && input.signedIn) ||
       (primaryValue !== "" && isValidToken(primaryValue)));
-  let extras = input.customHostCount;
+  let extras = input.customHostRules.length - (ruled ? 1 : 0);
   for (const token of input.tokens) {
     if (token.id === input.platform) {
       continue;
