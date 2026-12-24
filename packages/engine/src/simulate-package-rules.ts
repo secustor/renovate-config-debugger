@@ -30,8 +30,8 @@ import {
 import { alertRule, type SimulatedVulnerability } from "./simulate-vulnerability";
 import { type SimulatedBranch, simulateBranch } from "./simulate-branch";
 import { baseConfig, type ConfigLayer, MANAGER_SCOPED_OPTIONS, ruleCount } from "./simulate-base";
-import { updateDependency as updateDependencyManagers } from "./data/managers.generated.json";
-import { updateTypeBlocks } from "./data/options.generated.json";
+import { updateDependency as updateDependencyManagers } from "../data/managers.generated.json";
+import { updateTypeBlocks } from "../data/options.generated.json";
 import { templateVariables } from "./template-variables";
 import { countNoun } from "./text";
 import type { ValidationMessage } from "./trace/model";

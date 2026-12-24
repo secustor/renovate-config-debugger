@@ -1,4 +1,4 @@
-import { fallbackVersioning } from "./data/datasources.generated.json";
+import { fallbackVersioning } from "../data/datasources.generated.json";
 import { errorMessage } from "./errors";
 import { isNonEmptyString, isString } from "./is";
 import {

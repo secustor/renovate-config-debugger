@@ -1,4 +1,4 @@
-import { replacement as replacementOptions } from "./data/options.generated.json";
+import { replacement as replacementOptions } from "../data/options.generated.json";
 import { errorMessage } from "./errors";
 import { isNonEmptyString, isNullOrUndefined, isPlainObject, isString } from "./is";
 import { type LookupConfig, resolveLookupOptions } from "./lookup-options";

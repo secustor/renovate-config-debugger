@@ -7,7 +7,7 @@
  * unchanged from Renovate's; only the underlying transports are the browser
  * shims.
  */
-import { localPlatforms } from "../../data/presets.generated.json";
+import { localPlatforms } from "../../../data/presets.generated.json";
 import { ownValue } from "../../is";
 import { GlobalConfig } from "../../renovate-adapter";
 import * as forgejo from "./forgejo";

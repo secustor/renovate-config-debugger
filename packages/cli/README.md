@@ -165,7 +165,7 @@ note where a config relies on something the datasource cannot give, such as
 The documentation text (from the renovate git tag of the pinned version), the
 datasource facts and the version ranges (from all release tags; a new pin adds only
 the tags since the last one) and the package's hash are committed under
-`packages/engine/src/data/`. After changing the pin by hand,
+`packages/engine/data/`. After changing the pin by hand,
 run `pnpm --filter @renovate-config-debugger/engine generate:registries`;
 the build fails when they are for another version.
 

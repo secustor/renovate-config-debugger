@@ -1,7 +1,7 @@
 import { isNullOrUndefined, isPlainObject, isString, ownValue } from "./is";
 import { jsonEqual } from "./json";
-import { defaultVersionings } from "./data/datasources.generated.json";
-import { managerScoped } from "./data/options.generated.json";
+import { defaultVersionings } from "../data/datasources.generated.json";
+import { managerScoped } from "../data/options.generated.json";
 import {
   applyDatasourceDefaultConfig,
   getDefaultConfig,

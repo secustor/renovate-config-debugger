@@ -77,7 +77,7 @@ export async function loadGenerated<T extends { renovateVersion: string }>(
   return {
     ok: false,
     problem:
-      `Renovate's ${what} not available: the generated file in packages/engine/src/data ${found}. ` +
+      `Renovate's ${what} not available: the generated file in packages/engine/data ${found}. ` +
       "Run `pnpm --filter @renovate-config-debugger/engine generate:registries`.",
   };
 }

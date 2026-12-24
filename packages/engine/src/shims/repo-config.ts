@@ -15,7 +15,7 @@
  * probe per candidate — hence a 404 reads as null rather than
  * `PRESET_DEP_NOT_FOUND`.
  */
-import { config as configFileNames } from "../data/repository-files.generated.json";
+import { config as configFileNames } from "../../data/repository-files.generated.json";
 import { isString } from "../is";
 import { jsonDocument } from "../json";
 import type { HostPlatform } from "./presets/host-transport";

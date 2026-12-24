@@ -1,5 +1,5 @@
-import { names as datasourceNames } from "./data/datasources.generated.json";
-import { names as managerNames } from "./data/managers.generated.json";
+import { names as datasourceNames } from "../data/datasources.generated.json";
+import { names as managerNames } from "../data/managers.generated.json";
 
 /**
  * Roadmap 047: sorted datasource/manager name lists for the config-builder's

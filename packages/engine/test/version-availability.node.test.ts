@@ -1,7 +1,7 @@
 import { getOptions } from "renovate/dist/config/options/index.js";
 import { groups } from "renovate/dist/config/presets/internal/index.js";
 import { expect, test } from "vitest";
-import table from "../src/data/version-availability.generated.json";
+import table from "../data/version-availability.generated.json";
 import { inRange } from "../../cli/src/version-range";
 import { listDatasourceNames, listManagerNames } from "../src/registries";
 import { renovateVersion } from "../src/version";

@@ -1,6 +1,6 @@
-import { defaultVersionings, fallbackVersioning } from "./data/datasources.generated.json";
-import { custom as customManagers } from "./data/managers.generated.json";
-import { earlyLookup, lookup } from "./data/options.generated.json";
+import { defaultVersionings, fallbackVersioning } from "../data/datasources.generated.json";
+import { custom as customManagers } from "../data/managers.generated.json";
+import { earlyLookup, lookup } from "../data/options.generated.json";
 import { isNonEmptyString, isNullOrUndefined, isPlainObject, isString, ownValue } from "./is";
 import { jsonEqual, jsonText } from "./json";
 import { listDatasourceNames, listManagerNames } from "./registries";

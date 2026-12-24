@@ -14,7 +14,7 @@
  * modules/manager/npm/extract/yarn.js gets its own shim (npm-yarn.ts): its two
  * entry points DO run during npm extraction and need honest return values.
  */
-import { ecrHostPattern, ecrPublicHostPattern } from "../data/datasources.generated.json";
+import { ecrHostPattern, ecrPublicHostPattern } from "../../data/datasources.generated.json";
 
 function unavailable(): never {
   throw new Error("datasource lookups are not available in the browser engine");
