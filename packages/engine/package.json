@@ -28,11 +28,11 @@
     "fast-json-patch": "3.2.0",
     "json5": "2.2.3",
     "pathe": "2.0.3",
-    "renovate": "45.44.5"
+    "renovate": "45.47.1"
   },
   "devDependencies": {
     "typescript": "7.1.2",
-    "vite": "8.4.4",
+    "vite": "8.4.5",
     "vitest": "5.1.2"
   }
 }
