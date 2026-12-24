@@ -1,0 +1,141 @@
+import {
+  type ConfigFileId,
+  LAYER_FILE_IDS,
+  LAYER_FILE_LABELS,
+  type LayerFileId,
+} from "@/lib/config-files";
+import { openPickerOnEnter } from "@/lib/select-picker";
+
+/**
+ * The editor's documents, in its title bar: the repo config, one tab per
+ * self-hosted layer in use, and a picker that adds one. With no layer open this
+ * is the file-name select it has always been, plus the picker.
+ */
+
+export interface FileTabsProps {
+  fileName: string;
+  onFileNameChange: (value: string) => void;
+  active: ConfigFileId;
+  openLayers: readonly LayerFileId[];
+  onOpen: (id: ConfigFileId) => void;
+  onClose: (id: LayerFileId) => void;
+}
+
+/** The repo document: its name picks the format while it is on screen, and
+ *  brings it back while it is not. */
+function RepoTab({
+  fileName,
+  onFileNameChange,
+  active,
+  onOpen,
+}: Pick<FileTabsProps, "fileName" | "onFileNameChange" | "active" | "onOpen">) {
+  if (active !== "repo") {
+    return (
+      <button
+        type="button"
+        className="file-tab"
+        aria-pressed={false}
+        onClick={() => onOpen("repo")}
+      >
+        {fileName}
+      </button>
+    );
+  }
+  return (
+    <select
+      className="ctl"
+      aria-label="Config file name"
+      value={fileName}
+      onChange={(e) => onFileNameChange(e.target.value)}
+      onKeyDown={openPickerOnEnter}
+    >
+      <option value="renovate.json">renovate.json</option>
+      <option value="renovate.json5">renovate.json5</option>
+    </select>
+  );
+}
+
+function LayerTab({
+  id,
+  active,
+  onOpen,
+  onClose,
+}: { id: LayerFileId } & Pick<FileTabsProps, "active" | "onOpen" | "onClose">) {
+  const label = LAYER_FILE_LABELS[id];
+  return (
+    <span className={`file-tab-group${active === id ? " active" : ""}`}>
+      <button
+        type="button"
+        className="file-tab"
+        aria-pressed={active === id}
+        onClick={() => onOpen(id)}
+      >
+        {label}
+      </button>
+      <button
+        type="button"
+        className="file-tab-close"
+        aria-label={`Remove ${label.toLowerCase()}`}
+        title="Run without this config"
+        onClick={() => onClose(id)}
+      >
+        ×
+      </button>
+    </span>
+  );
+}
+
+function AddLayer({ openLayers, onOpen }: Pick<FileTabsProps, "openLayers" | "onOpen">) {
+  const missing = LAYER_FILE_IDS.filter((id) => !openLayers.includes(id));
+  if (missing.length === 0) {
+    return null;
+  }
+  return (
+    <select
+      className="ctl"
+      aria-label="Add a bot config"
+      title="Self-hosted bot? Add its global or inherited config"
+      value=""
+      onChange={(e) => {
+        const id = missing.find((layer) => layer === e.target.value);
+        if (id !== undefined) {
+          onOpen(id);
+        }
+      }}
+      onKeyDown={openPickerOnEnter}
+    >
+      <option value="" hidden>
+        +
+      </option>
+      {missing.map((id) => (
+        <option key={id} value={id}>
+          {LAYER_FILE_LABELS[id]}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+export function FileTabs({
+  fileName,
+  onFileNameChange,
+  active,
+  openLayers,
+  onOpen,
+  onClose,
+}: FileTabsProps) {
+  return (
+    <span className="file-tabs">
+      <RepoTab
+        fileName={fileName}
+        onFileNameChange={onFileNameChange}
+        active={active}
+        onOpen={onOpen}
+      />
+      {openLayers.map((id) => (
+        <LayerTab key={id} id={id} active={active} onOpen={onOpen} onClose={onClose} />
+      ))}
+      <AddLayer openLayers={openLayers} onOpen={onOpen} />
+    </span>
+  );
+}

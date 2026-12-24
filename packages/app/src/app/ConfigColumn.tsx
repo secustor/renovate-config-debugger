@@ -7,12 +7,15 @@ import { BuildStamp, BuildVerifyLine } from "@/components/BuildInfo";
 import { type AuthState, GithubAuthHint } from "@/components/GithubAuthHint";
 import { LandingIntro, LandingLaunch, LandingSteps } from "@/features/editor/Landing";
 import { NoticeBar } from "@/features/editor/NoticeBar";
+import { type LayerFileEditorProps, LayerFileEditor } from "@/features/editor/LayerFileEditor";
 import { LoadOverlay } from "@/features/editor/LoadOverlay";
 import type { LogDeps } from "@/app/use-log-deps";
 import type { RepoLoad } from "@/app/use-repo-load";
 import { StageRailPreview } from "@/components/StageRail";
 import type { PresetHoverContext } from "@/lib/preset-hover";
 import type { RepoPickerView } from "@/types/repo";
+import { LAYER_FILE_LABELS } from "@/lib/config-files";
+import type { ConfigFiles } from "./use-config-files";
 
 /** Roadmap 075: what Run refuses while the repo-load overlay is up — the
  *  design's disabled-primary rule, spelled once for both Run buttons. */
@@ -63,6 +66,10 @@ interface ConfigColumnProps {
   authUser: StoredUser | null;
   // ConfigToolbar
   onFileNameChange: (value: string) => void;
+  /** Which of the editor's documents is on screen (097), and the self-hosted
+   *  layer it is showing; null while that is the repo config. */
+  files: ConfigFiles;
+  layer: Pick<LayerFileEditorProps, "id" | "value" | "onChange" | "error"> | null;
   canRevert: boolean;
   onRevert: () => void;
   /** Re-indents the editor's text in place — see ConfigToolbar's prop doc. */
@@ -140,6 +147,8 @@ export function ConfigColumn({
   repoPicker,
   authUser,
   onFileNameChange,
+  files,
+  layer,
   canRevert,
   onRevert,
   onFormat,
@@ -165,21 +174,28 @@ export function ConfigColumn({
   // toolbar (file name, Load repo or log…, Format/Revert, Run).
   const toolbar = (
     <ConfigToolbar
-      fileName={fileName}
-      onFileNameChange={onFileNameChange}
+      tabs={{
+        fileName,
+        onFileNameChange,
+        active: files.active,
+        openLayers: files.openLayers,
+        onOpen: files.open,
+        onClose: files.close,
+      }}
+      documentName={layer === null ? fileName : LAYER_FILE_LABELS[layer.id].toLowerCase()}
       repoFormOpen={repoLoad.repoFormOpen}
       repoToggleRef={repoLoad.repoToggleRef}
       onToggleRepoForm={repoLoad.toggleRepoForm}
       logSource={logSource}
       onClearLog={logDeps.clear}
-      canRevert={canRevert}
+      canRevert={canRevert && layer === null}
       onRevert={onRevert}
       onFormat={onFormat}
       untrustedHost={untrustedHost}
       onTrustUntrustedHost={onTrustUntrustedHost}
       // Roadmap 077: the document's own copy — lazy, so typing never
       // serializes anything.
-      getConfigText={() => value}
+      getConfigText={() => layer?.value ?? value}
       // The landing's title bar carries the DOCUMENT only; Format and Run
       // arrive with the result (the landing has its own, larger Run — one
       // primary action per screen; Share lives in the header since 077).
@@ -236,6 +252,11 @@ export function ConfigColumn({
         onRun={onRun}
         presetHover={presetHover}
         titleBar={toolbar}
+        layer={
+          layer === null ? null : (
+            <LayerFileEditor key={layer.id} {...layer} onRun={onRun} presetHover={presetHover} />
+          )
+        }
         overlay={overlay}
       />
     </div>

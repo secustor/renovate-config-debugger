@@ -24,6 +24,7 @@
 import type { STAGE_IDS as ENGINE_STAGE_IDS } from "@renovate-config-debugger/engine";
 import { isNonEmptyString, isPlainObject, isString } from "@renovate-config-debugger/engine/is";
 import { errorMessage } from "@renovate-config-debugger/engine/errors";
+import { stripJsonc } from "./strip-jsonc";
 
 // ---------------------------------------------------------------------------
 // Deep pollution guard
@@ -299,12 +300,12 @@ export interface LayerParseResult {
 /**
  * Replaces `parseLayerText`'s hand-rolled `typeof`/`Array.isArray` check.
  * Empty text = layer off (unchanged). A parse failure keeps `JSON.parse`'s
- * own error text verbatim (unchanged — the field's error message has always
+ * own error text verbatim, once the text without comments and trailing commas
+ * has failed too (unchanged — the field's error message has always
  * been "Not valid JSON: <native message>", no translation layer to preserve
  * here). A value that parses but isn't usable keeps the EXACT existing
- * string `"must be a JSON object"` so the `parse.error` row in
- * `features/pipeline/StageLayerEditor.tsx` (rendered once per layer by
- * `PipelinePanel`) and anything depending on that text keep reading the same
+ * string `"must be a JSON object"` so the `error` row in
+ * `features/editor/LayerFileEditor.tsx` and anything depending on that text keep reading the same
  * way — now covering the pollution case too (a `__proto__`/`constructor`/
  * `prototype` key anywhere in the layer, including nested `packageRules[n]`,
  * is rejected with the same message rather than silently reaching a merge).
@@ -318,7 +319,11 @@ export function parseLayerJson(text: string): LayerParseResult {
   try {
     parsed = JSON.parse(trimmed);
   } catch (err) {
-    return { error: errorMessage(err) };
+    try {
+      parsed = JSON.parse(stripJsonc(trimmed));
+    } catch {
+      return { error: errorMessage(err) };
+    }
   }
   if (!isValidConfigObject(parsed)) {
     return { error: "must be a JSON object" };
