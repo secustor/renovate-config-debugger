@@ -1,3 +1,4 @@
+import { fallbackVersioning } from "./data/datasources.generated.json";
 import { errorMessage } from "./errors";
 import { isNonEmptyString, isString } from "./is";
 import {
@@ -179,8 +180,10 @@ class Lookup {
         "this tool cannot check conda versions, because its build leaves the conda parser out. Renovate supports them",
       );
     }
-    if (name !== "semver-coerced" && this.api === getVersioningApi("semver-coerced")) {
-      notes.push(`"${options.versioning}" is not a versioning; Renovate uses semver-coerced`);
+    if (name !== fallbackVersioning && this.api === getVersioningApi(fallbackVersioning)) {
+      notes.push(
+        `"${options.versioning}" is not a versioning; Renovate uses ${fallbackVersioning}`,
+      );
     }
   }
 

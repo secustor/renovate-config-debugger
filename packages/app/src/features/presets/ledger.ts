@@ -1,4 +1,5 @@
 import type { PresetNode } from "@renovate-config-debugger/engine";
+import { groups as presetGroups } from "@renovate-config-debugger/engine/data/presets";
 import { plural } from "@/lib/format";
 import {
   computeTreeStats,
@@ -152,29 +153,11 @@ const FAMILY_ALL_BELOW = FAMILY_MAX;
 const SAMPLE_MAX = 5;
 
 /**
- * The preset groups docs.renovatebot.com publishes a page for, spelled exactly
- * as the URL segment (`presets-mergeConfidence/`, case included). An allowlist
- * rather than a formula: a link that 404s is worse than one that lands on the
- * general presets page, and the groups only change when Renovate adds one.
+ * docs.renovatebot.com has a page per built-in group, spelled as the URL segment
+ * (`presets-mergeConfidence/`, case included). An allowlist rather than a formula: a link that
+ * 404s is worse than one that lands on the general presets page.
  */
-const DOC_GROUPS = new Set([
-  "abandonments",
-  "config",
-  "customManagers",
-  "default",
-  "docker",
-  "global",
-  "group",
-  "helpers",
-  "mergeConfidence",
-  "monorepo",
-  "packages",
-  "preview",
-  "replacements",
-  "schedule",
-  "security",
-  "workarounds",
-]);
+const DOC_GROUPS = new Set(presetGroups);
 
 /** Renovate's own page on what a preset IS — the health box's `docs ↗`, and
  *  the fallback for every reference no docs page describes. */

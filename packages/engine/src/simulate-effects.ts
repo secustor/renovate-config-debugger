@@ -2,6 +2,7 @@ import { isString } from "./is";
 import { jsonEqual } from "./json";
 import {
   bumpPackageVersion as bumpVersionManagers,
+  custom as customManagers,
   updateLockedDependency as updateLockedDependencyManagers,
 } from "./data/managers.generated.json";
 import { getDefaultConfig, getOptions, managerRangeStrategies } from "./renovate-adapter";
@@ -61,7 +62,7 @@ export function managerStrategy(
 ): EffectiveRangeStrategy | undefined {
   const { manager } = dep;
   // A custom manager has no strategy of its own upstream.
-  if (manager === undefined || manager === "regex" || manager === "jsonata") {
+  if (manager === undefined || customManagers.includes(manager)) {
     return undefined;
   }
   const configured = config.rangeStrategy;

@@ -1,6 +1,7 @@
 import { isNullOrUndefined, isPlainObject, isString, ownValue } from "./is";
 import { jsonEqual } from "./json";
 import { defaultVersionings } from "./data/datasources.generated.json";
+import { managerScoped } from "./data/options.generated.json";
 import {
   applyDatasourceDefaultConfig,
   getDefaultConfig,
@@ -33,10 +34,7 @@ export interface BaseConfig {
 
 /** Read from the manager's config after the last rule, so neither a rule nor an
  *  update-type block can set them (upstream `applyManagerScopedOptions`). */
-export const MANAGER_SCOPED_OPTIONS = [
-  "minimumReleaseAgePackageManager",
-  "minimumReleaseAgePackageManagerSync",
-] as const;
+export const MANAGER_SCOPED_OPTIONS: readonly string[] = managerScoped;
 
 /** Merged for every update of the manager, and never what a reader asks about. */
 const UNREPORTED_KEYS: ReadonlySet<string> = new Set([

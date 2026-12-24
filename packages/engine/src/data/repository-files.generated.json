@@ -15,5 +15,43 @@
     ".renovaterc.jsonc",
     ".renovaterc.json5",
     "package.json"
-  ]
+  ],
+  "lock": {
+    "npm": [
+      "yarn.lock",
+      "package-lock.json",
+      "npm-shrinkwrap.json",
+      "pnpm-lock.yaml"
+    ],
+    "bun": [
+      "bun.lock",
+      "bun.lockb"
+    ],
+    "deno": [
+      "deno.lock"
+    ],
+    "pep621": [
+      "pdm.lock",
+      "pixi.lock",
+      "uv.lock"
+    ]
+  },
+  "registry": {
+    "cargo": [
+      ".cargo/config",
+      ".cargo/config.toml"
+    ],
+    "maven": [
+      "settings.xml"
+    ],
+    "npm": [
+      ".npmrc",
+      ".yarnrc",
+      ".yarnrc.yml",
+      "pnpm-workspace.yaml"
+    ],
+    "nuget": [
+      "nuget.config"
+    ]
+  }
 }

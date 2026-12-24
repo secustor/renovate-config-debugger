@@ -124,6 +124,10 @@
     "woodpecker",
     "xcodegen"
   ],
+  "custom": [
+    "regex",
+    "jsonata"
+  ],
   "updateDependency": [
     "ant",
     "bun",

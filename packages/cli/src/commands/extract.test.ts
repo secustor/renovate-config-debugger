@@ -132,6 +132,12 @@ describe("extract", () => {
     expect(run.stdout).toContain("for Renovate too: .npmrc, .yarnrc");
   });
 
+  test("names both spellings of the cargo config", async () => {
+    const path = await materialize("Cargo.toml", "Cargo.toml");
+    const run = await runCli(["extract", path]);
+    expect(run.stdout).toContain("for Renovate too: .cargo/config, .cargo/config.toml.");
+  });
+
   test("--file adds a lock file, which can decide whose rows Renovate keeps", async () => {
     const path = await materialize("package.json", "package.json");
     const lock = join(path, "..", "bun.lock");

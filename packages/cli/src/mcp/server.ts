@@ -11,6 +11,7 @@ import {
   type TraceResult,
   type ValidationMessage,
 } from "@renovate-config-debugger/engine";
+import { updateTypes } from "@renovate-config-debugger/engine/data/options";
 import {
   type SourceFilter,
   validatedConfigOf,
@@ -259,21 +260,7 @@ const DEP = z
       .string()
       .optional()
       .describe("The property several dependencies take their version from (maven, gradle)."),
-    updateType: z
-      .enum([
-        "major",
-        "minor",
-        "patch",
-        "pin",
-        "digest",
-        "pinDigest",
-        "lockFileMaintenance",
-        "lockfileUpdate",
-        "rollback",
-        "bump",
-        "replacement",
-      ])
-      .optional(),
+    updateType: z.enum(updateTypes).optional(),
     isBump: z.boolean().optional(),
     isBreaking: z.boolean().optional(),
     pending: z

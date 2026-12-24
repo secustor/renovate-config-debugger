@@ -118,6 +118,13 @@ describe("checkVersions (shimmed)", () => {
     expect(result.candidates).toEqual([]);
   });
 
+  it("says that ignoreDeprecated for one update type comes too late", async () => {
+    const { notes } = await check({ major: { ignoreDeprecated: false } }, NPM, "2.0.0");
+    expect(notes).toEqual([
+      expect.stringContaining("`ignoreDeprecated: false` is set for major updates only"),
+    ]);
+  });
+
   it("says which candidate it took as the current version of a range", async () => {
     const { notes } = await check({}, { ...NPM, currentValue: "^1.0.0" }, "1.2.0", "2.0.0");
     expect(notes).toEqual([expect.stringContaining("takes 1.2.0 as the current one")]);

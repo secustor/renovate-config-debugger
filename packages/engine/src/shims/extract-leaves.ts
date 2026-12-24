@@ -3,7 +3,7 @@
  * module scope but never calls on the single-file extract path (roadmap 078):
  *
  * - modules/datasource/docker/ecr.js — @aws-sdk/client-ecr; the two regexes
- *   are copied verbatim because docker's common.js runs them on registry
+ *   are generated because docker's common.js runs them on registry
  *   hosts, the auth call cannot happen without a lookup.
  * - modules/datasource/maven/util.js — @aws-sdk/client-s3 + node:stream;
  *   download helpers used only at lookup time.
@@ -14,6 +14,7 @@
  * modules/manager/npm/extract/yarn.js gets its own shim (npm-yarn.ts): its two
  * entry points DO run during npm extraction and need honest return values.
  */
+import { ecrHostPattern, ecrPublicHostPattern } from "../data/datasources.generated.json";
 
 function unavailable(): never {
   throw new Error("datasource lookups are not available in the browser engine");
@@ -21,12 +22,8 @@ function unavailable(): never {
 
 // ---- modules/datasource/docker/ecr.js --------------------------------------
 
-// Verbatim from the pinned dist (regEx() there is just a caching RegExp
-// factory): the fips group must stay NON-capturing — both consumers
-// destructure group 1 as the region (`const [, region] = ecrRegex.exec(…)`).
-export const ecrRegex =
-  /\d+\.(?:dkr\.ecr|dkr-ecr)(?:-fips)?\.([-a-z0-9]+)\.(?:amazonaws\.com|on\.aws|amazonaws\.com\.cn|on\.amazonwebservices\.com\.cn|amazonaws\.eu|on\.amazonwebservices\.eu|c2s\.ic\.gov|on\.aws\.ic\.gov|sc2s\.sgov\.gov|on\.aws\.scloud|scloud\.adc-e\.uk|on\.cloud-aws\.adc-e\.uk|csp\.hci\.ic\.gov|on\.aws\.hci\.ic\.gov|)/;
-export const ecrPublicRegex = /public\.ecr\.aws|ecr-public\.aws\.com/;
+export const ecrRegex = new RegExp(ecrHostPattern);
+export const ecrPublicRegex = new RegExp(ecrPublicHostPattern);
 
 export function getECRAuthToken(): Promise<null> {
   return Promise.resolve(null);

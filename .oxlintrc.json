@@ -433,8 +433,8 @@
                 // are how the app names the engine's shapes in ~150 files —
                 // hence `allowTypeImports`. Runtime access goes through the
                 // narrow subpaths (`/is`, `/json`, `/contracts`, `/text-scan`,
-                // `/schema`, `/simulate-missing-inputs`) or through
-                // `loadEngine()`. `/is` and `/json` are the two this ban sends
+                // `/schema`, `/simulate-missing-inputs`, the small files of
+                // `/data/*`) or through `loadEngine()`. `/is` and `/json` are the two this ban sends
                 // most authors to; every banner subpath is a zero-import file
                 // precisely so reaching it from the ENTRY chunk is free, and
                 // `/simulate-missing-inputs` — which has imports — stays

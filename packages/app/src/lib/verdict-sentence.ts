@@ -1,10 +1,10 @@
 import type { RuleAttribution, SimulationResult } from "@renovate-config-debugger/engine";
+import { updateTypeBlocks } from "@renovate-config-debugger/engine/data/options";
 import { isNonEmptyString, isPlainObject, isString } from "@renovate-config-debugger/engine/is";
 import { jsonText } from "@renovate-config-debugger/engine/json";
 import { pluralWord } from "./format";
 import { ruleOriginLayer } from "./rule-filters";
 import { isFailingClause } from "./rule-verdict";
-import { UPDATE_TYPE_KEYS } from "./update-type-keys";
 
 /** A config value in a plain-language sentence: `[a, b]`, `"x"`, `42`. */
 function plainValue(value: unknown): string {
@@ -70,7 +70,7 @@ function automergeScopeSource(
 /** Keys the sentence never names: prose, bookkeeping, or a consequence of
  *  another key it does name. */
 const UNNAMED_KEYS: ReadonlySet<string> = new Set([
-  ...UPDATE_TYPE_KEYS,
+  ...updateTypeBlocks,
   "description",
   "groupSlug",
   "skipReason",

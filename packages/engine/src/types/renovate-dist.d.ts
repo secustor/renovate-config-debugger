@@ -468,9 +468,23 @@ declare module "renovate/dist/modules/manager/api.js" {
     updateDependency?: unknown;
     bumpPackageVersion?: unknown;
     updateLockedDependency?: unknown;
+    lockFileMaintenanceSupport?: { fileNames: string[] };
   }
   const managers: ReadonlyMap<string, Manager>;
   export default managers;
+}
+
+declare module "renovate/dist/modules/datasource/docker/ecr.js" {
+  export const ecrRegex: RegExp;
+  export const ecrPublicRegex: RegExp;
+}
+
+declare module "renovate/dist/modules/datasource/maven/common.js" {
+  export const MAVEN_REPO: string;
+}
+
+declare module "renovate/dist/modules/manager/custom/index.js" {
+  export const customManagerList: string[];
 }
 
 declare module "renovate/dist/modules/platform/api.js" {
