@@ -41,3 +41,22 @@ test("a share link leaves the global config's credentials behind", async ({ page
   await expect(opened).toContainText("kept");
   await expect(opened).not.toContainText("token");
 });
+
+test("the editor knows the options of the layer on screen", async ({ page }) => {
+  await gotoAppAtDefaultConfig(page);
+  const flagged = page.locator(".layer-file .cm-lintRange");
+
+  const global = await openLayerFile(page, "global");
+  await global.fill('{ "platform": "nope" }');
+  await expect(flagged).toHaveText('"nope"', { timeout: 30_000 });
+  await global.fill('{ "platform": "gitlab", "onboarding": false }');
+  await expect(flagged).toHaveCount(0);
+  await global.fill("");
+  await global.pressSequentially('{ "onboardingB', { delay: 50 });
+  await expect(page.locator(".cm-tooltip-autocomplete")).toContainText("onboardingBranch");
+
+  // Only the bot itself may choose its platform.
+  const inherited = await openLayerFile(page, "inherit");
+  await inherited.fill('{ "platform": "gitlab" }');
+  await expect(page.locator(".layer-file .cm-lintPoint")).toHaveCount(1);
+});

@@ -81,6 +81,7 @@ export const ConfigEditor = forwardRef<ConfigEditorHandle, Props>(function Confi
     cmRef,
     compartment,
     json5: fileName.endsWith(".json5"),
+    layer: null,
     presetHover,
   });
 

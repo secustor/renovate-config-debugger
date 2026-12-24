@@ -36,7 +36,9 @@ and every option whose values can hold a credential, such as `secrets`, `env` an
 host rule `headers`. The same encoding carries the session across the GitHub
 sign-in, so a token typed into a layer has to be entered again after it.
 
-## Limits
+## Completion, hover and validation
 
-The editor's schema is the repository one: global-only options are not flagged,
-but they are not completed either.
+Renovate ships one schema, for repositories, and it rejects every global-only
+option. The engine's `layerSchema` derives one per layer from the option table: a
+global config may use all options, an inherited config only the global ones that
+declare `inheritConfigSupport`.

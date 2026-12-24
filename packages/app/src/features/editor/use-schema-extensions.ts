@@ -1,6 +1,7 @@
 import type { Compartment, ReactCodeMirrorRef } from "@uiw/react-codemirror";
 import { type RefObject, useEffect } from "react";
 import { useLatestRef } from "@/hooks/use-latest-ref";
+import type { LayerFileId } from "@/lib/config-files";
 import type { PresetHoverContext } from "@/lib/preset-hover";
 
 /**
@@ -17,11 +18,14 @@ export function useSchemaExtensions({
   cmRef,
   compartment,
   json5,
+  layer,
   presetHover,
 }: {
   cmRef: RefObject<ReactCodeMirrorRef | null>;
   compartment: Compartment;
   json5: boolean;
+  /** The self-hosted layer this document is, or null for the repo config. */
+  layer: LayerFileId | null;
   presetHover: PresetHoverContext | null;
 }): void {
   const presetHoverRef = useLatestRef(presetHover);
@@ -31,7 +35,7 @@ export function useSchemaExtensions({
       try {
         const { buildSchemaExtensions, warmSchemaCaches } =
           await import("@/platform/editor-schema");
-        const schemaExtensions = await buildSchemaExtensions(json5, presetHoverRef);
+        const schemaExtensions = await buildSchemaExtensions(json5, layer, presetHoverRef);
         if (cancelled) {
           return;
         }
@@ -54,5 +58,5 @@ export function useSchemaExtensions({
     return () => {
       cancelled = true;
     };
-  }, [json5, cmRef, compartment, presetHoverRef]);
+  }, [json5, layer, cmRef, compartment, presetHoverRef]);
 }

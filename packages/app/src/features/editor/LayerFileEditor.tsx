@@ -60,7 +60,7 @@ export function LayerFileEditor({
   const compartment = useMemo(() => new Compartment(), []);
   // JSON5 rather than JSON: a layer may carry comments and trailing commas.
   const cmRef = useRef<ReactCodeMirrorRef>(null);
-  useSchemaExtensions({ cmRef, compartment, json5: true, presetHover });
+  useSchemaExtensions({ cmRef, compartment, json5: true, layer: id, presetHover });
   const extensions = useMemo(
     () => [
       runKeymap(onRunRef),
