@@ -30,7 +30,7 @@ import { EMPTY_REPO_DEPS, repoDepsOfFile } from "./repo-deps";
 import { useLatestRef } from "@/hooks/use-latest-ref";
 import { loadEngine } from "@/platform/engine-chunk";
 import { loadRepoFile, loadRepoTree } from "@/platform/run";
-import { causedErrorMessage } from "@renovate-config-debugger/engine/errors";
+import { causedErrorMessage, causedStatusCode } from "@renovate-config-debugger/engine/errors";
 import type { ExtractableWalkOptions, ExtractOutcome } from "@renovate-config-debugger/engine";
 import type { LoadedRepo, RepoDep, RepoDepFile, RepoDepsView } from "@/types/repo";
 
@@ -219,9 +219,17 @@ async function discover(
   // rate limit on requests whose answer is already known. Extraction stays
   // sequential below: the engine serializes it (module-level renovate state)
   // against every other engine task.
-  const contents = await mapWithLimit(taken, FETCH_CONCURRENCY, (match) =>
-    loadRepoFile({ ...fileRequest, path: match.path }, opts),
-  );
+  const contents = await mapWithLimit(taken, FETCH_CONCURRENCY, async (match) => {
+    try {
+      return await loadRepoFile({ ...fileRequest, path: match.path }, opts);
+    } catch (err) {
+      // A 5xx says nothing about the other files, so only this one is unreadable.
+      if ((causedStatusCode(err) ?? 0) >= 500) {
+        return null;
+      }
+      throw err;
+    }
+  });
   const deps: RepoDep[] = [];
   // What each READ file turned into, keyed by path; the files nothing is
   // recorded for are the ones the cap dropped (`not-read` below). Every count
