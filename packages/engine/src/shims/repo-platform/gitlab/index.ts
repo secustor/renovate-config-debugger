@@ -98,6 +98,12 @@ export const gitlab: ListingRepoPlatform = {
     const res = await probe("gitlab", url, endpoint, signal);
     return res.ok ? res.text() : null;
   },
+  async canRead(location, ref, signal) {
+    const { repo, endpoint } = location;
+    const branch = ref ?? (await getDefaultBranch(location, signal));
+    const res = await probe("gitlab", gitlabTreeUrl(endpoint, repo, branch, 1), endpoint, signal);
+    return res.ok;
+  },
   getDefaultBranch,
   listFiles,
 };

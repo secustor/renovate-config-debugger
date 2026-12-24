@@ -12,6 +12,11 @@ export const TREE_MAX_PAGES = 50;
 
 type GiteaId = "gitea" | "forgejo";
 
+async function defaultBranchOf(res: Response): Promise<string> {
+  const body = (await res.json()) as { default_branch?: string };
+  return body.default_branch ?? "main";
+}
+
 /**
  * Gitea's contents and tree APIs, which Forgejo serves unchanged. The tree's
  * own `truncated` flag is unreliable (Forgejo keeps it true on the last page),
@@ -29,8 +34,7 @@ export function giteaLike(id: GiteaId, defaultEndpoint: string): ListingRepoPlat
         id,
       );
     }
-    const body = (await res.json()) as { default_branch?: string };
-    return body.default_branch ?? "main";
+    return defaultBranchOf(res);
   }
 
   async function listFiles(
@@ -92,6 +96,19 @@ export function giteaLike(id: GiteaId, defaultEndpoint: string): ListingRepoPlat
         return null;
       }
       return body.content ? decodeBase64(body.content) : "";
+    },
+    // The tree rather than the contents root, which times out on large repositories.
+    async canRead({ repo, endpoint }, ref, signal) {
+      let branch = ref;
+      if (branch === undefined) {
+        const res = await probe(id, giteaRepoUrl(endpoint, repo), endpoint, signal);
+        if (!res.ok) {
+          return false;
+        }
+        branch = await defaultBranchOf(res);
+      }
+      const res = await probe(id, giteaTreeUrl(endpoint, repo, branch, 1, 1), endpoint, signal);
+      return res.ok;
     },
     listFiles,
   };
