@@ -346,8 +346,8 @@ importers:
         specifier: 2.0.3
         version: 2.0.3
       renovate:
-        specifier: 45.47.1
-        version: 45.47.1(supports-color@10.2.2)(typanion@3.14.0)
+        specifier: 45.47.2
+        version: 45.47.2(supports-color@10.2.2)(typanion@3.14.0)
     devDependencies:
       typescript:
         specifier: 7.1.2
@@ -3584,8 +3584,8 @@ packages:
     resolution: {integrity: sha512-v8H9jN8c5LfRsefPOHfLctPjjH1+HpsdF+p0GrhuCC7Nnk/Ha51m1+xto9oB172tWyVyQB/1AzucWwVXW7FTwA==}
     engines: {node: ^20.19.0 || >=22.12.0}
 
-  google-auth-library@11.4.0:
-    resolution: {integrity: sha512-srwp45k3yG3hyZhE/RphOhRyFO5bEW7uSKtDfJ8qBL76bgP7gRO16rFbXAF1yzltPPaPLzSG+irOCrtnMONiQg==}
+  google-auth-library@11.4.1:
+    resolution: {integrity: sha512-PendZ+c9zzT1LeDURlleb9yzRsuPQbettzSNd5xZlsNPPOG774NVQhWBwa3gMBmUk0w9L9SHGVYqgj2Ed/lB+g==}
     engines: {node: '>=22'}
 
   google-logging-utils@1.1.3:
@@ -5151,8 +5151,8 @@ packages:
   remark@15.0.1:
     resolution: {integrity: sha512-Eht5w30ruCXgFmxVUSlNWQ9iiimq07URKeFS3hNc8cUWy1llX4KDWfyEDZRycMc+znsN9Ux5/tJ/BFdgdOwA3A==}
 
-  renovate@45.47.1:
-    resolution: {integrity: sha512-kGt7t39Vd7yC6oKPNP8rSKZmdNVtHjEffa3itv2K+9fKscPaIsNkgrF3L9j3OQcSin89TKt+o3UrQuQRsZcoLQ==}
+  renovate@45.47.2:
+    resolution: {integrity: sha512-tAIXN61jxJtbizGvraTcNRj3kucpoGbyYGfpTwHXYq31kedF+fedO4+/B50i4DgZH+SE6mP5yRnHr39fdq2d8Q==}
     engines: {node: ^24.22.3 || ^26.13.1, pnpm: ^11.0.0}
     hasBin: true
 
@@ -9293,7 +9293,7 @@ snapshots:
     dependencies:
       picomatch: 4.0.7
 
-  google-auth-library@11.4.0(supports-color@10.2.2):
+  google-auth-library@11.4.1(supports-color@10.2.2):
     dependencies:
       base64-js: 1.5.1
       ecdsa-sig-formatter: 1.0.11
@@ -11067,7 +11067,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  renovate@45.47.1(supports-color@10.2.2)(typanion@3.14.0):
+  renovate@45.47.2(supports-color@10.2.2)(typanion@3.14.0):
     dependencies:
       '@aws-sdk/client-codecommit': 3.1176.0
       '@aws-sdk/client-ec2': 3.1176.0
@@ -11141,7 +11141,7 @@ snapshots:
       github-url-from-git: 1.5.0
       glob: 14.0.9
       global-agent: 3.0.0
-      google-auth-library: 11.4.0(supports-color@10.2.2)
+      google-auth-library: 11.4.1(supports-color@10.2.2)
       got: 16.3.2
       graph-data-structure: 4.5.0
       handlebars: 4.7.10
