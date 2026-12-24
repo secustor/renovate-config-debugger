@@ -55,10 +55,14 @@ export interface RepoConfigResult {
 /** Thrown when every documented location was probed and none held a config. */
 export class RepoConfigNotFoundError extends Error {
   readonly probed: string[];
-  constructor(repo: string, probed: string[]) {
+  /** The repository itself was readable, so it really has no config; false when
+   *  it (or the ref) is missing or private, which a host does not tell apart. */
+  readonly repoReadable: boolean;
+  constructor(repo: string, probed: string[], repoReadable: boolean) {
     super(`No Renovate config found in ${repo} (tried ${probed.length} locations)`);
     this.name = "RepoConfigNotFoundError";
     this.probed = probed;
+    this.repoReadable = repoReadable;
   }
 }
 
@@ -128,7 +132,7 @@ export async function fetchRepoConfig(req: RepoConfigRequest): Promise<RepoConfi
     return { fileName, content: raw.trim() === "" ? "{}" : raw, probed };
   }
 
-  throw new RepoConfigNotFoundError(req.repo, probed);
+  throw new RepoConfigNotFoundError(req.repo, probed, await module.canRead(location, ref));
 }
 
 /**

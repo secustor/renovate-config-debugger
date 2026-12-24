@@ -197,13 +197,21 @@ export async function extractPackageJsonConfig(raw: string): Promise<string | nu
 
 /** Probes a repository for its Renovate config file (roadmap 007). Takes the
  *  same `suppressTokens` seam as {@link run}: a repo load against an endpoint
- *  a share link chose must not carry credentials either. */
+ *  a share link chose must not carry credentials either. Null when the
+ *  repository is readable and has no config; one that may be private throws. */
 export async function loadRepoConfig(
   req: RepoConfigRequest,
   opts?: RunAuthOptions,
-): Promise<RepoConfigResult> {
+): Promise<RepoConfigResult | null> {
   const engine = await engineWithAuth(opts);
-  return engine.fetchRepoConfig(req);
+  try {
+    return await engine.fetchRepoConfig(req);
+  } catch (err) {
+    if (err instanceof engine.RepoConfigNotFoundError && err.repoReadable) {
+      return null;
+    }
+    throw err;
+  }
 }
 
 /** Roadmap 045: ONE named file from a repository (the inherited-config probe),
