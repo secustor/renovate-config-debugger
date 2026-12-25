@@ -41,6 +41,7 @@ the way.
 | `simulate`   | which `packageRules` match a hypothetical dependency  |
 | `compare`    | did an edit change behavior                           |
 | `group`      | which groups form from several updates                |
+| `versions`   | which of these versions would Renovate offer          |
 | `run`        | the whole trace                                       |
 | `docs`       | what an option means, and where it may go             |
 | `extract`    | which dependencies Renovate would extract from a file |
@@ -106,6 +107,8 @@ The rest belong to one command each.
 |              | `--config-scope <which>`     | `package-rules` (default) \| `full`                                     |
 | `group`      | `--dep <json>` (repeatable)  | one pending update per occurrence, at least two                         |
 |              | `--deps-file <file>`         | a JSON array of the same objects (strict JSON — see below)              |
+| `versions`   | `--dep`/`--dep-file`         | the dependency, with its manager, datasource and current value          |
+|              | `--candidates <a,b,…>`       | the versions to check, as the registry spells them                      |
 | `run`        | `--select <a,b,…>`           | `status\|errors\|warnings\|final\|events\|tree\|layers\|platform\|all`  |
 |              | `--keys <a,b,…>`             | only these options of `--select final`                                  |
 |              | `--config-scope <which>`     | `full` (default) \| `package-rules`                                     |
@@ -463,6 +466,48 @@ supplied — Renovate evaluates `minimumGroupSize` against the repository's real
 pending updates at run time, so "would wait" here means "these updates alone
 don't reach it", never "this group can never form". The MCP `simulate_group`
 tool is the same answer over a held run.
+
+### Version answers: `rcd versions`
+
+When a newer release exists but there is no update, or the new value is wrong,
+no `packageRule` may be involved. `versions` runs Renovate's own version filters
+and new-value code on the versions you name, with the options the config gives
+the dependency:
+
+```console
+$ rcd versions renovate.json \
+    --dep '{"depName":"a","manager":"dockerfile","datasource":"docker","currentValue":"21.0.1-jre"}' \
+    --candidates 21.0.2-jre,21.0.3-jdk
+versioning docker (from the datasource's default)
+rangeStrategy auto, which means replace here
+options ignoreUnstable=true, maxMajorIncrement=500, respectLatest=true, …
+current version 21.0.1-jre
+
+  21.0.2-jre — update: patch, new value "21.0.2-jre"
+      passed every filter
+  21.0.3-jdk — dropped by compatibility
+      not compatible with "21.0.1-jre" for the docker versioning
+```
+
+A version that Renovate drops is listed with the first filter that dropped it, in
+Renovate's order: `extractVersion`, `versionCompatibility`, `versioning` (not a
+version for that scheme), `duplicate`, `in-range-only`, `not-newer`,
+`maxMajorIncrement`, `allowedVersions`, `ignoreUnstable`, `compatibility`. The
+others are an `update`, `superseded` by a higher version in the same update, a
+`no-change` (the value in the file stays the same, or the versioning threw), or a
+`downgrade` that Renovate skips.
+
+- Write the versions as the registry spells them, prefix and suffix included.
+- Set `manager`, `datasource` and `currentValue`. For a range also set
+  `lockedVersion`, or `currentVersion` for the release in use: Renovate needs a
+  known release that satisfies the range.
+- Options set for one update type only (`major: { … }`, `matchUpdateTypes`) have
+  no effect on this stage, and the answer names them.
+- Nothing is looked up in a registry. Missing or deprecated releases, dist-tags,
+  `constraintsFiltering`, `minimumReleaseAge` and digests are not modelled, and
+  `conda` versions cannot be checked.
+
+The MCP `check_versions` tool gives the same answer over a held run.
 
 One punctuation note, since the two spellings otherwise read as the same input:
 an inline descriptor (`--dep`, `--dep-file`, `--dep-b`, `--dep-b-file`) is

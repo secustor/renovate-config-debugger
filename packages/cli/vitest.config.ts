@@ -52,13 +52,14 @@ export default defineConfig({
       {
         resolve: {
           alias: [
-            // The two specifiers the engine's shimmed tests reach the engine
+            // The specifiers the engine's shimmed tests reach the engine
             // through. Everything else in those files — the fixtures, the
             // `./helpers` import, the `renovate/dist/**` oracle imports they
             // compare AGAINST — resolves exactly as it does in the engine's
             // own run.
             { find: /^\.\.\/src\/index$/, replacement: bundledEngine },
             { find: /^\.\.\/src\/version$/, replacement: bundledEngine },
+            { find: /^\.\.\/src\/check-versions$/, replacement: bundledEngine },
           ],
         },
         plugins: [renovateShims()],

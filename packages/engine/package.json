@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./check-versions": "./src/check-versions.ts",
     "./contracts": "./src/contracts.ts",
     "./is": "./src/is.ts",
     "./errors": "./src/errors.ts",
