@@ -247,8 +247,8 @@ export function ConfigColumn({
   const editor = (
     <div className="editor-shell">
       <ConfigEditor
-        key={editorKey}
         ref={editorRef}
+        documentKey={editorKey}
         fileName={fileName}
         value={value}
         onChange={onChange}

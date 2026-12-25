@@ -1,6 +1,6 @@
 import { ProjectLinks } from "./ProjectLinks";
 import { SessionAvatar } from "@/components/SessionAvatar";
-import { SessionMenuItem } from "./SessionMenuItem";
+import { MenuItem } from "@/components/MenuItem";
 import { ThemeSwitch } from "./ThemeSwitch";
 import { useSessionMenu } from "./use-session-menu";
 import { MARK_GITHUB } from "@/data/octicons";
@@ -104,7 +104,7 @@ function AccountGroup({ signedIn, authUser, onSignIn, onSignOut, onDismiss }: Ac
     return (
       <>
         <p className="session-menu-group-label">Account</p>
-        <SessionMenuItem
+        <MenuItem
           icon={ICONS.github}
           label="Sign in with GitHub"
           note="Read-only. Needed for private presets and repositories."
@@ -114,7 +114,7 @@ function AccountGroup({ signedIn, authUser, onSignIn, onSignOut, onDismiss }: Ac
             onSignIn();
           }}
         />
-        <hr className="session-menu-sep" />
+        <hr className="menu-sep" />
       </>
     );
   }
@@ -122,8 +122,8 @@ function AccountGroup({ signedIn, authUser, onSignIn, onSignOut, onDismiss }: Ac
   return (
     <>
       <Identity authUser={authUser} />
-      <hr className="session-menu-sep" />
-      <SessionMenuItem
+      <hr className="menu-sep" />
+      <MenuItem
         icon={ICONS.repo}
         label="Manage repository access"
         href={INSTALL_URL}
@@ -131,14 +131,14 @@ function AccountGroup({ signedIn, authUser, onSignIn, onSignOut, onDismiss }: Ac
       />
       {/* Sign out vs. revoke, finally stated where it can be read. Before 066
           the difference lived in a `title` attribute on a lowercase link. */}
-      <SessionMenuItem
+      <MenuItem
         icon={ICONS.revoke}
         label="Revoke access on GitHub"
         note="Ends this app's authorization for every session, not just this browser."
         href={REVOKE_URL}
         onSelect={onDismiss}
       />
-      <SessionMenuItem
+      <MenuItem
         icon={ICONS.signOut}
         label="Sign out"
         note="Clears the token from this browser only."
@@ -148,7 +148,7 @@ function AccountGroup({ signedIn, authUser, onSignIn, onSignOut, onDismiss }: Ac
           onSignOut();
         }}
       />
-      <hr className="session-menu-sep" />
+      <hr className="menu-sep" />
     </>
   );
 }
@@ -186,8 +186,8 @@ function SessionMenuPanel({
       <div className="session-menu-theme">
         <ThemeSwitch />
       </div>
-      <hr className="session-menu-sep" />
-      <SessionMenuItem
+      <hr className="menu-sep" />
+      <MenuItem
         icon={ICONS.keyboard}
         label="Keyboard shortcuts"
         shortcut={formatShortcut(HELP_SHORTCUT)}
@@ -197,7 +197,7 @@ function SessionMenuPanel({
           onShowShortcuts();
         }}
       />
-      <hr className="session-menu-sep" />
+      <hr className="menu-sep" />
       <ProjectLinks onSelect={onDismiss} />
     </div>
   );

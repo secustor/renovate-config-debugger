@@ -323,7 +323,8 @@ header.app-header {
   fill: currentColor;
 }
 
-.session-menu-panel {
+.session-menu-panel,
+.toolbar-menu-panel {
   background: var(--surface-raised);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
@@ -366,7 +367,7 @@ header.app-header {
   font-size: 0.75rem;
 }
 
-.session-menu-sep {
+.menu-sep {
   background: var(--border);
   border: none;
   height: 1px;
@@ -385,7 +386,7 @@ header.app-header {
 
 /* One row, whether it is an anchor or a button — the distinction is about what
    the browser does with it, not about what the reader is looking at. */
-.session-menu-item {
+.menu-item {
   /* Top-aligned, NOT centered: a row with a caption is three lines tall, and
      centering pushed its icon a line and a half down while its single-line
      neighbours kept theirs at the top — a ragged icon column down the panel.
@@ -406,13 +407,13 @@ header.app-header {
   width: 100%;
 }
 
-.session-menu-item:hover,
-.session-menu-item:focus-visible {
+.menu-item:hover,
+.menu-item:focus-visible {
   background: var(--surface);
 }
 
-.session-menu-item-icon,
-.session-menu-item-ext {
+.menu-item-icon,
+.menu-item-ext {
   fill: currentColor;
   flex: none;
   /* Optically on the label's baseline given `align-items: flex-start` above. */
@@ -421,18 +422,18 @@ header.app-header {
 }
 
 /* The out-of-app glyph is a footnote, and it pins itself to the right edge. */
-.session-menu-item-ext {
+.menu-item-ext {
   margin-left: auto;
   opacity: 0.5;
 }
 
-.session-menu-item-body {
+.menu-item-body {
   min-width: 0;
 }
 
 /* Deliberately NOT inheriting the row's tone: a caption explaining what sign
    out does is not itself a destructive thing to read. */
-.session-menu-item-note {
+.menu-item-note {
   color: var(--muted);
   display: block;
   font-size: 0.73rem;
@@ -440,20 +441,20 @@ header.app-header {
   margin-top: 0.1rem;
 }
 
-.session-menu-item.danger {
+.menu-item.danger {
   color: var(--error);
 }
 
-.session-menu-item.danger:hover {
+.menu-item.danger:hover {
   background: var(--error-bg);
 }
 
-.session-menu-item.accent {
+.menu-item.accent {
   color: var(--accent);
   font-weight: 600;
 }
 
-.session-menu-item.accent .session-menu-item-icon {
+.menu-item.accent .menu-item-icon {
   opacity: 1;
 }
 
@@ -473,7 +474,8 @@ header.app-header {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .session-menu-panel {
+  .session-menu-panel,
+  .toolbar-menu-panel {
     animation: session-menu-pop 90ms ease-out;
     /* Grown out of the trigger, which is up and to the right of it. */
     transform-origin: top right;

@@ -14,6 +14,9 @@ import { runKeymap } from "./run-keymap";
 import { useSchemaExtensions } from "./use-schema-extensions";
 
 interface Props {
+  /** Moves on every wholesale load: the text box starts afresh, while the toolbar
+   *  above it keeps its focus. */
+  documentKey: number;
   fileName: string;
   value: string;
   onChange: (value: string) => void;
@@ -49,7 +52,7 @@ export interface ConfigEditorHandle {
 }
 
 export const ConfigEditor = forwardRef<ConfigEditorHandle, Props>(function ConfigEditor(
-  { fileName, value, onChange, onRun, presetHover, titleBar, layer, overlay },
+  { documentKey, fileName, value, onChange, onRun, presetHover, titleBar, layer, overlay },
   ref,
 ) {
   // Same idiom, same reason: the run keymap is built once, and reads whatever
@@ -146,6 +149,7 @@ export const ConfigEditor = forwardRef<ConfigEditorHandle, Props>(function Confi
           refusing rather than disappearing). */}
       <div className="editor-body">
         <CodeMirror
+          key={documentKey}
           ref={cmRef}
           hidden={layer !== null}
           value={value}

@@ -173,10 +173,18 @@
    card title's heading weight and takes the tighter chrome padding. */
 .editor-card-title {
   align-items: center;
+  container-name: editor-toolbar;
+  container-type: inline-size;
   display: flex;
   font-weight: 400;
   gap: 0.5rem;
   padding: 0.35rem 0.5rem;
+  position: relative;
+}
+
+/* The open menu hangs over the editor, whose own layers `.editor-body` keeps in. */
+.editor-card-title:has(.toolbar-menu-panel) {
+  z-index: var(--z-popover);
 }
 
 .editor-card-title > .toolbar {
@@ -195,6 +203,7 @@
 
 /* The document itself, and the positioning context for a layer over it. */
 .editor-body {
+  isolation: isolate;
   position: relative;
 }
 
@@ -558,7 +567,7 @@
   padding: 0.1rem 0.5rem;
 }
 
-.log-source-row {
+.toolbar-note {
   display: flex;
   flex-basis: 100%;
   order: 1;
@@ -611,14 +620,106 @@
   flex: 1;
 }
 
-/* Roadmap 075 review: on narrow panes the toolbar wraps and Run lands on a
-   row of its own — WITHOUT the spacer, which stayed on the first line. The
-   auto margin only resolves when that happens (on one line the spacer's
-   flex-grow has already absorbed the free space), so Run stays the rightmost
-   thing on whichever row it occupies. Scoped to the toolbar: the landing's
-   primary Run is centered by its own container. */
-.toolbar .run-button {
-  margin-left: auto;
+.toolbar-menu {
+  display: inline-flex;
+  position: relative;
+}
+
+.toolbar-menu-load,
+.file-picker {
+  display: none;
+}
+
+.file-picker {
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.file-picker-count {
+  color: var(--muted);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+/* ---------- the shell's toolbar stays on one row (097) ----------
+   Each open layer adds a tab, so the width at which something gives way depends
+   on how many are open. In order: Run's shortcut where it is spelled out
+   ("Ctrl+Enter"), "Load repo or log…" (into the menu), Run's "⌘⏎", and last the
+   tabs, which become one picker beside the active layer's ×.
+   `e2e/27-config-file-tabs.spec.ts` checks the widths. */
+@container editor-toolbar (max-width: 47rem) {
+  .toolbar.in-shell .run-button kbd[data-wide] {
+    display: none;
+  }
+}
+
+@container editor-toolbar (max-width: 43.5rem) {
+  .toolbar.in-shell[data-layers="2"] > .toolbar-load {
+    display: none;
+  }
+
+  .toolbar[data-layers="2"] .toolbar-menu-load {
+    display: flex;
+  }
+}
+
+@container editor-toolbar (max-width: 38rem) {
+  .toolbar.in-shell[data-layers="1"] > .toolbar-load {
+    display: none;
+  }
+
+  .toolbar[data-layers="1"] .toolbar-menu-load {
+    display: flex;
+  }
+}
+
+@container editor-toolbar (max-width: 35rem) {
+  .toolbar[data-layers="2"] .run-button kbd {
+    display: none;
+  }
+}
+
+@container editor-toolbar (max-width: 32rem) {
+  .toolbar[data-layers="2"] .file-picker {
+    display: inline-flex;
+  }
+
+  .toolbar[data-layers="2"] :is(.file-tab-repo, .file-tab-group:not(.active)),
+  .toolbar[data-layers="2"] .file-tab-group > .file-tab {
+    display: none;
+  }
+}
+
+@container editor-toolbar (max-width: 31.5rem) {
+  .toolbar.in-shell[data-layers="0"] > .toolbar-load {
+    display: none;
+  }
+
+  .toolbar[data-layers="0"] .toolbar-menu-load {
+    display: flex;
+  }
+
+  .toolbar .run-button kbd {
+    display: none;
+  }
+}
+
+@container editor-toolbar (max-width: 28rem) {
+  .toolbar[data-layers="1"] .file-picker {
+    display: inline-flex;
+  }
+
+  .toolbar[data-layers="1"] :is(.file-tab-repo, .file-tab-add, .file-tab-group:not(.active)),
+  .toolbar[data-layers="1"] .file-tab-group > .file-tab {
+    display: none;
+  }
+}
+
+/* A phone. */
+@container editor-toolbar (max-width: 23rem) {
+  .file-picker-count {
+    display: none;
+  }
 }
 
 .gh-auth-hint {

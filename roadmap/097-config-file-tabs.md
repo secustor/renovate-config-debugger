@@ -28,6 +28,13 @@ entries in the file-name select.
 - The repo editor stays mounted behind a layer's, so its caret and undo history
   survive a switch, and a problem's "jump to rule" switches back to it.
 
+## One row beside the results
+
+The tabs share the title bar with the actions, and next to the results the bar
+wrapped, leaving Run alone on a second row. Format, Copy and Revert are now in a
+`⋯` menu. As the column narrows, "Load repo or log…" joins them, then the tabs
+become one picker. The untrusted-host and loaded-log notes have rows of their own.
+
 ## Credentials
 
 A bot's config is where its credentials live, and share links carry both layers.

@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useId, useRef } from "react";
 import { flushSync } from "react-dom";
 import {
   type ConfigFileId,
@@ -6,6 +6,7 @@ import {
   LAYER_FILE_LABELS,
   type LayerFileId,
 } from "@/lib/config-files";
+import { focusFirst } from "@/lib/focus-first";
 import { openPickerOnEnter } from "@/lib/select-picker";
 
 /**
@@ -122,6 +123,53 @@ function AddLayer({ openLayers, onOpen }: Pick<FileTabsProps, "openLayers" | "on
   );
 }
 
+/** All documents in one select: the tabs' stand-in where the column is too
+ *  narrow for them (styles/06-share-auth.css shows one or the other). The
+ *  active layer's `×` stays beside it. */
+function FilePicker({
+  fileName,
+  onFileNameChange,
+  active,
+  openLayers,
+  onOpen,
+}: Omit<FileTabsProps, "onClose">) {
+  const countId = useId();
+  const position = active === "repo" ? 1 : openLayers.indexOf(active) + 2;
+  return (
+    <span className="file-picker">
+      <select
+        className="ctl"
+        aria-label="Config file"
+        aria-describedby={countId}
+        value={active === "repo" ? fileName : active}
+        onChange={(e) => {
+          const layer = LAYER_FILE_IDS.find((id) => id === e.target.value);
+          if (layer !== undefined) {
+            onOpen(layer);
+            return;
+          }
+          onFileNameChange(e.target.value);
+          onOpen("repo");
+        }}
+        onKeyDown={openPickerOnEnter}
+      >
+        <option value="renovate.json">renovate.json</option>
+        <option value="renovate.json5">renovate.json5</option>
+        {LAYER_FILE_IDS.map((id) => (
+          <option key={id} value={id}>
+            {openLayers.includes(id)
+              ? LAYER_FILE_LABELS[id]
+              : `Add ${LAYER_FILE_LABELS[id].toLowerCase()}`}
+          </option>
+        ))}
+      </select>
+      <span className="file-picker-count" id={countId}>
+        {position} of {openLayers.length + 1}
+      </span>
+    </span>
+  );
+}
+
 export function FileTabs({
   fileName,
   onFileNameChange,
@@ -137,13 +185,25 @@ export function FileTabs({
     flushSync(change);
     const root = rootRef.current;
     if (root !== null && !root.contains(document.activeElement)) {
-      root.querySelector<HTMLElement>("[data-active-file]")?.focus();
+      focusFirst([
+        root.querySelector<HTMLElement>("[data-active-file]"),
+        root.querySelector<HTMLElement>(".file-picker > select"),
+      ]);
     }
   }
   const openFile = (id: ConfigFileId) => keepFocus(() => onOpen(id));
   const closeFile = (id: LayerFileId) => keepFocus(() => onClose(id));
   return (
     <span className="file-tabs" ref={rootRef}>
+      {openLayers.length === 0 ? null : (
+        <FilePicker
+          fileName={fileName}
+          onFileNameChange={onFileNameChange}
+          active={active}
+          openLayers={openLayers}
+          onOpen={openFile}
+        />
+      )}
       <RepoTab
         fileName={fileName}
         onFileNameChange={onFileNameChange}

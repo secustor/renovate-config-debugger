@@ -1,6 +1,8 @@
+import { isTruthy } from "@renovate-config-debugger/engine/is";
+
 /**
- * Roadmap 066 — one row of the header's session menu: icon, label, an optional
- * caption, and the out-of-app glyph when the row leaves the app.
+ * Roadmap 066 — one row of a menu (the header's session menu, the editor
+ * toolbar's "more actions"): icon, label, an optional caption, and the out-of-app glyph when the row leaves the app.
  *
  * A row is an anchor when it has an `href` and a button otherwise; both wear
  * the same class, because to the reader they are the same thing — a line in a
@@ -25,6 +27,8 @@ interface Props {
   /** Present ⇒ the row is an external anchor and gains the external glyph. */
   href?: string;
   title?: string;
+  /** Placement-only class beside the shared `menu-item`. */
+  extraClass?: string;
   /**
    * Roadmap 068: the key that does the same thing, printed at the end of the
    * row the way a native menu prints it — already spelled for this platform by
@@ -32,7 +36,7 @@ interface Props {
    * the label; the row's `note` is where the key is stated in words.
    */
   shortcut?: string;
-  /** Runs on activation. Every row closes the menu, so this always dismisses. */
+  /** Runs on activation; closing the menu is the caller's part. */
   onSelect: () => void;
 }
 
@@ -47,27 +51,21 @@ interface BodyProps {
 function ItemBody({ icon, label, note, external, shortcut }: BodyProps) {
   return (
     <>
-      <svg
-        className="session-menu-item-icon"
-        width="14"
-        height="14"
-        viewBox="0 0 16 16"
-        aria-hidden="true"
-      >
+      <svg className="menu-item-icon" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
         <path d={icon} />
       </svg>
-      <span className="session-menu-item-body">
+      <span className="menu-item-body">
         {label}
-        {note === undefined ? null : <span className="session-menu-item-note">{note}</span>}
+        {note === undefined ? null : <span className="menu-item-note">{note}</span>}
       </span>
       {shortcut === undefined ? null : (
-        <kbd className="session-menu-item-kbd" aria-hidden="true">
+        <kbd className="menu-item-kbd" aria-hidden="true">
           {shortcut}
         </kbd>
       )}
       {external ? (
         <svg
-          className="session-menu-item-ext"
+          className="menu-item-ext"
           width="12"
           height="12"
           viewBox="0 0 16 16"
@@ -80,17 +78,18 @@ function ItemBody({ icon, label, note, external, shortcut }: BodyProps) {
   );
 }
 
-export function SessionMenuItem({
+export function MenuItem({
   icon,
   label,
   note,
   tone,
   href,
   title,
+  extraClass,
   shortcut,
   onSelect,
 }: Props) {
-  const className = tone === undefined ? "session-menu-item" : `session-menu-item ${tone}`;
+  const className = ["menu-item", tone, extraClass].filter(isTruthy).join(" ");
   const body = (
     <ItemBody
       icon={icon}

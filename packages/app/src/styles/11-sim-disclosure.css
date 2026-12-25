@@ -223,7 +223,7 @@
 /* Roadmap 068: the key a menu row duplicates, printed at the row's right edge
    the way a native menu prints it. Same `margin-left: auto` trick as the
    out-of-app glyph, and the same optical baseline nudge. */
-.session-menu-item-kbd {
+.menu-item-kbd {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);

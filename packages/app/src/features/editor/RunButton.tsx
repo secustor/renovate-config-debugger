@@ -50,7 +50,12 @@ export function RunButton({
       }
     >
       {running ? "Running…" : label}
-      <kbd aria-hidden="true">{runHint}</kbd>
+      {/* Its room goes to the longer label, so a run does not re-wrap the toolbar. */}
+      {running ? null : (
+        <kbd aria-hidden="true" data-wide={runHint.length > 3 ? true : undefined}>
+          {runHint}
+        </kbd>
+      )}
     </button>
   );
 }

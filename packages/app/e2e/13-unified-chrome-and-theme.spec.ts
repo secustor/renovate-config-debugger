@@ -267,6 +267,6 @@ test("the header links out to the source and to the issue tracker (055)", async 
     await expect(link).toHaveAttribute("rel", /noreferrer/);
     // The row's own icon — 066 added a second svg to every external row (the
     // out-of-app glyph), so this names the one 055 is about.
-    await expect(link.locator("svg.session-menu-item-icon")).toBeVisible();
+    await expect(link.locator("svg.menu-item-icon")).toBeVisible();
   }
 });
