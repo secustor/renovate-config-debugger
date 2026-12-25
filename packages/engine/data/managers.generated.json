@@ -1,9 +1,5 @@
 {
-  "renovateVersion": "45.47.2",
-  "custom": [
-    "regex",
-    "jsonata"
-  ],
+  "renovateVersion": "45.47.3",
   "managers": {
     "ansible": {},
     "ansible-galaxy": {},
