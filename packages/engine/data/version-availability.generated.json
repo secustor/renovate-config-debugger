@@ -1,5 +1,5 @@
 {
-  "renovateVersion": "45.48.3",
+  "renovateVersion": "45.49.0",
   "firstVersion": "43.0.0",
   "options": {
     "allowCustomCrateGitRegistries": ">=44.118.0",
@@ -215,7 +215,8 @@
     "workarounds:groupings": ">=44.71.0",
     "workarounds:guavaVariants": ">=44.195.0",
     "workarounds:helmDocs": ">=44.172.0",
-    "workarounds:mendRenovateSelfHostedImageVersioning": ">=45.44.0"
+    "workarounds:mendRenovateSelfHostedImageVersioning": ">=45.44.0",
+    "workarounds:zigCodeberg": ">=45.49.0"
   },
   "managers": {
     "ant": ">=43.105.0",

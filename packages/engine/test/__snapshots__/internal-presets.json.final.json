@@ -107,7 +107,7 @@
   "customDatasources": {},
   "dockerChildPrefix": "renovate_",
   "dockerCliOptions": null,
-  "dockerSidecarImage": "ghcr.io/renovatebot/base-image:14.18.2",
+  "dockerSidecarImage": "ghcr.io/renovatebot/base-image:14.18.4",
   "dockerUser": "12021",
   "composerIgnorePlatformReqs": [],
   "goGetDirs": [
@@ -11119,6 +11119,18 @@
         "docker.io/mend/renovate-web-server"
       ],
       "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(?:-(?<prerelease>beta\\d+))?(?<compatibility>-full)?$"
+    },
+    {
+      "matchDatasources": [
+        "github-tags"
+      ],
+      "matchPackageNames": [
+        "ziglang/zig"
+      ],
+      "overrideDatasource": "forgejo-tags",
+      "registryUrls": [
+        "https://codeberg.org"
+      ]
     },
     {
       "enabled": false,
