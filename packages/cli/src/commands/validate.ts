@@ -1,5 +1,6 @@
 import { computeRuleProvenance, type ValidationMessage } from "@renovate-config-debugger/engine";
 import { validatedConfigOf } from "@renovate-config-debugger/app/headless";
+import { stringOption } from "../args";
 import { emitJson, emitLines } from "../output";
 import {
   describeMessage,
@@ -8,6 +9,7 @@ import {
   repoStageMessage,
   ruleCrossLink,
 } from "../projections/messages";
+import { askVersionGaps, parseTargetVersion } from "../questions/version-gaps";
 import { INPUT_OPTIONS, wouldRefuse } from "../run-input";
 import { defineRunCommand } from "../run-command";
 
@@ -22,7 +24,7 @@ import { defineRunCommand } from "../run-command";
  * tools and come back to `validate`/`compare` as the oracle.
  */
 
-export const validateCommand = defineRunCommand({
+export const validateCommand = defineRunCommand<{ target: string | undefined }>({
   name: "validate",
   summary: "would Renovate accept this config? (exit 2 if not)",
   usage: ["validate [file]"],
@@ -30,9 +32,16 @@ export const validateCommand = defineRunCommand({
     "Exit 0 = accepted, 2 = Renovate would refuse it, 1 = the run itself",
     "failed. Exit 2 is what Claude Code hooks read as the blocking signal,",
     "so this drops into a Stop/PreToolUse hook without a wrapper.",
+    "",
+    "`--target-version` adds the options, values, presets and managers that",
+    "do not exist in that version. It does not change the exit code.",
   ],
-  options: [...INPUT_OPTIONS, "format"],
-  answer({ io, format, result, input }) {
+  options: [...INPUT_OPTIONS, "target-version", "format"],
+  prepare: (args) => {
+    const target = stringOption(args, "target-version");
+    return { target: target === undefined ? undefined : parseTargetVersion(target) };
+  },
+  async answer({ io, format, prepared, result, input }) {
     // The snapshot the validator's messages were produced from, so a fix's
     // path resolves against the same document (`packageRules[N]` included).
     const validated = validatedConfigOf(result);
@@ -55,6 +64,9 @@ export const validateCommand = defineRunCommand({
     ];
     const presetErrors = result.events.filter((e) => e.kind === "preset-error").map((e) => e.title);
     const refused = wouldRefuse(result);
+    const versionGaps = prepared.target
+      ? await askVersionGaps(result, input, prepared.target)
+      : undefined;
 
     if (format === "json") {
       emitJson(io, {
@@ -63,6 +75,7 @@ export const validateCommand = defineRunCommand({
         stageStatus: result.stageStatus,
         messages,
         presetErrors,
+        ...(versionGaps ? { versionGaps } : {}),
       });
     } else {
       const lines: string[] = [
@@ -89,6 +102,15 @@ export const validateCommand = defineRunCommand({
       }
       for (const title of presetErrors) {
         lines.push("", `✗ ${title}`);
+      }
+      if (versionGaps) {
+        const { gaps, note, targetVersion } = versionGaps;
+        lines.push("");
+        if (gaps) {
+          lines.push(`Names that Renovate ${targetVersion} does not have: ${gaps.length}`);
+          lines.push(...gaps.map((gap) => `! ${gap}`));
+        }
+        lines.push(note);
       }
       emitLines(io, lines);
     }

@@ -64,6 +64,7 @@ import {
   treeStatsOf,
   viewOf,
 } from "../projections/tree";
+import { askVersionGaps, parseTargetVersion } from "../questions/version-gaps";
 import { resolveRunAuth, wouldRefuse } from "../run-input";
 import { fitsBudget, textResult } from "./result";
 import { type HeldRun, RunStore } from "./run-store";
@@ -624,9 +625,19 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
               "chooses where preset requests go. Off by default: neither a config you did not " +
               "write nor a value you read out of one may decide where your credentials go.",
           ),
+        targetVersion: z
+          .string()
+          .optional()
+          .describe(
+            'The user\'s own Renovate version, e.g. "44.186.3". `versionGaps` then lists the ' +
+              "options, option values, presets, managers, datasources and versionings in this " +
+              "config that do not exist in it. Names only: behaviour is not compared.",
+          ),
       }),
     },
     answer(async (args, ctx) => {
+      const target =
+        args.targetVersion === undefined ? undefined : parseTargetVersion(args.targetVersion);
       const { auth, notes } = resolveRunAuth(
         io.env,
         args.globalConfig,
@@ -664,7 +675,10 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
         ...postUpgradeNotes(result.finalConfig, args.globalConfig),
         ...datasourceNameNotes(result, input),
       ];
-      return runSummary(store.put(result, input), allNotes, store);
+      return {
+        ...runSummary(store.put(result, input), allNotes, store),
+        ...(target ? { versionGaps: await askVersionGaps(result, input, target) } : {}),
+      };
     }),
   );
 
@@ -1282,7 +1296,8 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
         "for a container the `childOptions` restricted to it (any unrestricted option may " +
         "appear there too). Use this instead of recalling option semantics: they change between " +
         "Renovate releases. Renovate ships no per-option version history, so this cannot say " +
-        "when an option was added or changed — only what it means in the pinned version.",
+        "when an option was added or changed — only what it means in the pinned version; " +
+        "run_config's targetVersion says what another version lacks.",
       // No held run involved — the answer depends only on the pinned Renovate.
       annotations: {
         readOnlyHint: true,

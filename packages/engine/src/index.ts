@@ -82,6 +82,7 @@ export {
   type OptionIndex,
   type OptionPlacement,
   type OptionRequiredIf,
+  isFreeFormOption,
   optionsSourceUrl,
   PATTERN_MATCHING_NOTE,
   PATTERN_RULES,

@@ -37,6 +37,25 @@ interface DatasourceFactsFile {
   datasources: Readonly<Record<string, DatasourceFacts>>;
 }
 
+export type AvailabilityKind =
+  | "options"
+  | "values"
+  | "presets"
+  | "managers"
+  | "datasources"
+  | "versionings";
+
+/**
+ * The names that came or went since `firstVersion`, with the versions that have them; see
+ * `scripts/generate-version-availability.ts`. A value is spelled `option=value`.
+ */
+export interface VersionAvailabilityFile extends Readonly<
+  Record<AvailabilityKind, Readonly<Record<string, string>>>
+> {
+  renovateVersion: string;
+  firstVersion: string;
+}
+
 export type Loaded<T> = { ok: true; data: T } | { ok: false; problem: string };
 
 /** Only a checkout can lack a file or hold another version's: the build checks both. */
@@ -76,4 +95,12 @@ export function loadDatasourceFacts(): Promise<Loaded<DatasourceFactsFile>> {
     // JSON types every string field as `string`; the generator writes the narrower values.
     return file.default as DatasourceFactsFile;
   });
+}
+
+export function loadVersionAvailability(): Promise<Loaded<VersionAvailabilityFile>> {
+  return loadGenerated(
+    "version availability table is",
+    async (): Promise<VersionAvailabilityFile> =>
+      (await import("./data/version-availability.generated.json")).default,
+  );
 }

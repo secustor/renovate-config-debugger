@@ -88,6 +88,7 @@ The rest belong to one command each.
 
 | command      | flag                         | effect                                                                  |
 | ------------ | ---------------------------- | ----------------------------------------------------------------------- |
+| `validate`   | `--target-version <version>` | also list the names that this Renovate version does not have            |
 | `provenance` | `--rule <n>`                 | one merged `packageRule`: its body, its layer, its index in that layer  |
 |              | `--source <which>`           | scope the `packageRules` ranges: `repo\|presets\|all`                   |
 | `tree`       | `--node <name>`              | one preset node, by name or identity                                    |
@@ -148,14 +149,22 @@ package — so neither `rcd docs` nor `get_option_docs` can tell you when an
 option appeared or last changed. They answer only for the version pinned, which
 every header names.
 
+To ask about another version, use `rcd validate --target-version 44.186.3`, or
+`targetVersion` on `run_config`. `versionGaps` then lists the options, allowed
+values, presets, managers, datasources and versionings in the config (and in the
+presets it fetches) that do not exist in that version, with the range that has
+them. It knows every release from 43.0.0 to the pinned one, and compares names
+only: not behaviour, defaults or what a preset contains.
+
 `rcd docs java-version --datasource` (`get_datasource_facts` over MCP) says what a
 datasource can deliver: release timestamps, `sourceUrl`, default registries,
 versioning, digests, and whether OSV or GitHub alerts cover it. `simulate` adds a
 note where a config relies on something the datasource cannot give, such as
 `minimumReleaseAge` without timestamps.
 
-The documentation text (from the renovate git tag of the pinned version) and the
-datasource facts are committed under `src/data/`. After changing the pin by hand,
+The documentation text (from the renovate git tag of the pinned version), the
+datasource facts and the version ranges (from all release tags; a new pin adds only
+the tags since the last one) are committed under `src/data/`. After changing the pin by hand,
 run `pnpm --filter @renovate-config-debugger/engine generate:registries`;
 the build fails when they are for another version.
 
