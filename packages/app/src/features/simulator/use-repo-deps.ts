@@ -21,6 +21,7 @@
  * a stable callback would leave an already-open tab on the idle fallback
  * forever.
  */
+import { ignoredDirectories } from "@renovate-config-debugger/engine/data/options";
 import { isCustomManagerLabel } from "@/lib/custom-manager-label";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { ownValue } from "@renovate-config-debugger/engine/is";
@@ -105,7 +106,7 @@ const NOT_READ: FileLedger = {
 };
 
 /** Renovate's own default ignorePaths, applied to the walk. */
-const IGNORED_PATH = /(^|\/)(node_modules|bower_components)\//;
+const IGNORED_PATH = new RegExp(`(^|/)(${ignoredDirectories.join("|")})/`);
 
 export interface RepoDeps {
   view: RepoDepsView;

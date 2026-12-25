@@ -1,3 +1,4 @@
+import { replacement as replacementOptions } from "../data/options.generated.json";
 import { errorMessage } from "./errors";
 import { isNonEmptyString, isNullOrUndefined, isPlainObject, isString } from "./is";
 import { type LookupConfig, resolveLookupOptions } from "./lookup-options";
@@ -38,15 +39,8 @@ export interface ReplacementInput {
   dep: DependencyDescriptor;
 }
 
-const REPLACEMENT_OPTIONS = [
-  "replacementName",
-  "replacementNameTemplate",
-  "replacementVersion",
-  "replacementVersionTemplate",
-];
-
 const isConfigured = (config: LookupConfig): boolean =>
-  REPLACEMENT_OPTIONS.some((key) => isNonEmptyString(config[key]));
+  replacementOptions.some((key) => isNonEmptyString(config[key]));
 
 function newNameOf(config: LookupConfig): string {
   const { replacementName, replacementNameTemplate, packageName } = config;

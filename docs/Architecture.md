@@ -44,7 +44,8 @@ overrides mechanize the rule. The Renovate GRAPH is reached only through one
 dynamic `loadEngine()` seam (`src/platform/engine-chunk.ts`), so the critical
 path stays small; the engine's zero-import helper subpaths (`/is`, `/json`,
 `/contracts`, `/text-scan`) are imported statically, and two house rules
-require it. Two further subpaths are static without being import-free:
+require it. The small generated lists of `/data/*` (plain JSON) are imported
+statically too. Two further subpaths are static without being import-free:
 `/simulate-missing-inputs`, which is Renovate-free and reached from
 `lib/rule-verdict.ts` by its own spelling rather than through the root barrel
 (that file's header records the measured chunk-graph reason), and `/schema`,

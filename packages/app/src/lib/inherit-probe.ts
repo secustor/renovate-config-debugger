@@ -15,13 +15,17 @@
  * itself is `loadRepoFile` (run.ts → the engine's `fetchRepoFile`), and the 008
  * pipeline that consumes the filled layer is untouched.
  */
+import {
+  inheritConfigFileName,
+  inheritConfigRepoName,
+} from "@renovate-config-debugger/engine/data/options";
 import { isString } from "@renovate-config-debugger/engine/is";
 import { isHostSegment, stripRepoSuffix } from "./repo-reference";
 
-/** `inheritConfigRepoName`'s default, verbatim from the pinned Renovate. */
-export const INHERIT_REPO_TEMPLATE = "{{parentOrg}}/renovate-config";
-/** `inheritConfigFileName`'s default, verbatim from the pinned Renovate. */
-export const INHERIT_FILE_DEFAULT = "org-inherited-config.json";
+/** `inheritConfigRepoName`'s default. */
+export const INHERIT_REPO_TEMPLATE = inheritConfigRepoName;
+/** `inheritConfigFileName`'s default. */
+export const INHERIT_FILE_DEFAULT = inheritConfigFileName;
 
 /** The template variables upstream exposes to `inheritConfigRepoName`. */
 export interface InheritTemplateVars {

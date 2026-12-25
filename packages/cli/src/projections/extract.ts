@@ -15,6 +15,12 @@ import {
   renovateVersion,
 } from "@renovate-config-debugger/engine";
 import { plural } from "@renovate-config-debugger/app/headless";
+import { mavenCentral } from "@renovate-config-debugger/engine/data/datasources";
+import { custom as customManagers } from "@renovate-config-debugger/engine/data/managers";
+import {
+  lock as lockFiles,
+  registry,
+} from "@renovate-config-debugger/engine/data/repository-files";
 import { isNonEmptyString, isNullOrUndefined, isTruthy } from "@renovate-config-debugger/engine/is";
 
 /** What an extraction result means for a real run, in words the row data does not carry. */
@@ -144,8 +150,10 @@ export function repositoryNote(manager: string): string[] {
       ];
 }
 
-/** Lock files that make pep621 win over poetry, read off upstream's pep621 processors. */
-const PEP621_LOCK_FILES = "pdm.lock, uv.lock or pixi.lock";
+/** Lock files that make pep621 win over poetry. */
+const PEP621_LOCK_FILES = new Intl.ListFormat("en-GB", { type: "disjunction" }).format(
+  lockFiles.pep621,
+);
 
 /** `locks` are the supplied lock files that decided it. */
 export function supersededNote(manager: string, by: string, locks: readonly string[] = []): string {
@@ -199,15 +207,7 @@ export function packageJsonTakeoverNote(takers: readonly string[]): string {
 }
 
 /** Where each manager also looks for registries, besides the file itself. */
-const REGISTRY_FILES: Readonly<Record<string, readonly string[]>> = {
-  cargo: [".cargo/config.toml"],
-  maven: ["settings.xml"],
-  npm: [".npmrc", ".yarnrc", ".yarnrc.yml", "pnpm-workspace.yaml"],
-  nuget: ["NuGet.config"],
-};
-
-/** Maven's extractor adds it to every row, so it is no sign of a configured registry. */
-const MAVEN_CENTRAL = "https://repo.maven.apache.org/maven2";
+const REGISTRY_FILES: Readonly<Record<string, readonly string[]>> = registry;
 
 /** Without this, "no registry" reads as "Renovate ignores the private one". */
 export function noRegistryNote(
@@ -219,11 +219,12 @@ export function noRegistryNote(
     file.manager === "npm" && !file.fileName.endsWith("package.json")
       ? undefined
       : REGISTRY_FILES[file.manager];
+  // Maven's extractor adds Maven Central to every row, so that is no sign of a registry.
   const found =
     file.npmrc !== undefined ||
     file.registryUrls !== undefined ||
     file.additionalRegistryUrls !== undefined ||
-    file.deps.some((dep) => (dep.registryUrls ?? []).some((url) => url !== MAVEN_CENTRAL));
+    file.deps.some((dep) => (dep.registryUrls ?? []).some((url) => url !== mavenCentral));
   const missing = (others ?? []).filter(
     (name) => !filesRead.some((path) => path.toLowerCase().endsWith(name.toLowerCase())),
   );
@@ -251,7 +252,7 @@ const UNRUNNABLE_HINTS: Readonly<Record<string, string>> = {
 
 /** What to do about a manager that claims the file, or was asked for, but cannot run here. */
 export function unrunnableNotes(manager: string): string[] {
-  if (manager === "regex" || manager === "jsonata" || manager.startsWith("custom.")) {
+  if (customManagers.includes(manager) || manager.startsWith("custom.")) {
     return [
       "A custom manager runs only with its `customManagers` block: pass the config that has it " +
         "(`runId` over MCP, `--config` for `rcd extract`) or the block itself (`customManager`, " +

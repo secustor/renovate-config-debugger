@@ -1,0 +1,62 @@
+{
+  "renovateVersion": "45.47.3",
+  "updateTypes": [
+    "major",
+    "minor",
+    "patch",
+    "pin",
+    "pinDigest",
+    "digest",
+    "lockFileMaintenance",
+    "lockfileUpdate",
+    "rollback",
+    "bump",
+    "replacement"
+  ],
+  "updateTypeBlocks": [
+    "major",
+    "minor",
+    "patch",
+    "pin",
+    "digest",
+    "lockFileMaintenance",
+    "replacement"
+  ],
+  "managerScoped": [
+    "minimumReleaseAgePackageManager",
+    "minimumReleaseAgePackageManagerSync"
+  ],
+  "replacement": [
+    "replacementName",
+    "replacementNameTemplate",
+    "replacementVersion",
+    "replacementVersionTemplate"
+  ],
+  "lookup": [
+    "allowedVersions",
+    "extractVersion",
+    "followTag",
+    "ignoreDeprecated",
+    "ignoreUnstable",
+    "maxMajorIncrement",
+    "rangeStrategy",
+    "respectLatest",
+    "separateMajorMinor",
+    "separateMinorPatch",
+    "separateMultipleMajor",
+    "separateMultipleMinor",
+    "versionCompatibility",
+    "versioning"
+  ],
+  "earlyLookup": [
+    "extractVersion",
+    "versionCompatibility",
+    "versioning"
+  ],
+  "ignoredDirectories": [
+    "node_modules",
+    "bower_components"
+  ],
+  "inheritConfigRepoName": "{{parentOrg}}/renovate-config",
+  "inheritConfigFileName": "org-inherited-config.json"
+}

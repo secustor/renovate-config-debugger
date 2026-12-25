@@ -1,5 +1,6 @@
 import { isString, ownValue } from "./is";
 import { jsonEqual } from "./json";
+import { custom as customManagers } from "../data/managers.generated.json";
 import { getDefaultConfig, getOptions, managerRangeStrategies } from "./renovate-adapter";
 import { MANAGERS } from "./registries";
 import type { DependencyDescriptor, MergeStep } from "./simulate-package-rules";
@@ -58,7 +59,7 @@ export function managerStrategy(
 ): EffectiveRangeStrategy | undefined {
   const { manager } = dep;
   // A custom manager has no strategy of its own upstream.
-  if (manager === undefined || manager === "regex" || manager === "jsonata") {
+  if (manager === undefined || customManagers.includes(manager)) {
     return undefined;
   }
   const configured = config.rangeStrategy;

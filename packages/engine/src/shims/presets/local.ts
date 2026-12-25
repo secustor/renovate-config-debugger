@@ -7,6 +7,7 @@
  * unchanged from Renovate's; only the underlying transports are the browser
  * shims.
  */
+import { localPlatforms } from "../../../data/presets.generated.json";
 import { ownValue } from "../../is";
 import { GlobalConfig } from "../../renovate-adapter";
 import * as forgejo from "./forgejo";
@@ -25,16 +26,15 @@ interface Resolver {
   ): Promise<Record<string, unknown> | null>;
 }
 
-// The three classifications below are a hand-port of upstream `getResolver`'s
-// switch; `test/local-preset-platforms.node.test.ts` fails when a bump adds a
-// platform.
+// Upstream `getResolver`'s switch: the hosts this tool fetches from, and two generated groups.
+// `test/local-preset-platforms.node.test.ts` fails when a bump adds a host.
 const resolvers: Record<string, Resolver> = { github, gitlab, gitea, forgejo };
 
 // Reachable only via a real Renovate run (their platform APIs have no browser
 // fetcher — either no CORS or no prefix of their own in this tool).
-const RUN_ONLY = new Set(["azure", "bitbucket", "bitbucket-server", "gerrit"]);
+const RUN_ONLY = new Set(localPlatforms.platformApi);
 // Platforms Renovate itself declares as unable to serve local presets.
-const NO_LOCAL_PRESETS = new Set(["codecommit", "scm-manager", "local"]);
+const NO_LOCAL_PRESETS = new Set(localPlatforms.unsupported);
 
 export const getPreset = makeInjectableGetPreset("local", (repo, presetName, presetPath, tag) => {
   const platform = (GlobalConfig.get("platform") as string | undefined) ?? "github";

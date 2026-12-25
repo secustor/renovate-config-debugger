@@ -14,6 +14,8 @@ import {
   runPipeline,
   SUPERSEDES_MANAGERS,
 } from "@renovate-config-debugger/engine";
+import { custom as customManagers } from "@renovate-config-debugger/engine/data/managers";
+import { lock as lockFiles } from "@renovate-config-debugger/engine/data/repository-files";
 import { isPlainObject, isTruthy } from "@renovate-config-debugger/engine/is";
 import { jsonText } from "@renovate-config-debugger/engine/json";
 import { NODE_MANAGERS } from "@renovate-config-debugger/engine/node-managers";
@@ -146,13 +148,11 @@ function markSuperseded(sections: readonly ExtractSection[]): ExtractSection[] {
   });
 }
 
-/** Lock files that decide who keeps the package.json next to them: bun and deno
- *  supersede npm, unless npm has a lock file of its own. */
+/** Bun and deno take the package.json next to their lock file, unless npm has a lock file there. */
 const TAKEOVER_LOCKS: Readonly<Record<string, readonly string[]>> = {
-  bun: ["bun.lock", "bun.lockb"],
-  deno: ["deno.lock"],
+  bun: lockFiles.bun,
+  deno: lockFiles.deno,
 };
-const NPM_LOCKS = ["package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml"];
 
 /** The first of `names` that was supplied for the asked file's directory. */
 function suppliedSibling(
@@ -178,7 +178,7 @@ function markTakeover({ question, config }: Scope, section: ExtractSection): Ext
   if (takers.length === 0) {
     return section;
   }
-  const npmLock = suppliedSibling(question, NPM_LOCKS);
+  const npmLock = suppliedSibling(question, lockFiles.npm);
   if (npmLock !== undefined) {
     return withNotes(section, [
       supersedingNote("npm", takers.join(" or "), [npmLock]),
@@ -308,7 +308,7 @@ async function askDefaults(scope: Scope): Promise<ExtractReport> {
       };
 }
 
-const CUSTOM_TYPE = /^(?:custom\.)?(regex|jsonata)$/;
+const CUSTOM_TYPE = new RegExp(`^(?:custom\\.)?(${customManagers.join("|")})$`);
 
 /** With a config: exactly the managers Renovate would run, or the forced one. */
 async function askRun(scope: Scope, config: Config, plan: ExtractionPlan): Promise<ExtractReport> {

@@ -1,0 +1,34 @@
+{
+  "renovateVersion": "45.47.3",
+  "groups": [
+    "abandonments",
+    "config",
+    "customManagers",
+    "default",
+    "docker",
+    "global",
+    "group",
+    "helpers",
+    "mergeConfidence",
+    "monorepo",
+    "packages",
+    "preview",
+    "replacements",
+    "schedule",
+    "security",
+    "workarounds"
+  ],
+  "localPlatforms": {
+    "platformApi": [
+      "azure",
+      "bitbucket",
+      "bitbucket-server",
+      "gerrit"
+    ],
+    "unsupported": [
+      "codecommit",
+      "local",
+      "scm-manager"
+    ]
+  }
+}

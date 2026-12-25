@@ -1,3 +1,6 @@
+import { fallbackVersioning } from "../data/datasources.generated.json";
+import { custom as customManagers } from "../data/managers.generated.json";
+import { earlyLookup, lookup } from "../data/options.generated.json";
 import { isNonEmptyString, isNullOrUndefined, isPlainObject, isString, ownValue } from "./is";
 import { jsonEqual, jsonText } from "./json";
 import { DATASOURCES, listDatasourceNames, listManagerNames } from "./registries";
@@ -13,22 +16,10 @@ import type { DependencyDescriptor } from "./simulate-package-rules";
 export type LookupConfig = Record<string, unknown>;
 
 /** Read before the package's sourceUrl is known (upstream `process/fetch.js`). */
-const EARLY_OPTIONS: readonly string[] = ["versioning", "extractVersion", "versionCompatibility"];
+const EARLY_OPTIONS: readonly string[] = earlyLookup;
 
 /** Every option the lookup reads to choose a version and write the new value. */
-const LOOKUP_OPTIONS: readonly string[] = [
-  ...EARLY_OPTIONS,
-  "allowedVersions",
-  "followTag",
-  "ignoreUnstable",
-  "maxMajorIncrement",
-  "rangeStrategy",
-  "respectLatest",
-  "separateMajorMinor",
-  "separateMinorPatch",
-  "separateMultipleMajor",
-  "separateMultipleMinor",
-];
+const LOOKUP_OPTIONS: readonly string[] = lookup;
 
 /** Descriptor fields that exist only after the lookup, or in a later stage of it. */
 const NOT_YET_KNOWN: ReadonlySet<string> = new Set([
@@ -105,20 +96,13 @@ function noteDependencyGaps(dep: DependencyDescriptor, notes: string[]): void {
     notes.push(
       "the dependency has no manager, so the manager's versioning and rangeStrategy were not applied: newValue can differ from a real run",
     );
-  } else if (
-    !listManagerNames().includes(manager) &&
-    manager !== "regex" &&
-    manager !== "jsonata"
-  ) {
+  } else if (!listManagerNames().includes(manager) && !customManagers.includes(manager)) {
     notes.push(`"${manager}" is not a Renovate manager, so no rangeStrategy was applied`);
   }
   if (dep.newValue !== undefined || dep.updateType !== undefined) {
     notes.push("newValue and updateType of the dependency are ignored: the lookup computes them");
   }
 }
-
-/** What upstream `getDefaultVersioning` returns for a datasource without its own. */
-const FALLBACK_VERSIONING = "semver-coerced";
 
 /** Upstream `process/fetch.js` and the first half of `lookup/index.js`. */
 export async function resolveLookupOptions(
@@ -140,9 +124,9 @@ export async function resolveLookupOptions(
     const own = isString(base.datasource)
       ? ownValue(DATASOURCES, base.datasource)?.defaultVersioning
       : undefined;
-    base.versioning = own ?? FALLBACK_VERSIONING;
+    base.versioning = own ?? fallbackVersioning;
     versioningSource =
-      base.versioning === FALLBACK_VERSIONING ? "Renovate's fallback" : "the datasource's default";
+      base.versioning === fallbackVersioning ? "Renovate's fallback" : "the datasource's default";
   }
   const early = await applyPackageRules(base, "pre-lookup");
   if (early.versioning !== base.versioning) {

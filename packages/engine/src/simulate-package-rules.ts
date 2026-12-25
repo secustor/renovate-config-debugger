@@ -31,6 +31,7 @@ import { alertRule, type SimulatedVulnerability } from "./simulate-vulnerability
 import { type SimulatedBranch, simulateBranch } from "./simulate-branch";
 import { baseConfig, type ConfigLayer, MANAGER_SCOPED_OPTIONS, ruleCount } from "./simulate-base";
 import { MANAGERS } from "./registries";
+import { updateTypeBlocks } from "../data/options.generated.json";
 import { templateVariables } from "./template-variables";
 import { countNoun } from "./text";
 import type { ValidationMessage } from "./trace/model";
@@ -413,15 +414,7 @@ const KNOWN_SELECTORS = new Set(MATCHER_TABLE.map((entry) => entry.key));
  * before diffing it against `finalDependencyConfig` — without the shared set,
  * the blocks this replication always deletes read as "removed by the rules".
  */
-export const UPDATE_TYPE_KEYS = [
-  "major",
-  "minor",
-  "patch",
-  "pin",
-  "digest",
-  "lockFileMaintenance",
-  "replacement",
-] as const;
+export const UPDATE_TYPE_KEYS: readonly string[] = updateTypeBlocks;
 
 type Config = Record<string, unknown>;
 
