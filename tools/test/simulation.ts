@@ -28,6 +28,7 @@ export function simResult(overrides: Partial<SimulationResult> = {}): Simulation
     rawFinalConfig: {},
     finalDependencyConfig: {},
     flattened: { merged: [], blocks: {}, authoredBlocks: [] },
+    layers: [],
     missingInputs: { rules: 0, groups: [] },
     evaluationErrors: { rules: 0, selectors: [], messages: [], sampleRuleIndexes: [] },
     mergeSteps: [],

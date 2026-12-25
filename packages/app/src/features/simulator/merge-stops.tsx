@@ -64,8 +64,8 @@ export interface MergeStop {
 }
 
 /**
- * The starting point: the effective config with the simulated dependency's
- * fields layered on, before any rule ran.
+ * The starting point: the effective config with the manager's block and the
+ * simulated dependency's fields layered on, before any rule ran.
  */
 function baseStop(): MergeStop {
   return {
@@ -74,7 +74,7 @@ function baseStop(): MergeStop {
     counter: "Start",
     head: <span className="migration-step-name">Base config</span>,
     explanation:
-      "The effective config with the simulated dependency's fields layered on — what the first rule is tested against. Each later rule sees the config as the rules before it left it.",
+      "The effective config with the manager's block, the simulated dependency's fields and the datasource's defaults layered on — what the first rule is tested against. Each later rule sees the config as the rules before it left it.",
   };
 }
 

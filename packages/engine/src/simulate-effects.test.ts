@@ -10,30 +10,23 @@ function wrote(...keys: string[]): MergeStep[] {
 describe("effectiveRangeStrategy", () => {
   it("names the fields the manager reads and the dependency lacks", () => {
     const config = { rangeStrategy: "auto" };
-    expect(effectiveRangeStrategy(config, { manager: "npm" }, [])).toEqual({
+    expect(effectiveRangeStrategy(config, { manager: "npm" })).toEqual({
       configured: "auto",
       effective: "update-lockfile",
       note: expect.stringContaining("npm also reads currentValue and depType"),
     });
     const dep = { manager: "npm", currentValue: "^1.0.0", depType: "dependencies" };
-    expect(effectiveRangeStrategy(config, dep, [])?.note).toBeUndefined();
-    expect(effectiveRangeStrategy(config, { manager: "pep621" }, [])).toEqual({
+    expect(effectiveRangeStrategy(config, dep)?.note).toBeUndefined();
+    expect(effectiveRangeStrategy(config, { manager: "pep621" })).toEqual({
       configured: "auto",
       effective: "replace",
     });
   });
 
-  it("reads the manager's own block unless a rule set the option", () => {
-    const config = { rangeStrategy: "auto", nuget: { rangeStrategy: "bump" } };
-    const dep = { manager: "nuget" };
-    expect(effectiveRangeStrategy(config, dep, [])?.effective).toBe("bump");
-    expect(effectiveRangeStrategy(config, dep, wrote("rangeStrategy"))?.effective).toBe("replace");
-  });
-
   it("says nothing without a built-in manager", () => {
     const config = { rangeStrategy: "auto" };
-    expect(effectiveRangeStrategy(config, {}, [])).toBeUndefined();
-    expect(effectiveRangeStrategy(config, { manager: "regex" }, [])).toBeUndefined();
+    expect(effectiveRangeStrategy(config, {})).toBeUndefined();
+    expect(effectiveRangeStrategy(config, { manager: "regex" })).toBeUndefined();
   });
 });
 

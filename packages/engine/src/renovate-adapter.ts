@@ -28,6 +28,10 @@ export {
   groups as internalPresetGroups,
 } from "renovate/dist/config/presets/internal/index.js";
 export { mergeChildConfig } from "renovate/dist/config/utils.js";
+// Both read `config/modules.generated.json.js`, a table that validation.js
+// already bundles, so they do not pull in a manager or datasource.
+export { applyDatasourceDefaultConfig, getManagerConfig } from "renovate/dist/config/index.js";
+export { getManagerNames } from "renovate/dist/config/modules-data.js";
 export { getConfig as getDefaultConfig } from "renovate/dist/config/defaults.js";
 export { GlobalConfig } from "renovate/dist/config/global.js";
 export { InheritConfig } from "renovate/dist/config/inherit.js";

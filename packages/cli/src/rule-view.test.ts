@@ -33,6 +33,7 @@ function sim(rules: RuleEvaluation[]): SimulationResult {
     flattened: { merged: [], blocks: {}, authoredBlocks: [] },
     missingInputs: { rules: 0, groups: [] },
     evaluationErrors: { rules: 0, selectors: [], messages: [], sampleRuleIndexes: [] },
+    layers: [],
     mergeSteps: [],
     errors: [],
     warnings: [],

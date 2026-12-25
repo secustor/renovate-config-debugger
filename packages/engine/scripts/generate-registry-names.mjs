@@ -23,6 +23,7 @@
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import datasources from "renovate/dist/modules/datasource/api.js";
+import { getDefaultVersioning } from "renovate/dist/modules/datasource/common.js";
 import managers from "renovate/dist/modules/manager/api.js";
 import pkg from "renovate/package.json" with { type: "json" };
 
@@ -40,6 +41,11 @@ const managerNames = [...managers.keys()].toSorted(compareStrings);
  *  produces a diff against the formatted checked-in file. */
 const toArrayLiteral = (names) => `[\n${names.map((n) => `  "${n}",`).join("\n")}\n]`;
 
+const toKey = (name) => (/^[a-z][a-z0-9]*$/.test(name) ? name : `"${name}"`);
+const defaultVersionings = datasourceNames
+  .map((name) => `  ${toKey(name)}: "${getDefaultVersioning(name)}",`)
+  .join("\n");
+
 const contents = `/**
  * GENERATED FILE — do not hand-edit.
  *
@@ -53,6 +59,11 @@ const contents = `/**
 export const DATASOURCE_NAMES: readonly string[] = ${toArrayLiteral(datasourceNames)};
 
 export const MANAGER_NAMES: readonly string[] = ${toArrayLiteral(managerNames)};
+
+/** The versioning Renovate uses for a datasource when nothing sets one. */
+export const DATASOURCE_DEFAULT_VERSIONINGS: Readonly<Record<string, string | undefined>> = {
+${defaultVersionings}
+};
 `;
 
 writeFileSync(outPath, contents);

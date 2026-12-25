@@ -872,6 +872,8 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
         "dependency update: a verdict per rule with clause-level evidence (which matcher fired, " +
         "what it read), the options the matching rules set for that dependency " +
         "(`finalDependencyConfig`) and `verdict.text`, the whole outcome in one sentence. " +
+        "Set `manager` and `datasource`: the manager's config block and Renovate's defaults for " +
+        "both are merged before the rules. " +
         "`flattened` is the update-type flattening: `updateType` is this update's type; " +
         "`blocks` are the `major`/`minor`/`patch`/`pin`/`digest`/`lockFileMaintenance`/" +
         "`replacement` blocks the config carried before flattening (Renovate's defaults declare " +

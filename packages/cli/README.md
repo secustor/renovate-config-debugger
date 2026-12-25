@@ -474,6 +474,12 @@ a config does; `verdict.changedKeys` are the options the rules changed, and
 `verdict.caveat` appears when one of YOUR rules failed only because `--dep` left
 a field unset.
 
+Before the first rule runs, the manager's block (`"npm": {"automerge": true}`)
+and Renovate's defaults for that manager and datasource are merged, in that
+order, as Renovate does it. `packageRules` inside a manager block come after all
+other rules. A note names what your block set, so give `--dep` a `manager` and a
+`datasource`: without them these layers are missing from the answer.
+
 `flattened` says what the update-type flattening did. `blocks` are the
 `major`/`minor`/`patch`/`pin`/`digest`/`lockFileMaintenance`/`replacement`
 blocks the config carried before flattening — Renovate's defaults declare all

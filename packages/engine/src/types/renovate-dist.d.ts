@@ -167,6 +167,19 @@ declare module "renovate/dist/util/package-rules/matchers.js" {
   export default matchers;
 }
 
+declare module "renovate/dist/config/index.js" {
+  export function applyDatasourceDefaultConfig(config: RenovateConfig): RenovateConfig;
+  export function getManagerConfig(config: RenovateConfig, manager: string): RenovateConfig;
+}
+
+declare module "renovate/dist/config/modules-data.js" {
+  export function getManagerNames(): string[];
+}
+
+declare module "renovate/dist/modules/datasource/common.js" {
+  export function getDefaultVersioning(datasource: string): string;
+}
+
 declare module "renovate/dist/util/package-rules/index.js" {
   export function applyPackageRules(
     inputConfig: RenovateConfig,

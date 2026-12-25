@@ -221,10 +221,13 @@ function effectOf(rule: RuleEvaluation): string | undefined {
 }
 
 /** Replay-02 N8: a key nothing in the run wrote (no rule step, no flatten
- *  step) reached the final config by inheritance — Renovate's own default or
+ *  step, no manager block of the user's) reached the final config by inheritance — Renovate's own default or
  *  the pre-rules base — not through the user's rules. */
 function inheritedIn(result: SimulationResult, key: string): boolean {
-  return !result.mergeSteps.some((step) => step.merged.some((m) => m.key === key));
+  return (
+    !result.mergeSteps.some((step) => step.merged.some((m) => m.key === key)) &&
+    !result.layers.some((layer) => layer.authored.includes(key))
+  );
 }
 
 /** A rule's clauses as key → stable value text, so two rules can be compared
