@@ -1,5 +1,4 @@
 import {
-  type OptionDoc,
   type OptionPlacement,
   type OptionRequiredIf,
   optionsSourceUrl,
@@ -8,6 +7,7 @@ import {
   TEMPLATES_DOCS_URL,
 } from "@renovate-config-debugger/engine";
 import { jsonText } from "@renovate-config-debugger/engine/json";
+import type { DocumentedOption } from "../questions/option-docs";
 
 /**
  * One option, rendered — shared by `rcd docs` and (through the same doc) kept
@@ -58,12 +58,14 @@ function requiredIfClause(clause: OptionRequiredIf): string {
  * Every line of the pretty rendering of one option, header and citation
  * included — the caller only picks the format and emits.
  */
-export function optionDocLines(doc: OptionDoc, renovateVersion: string): string[] {
+export function optionDocLines(doc: DocumentedOption, renovateVersion: string): string[] {
   const subType = doc.subType ? ` of ${doc.subType}` : "";
   return [
     `${doc.name} (${doc.type}${subType}) — Renovate ${renovateVersion}`,
     "",
     doc.description,
+    ...(doc.documentation ? ["", ...doc.documentation.split("\n"), ""] : []),
+    ...(doc.documentationNote ? [`documentation: ${doc.documentationNote}`] : []),
     ...(doc.default === undefined ? [] : [`default: ${jsonText(doc.default)}`]),
     ...(doc.allowedValues ? [`allowed: ${doc.allowedValues.join(", ")}`] : []),
     ...(doc.format ? [`format: ${doc.format} — the value must be a valid regular expression`] : []),

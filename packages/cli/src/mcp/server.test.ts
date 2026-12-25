@@ -1692,7 +1692,7 @@ describe("explain_message and get_option_docs", () => {
         truncated?: boolean;
       };
       expect(doc.placement.kind, name).toBe("restricted");
-      expect(doc.placement.parents.length, name).toBeGreaterThan(100);
+      expect(doc.placement.parents, name).toContain("(every manager block)");
       expect(doc.truncated, name).toBeUndefined();
       expect(text.length, name).toBeLessThan(50_000);
     }

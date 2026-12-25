@@ -16,7 +16,7 @@
  * entirely while still surfacing Renovate's real registry names.
  *
  * Run: `pnpm --filter @renovate-config-debugger/engine generate:registries`
- * after every Renovate version bump. `test/registries.node.test.ts` guards
+ * after every Renovate version bump (it also regenerates the CLI's option docs). `test/registries.node.test.ts` guards
  * against forgetting — it re-imports the real api.js maps (itself running in
  * Node, so this is safe there) and fails if the generated lists have drifted.
  */

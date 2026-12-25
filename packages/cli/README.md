@@ -109,13 +109,15 @@ The rest belong to one command each.
 | `run`        | `--select <a,b,…>`           | `status\|errors\|warnings\|final\|events\|tree\|layers\|platform\|all`  |
 |              | `--keys <a,b,…>`             | only these options of `--select final`                                  |
 |              | `--config-scope <which>`     | `full` (default) \| `package-rules`                                     |
-| `docs`       | `--search`                   | list options whose name matches                                         |
+| `docs`       | `--search`                   | list options whose name, description or documentation matches           |
+|              | `--full`                     | the whole documentation text (cut after 4000 characters otherwise)      |
 | `extract`    | `--manager <name>`           | force this manager — the only door for a pattern-less manager           |
 
 ### What `docs` answers
 
-Renovate's own option table for the pinned version, projected — nothing here is
-restated prose. Besides type, default, allowed values and deprecation:
+The text of Renovate's official documentation, then Renovate's own option table,
+both for the pinned version. An option without a text there says so. Besides
+type, default, allowed values and deprecation, the table gives:
 
 | line          | says                                                                           |
 | ------------- | ------------------------------------------------------------------------------ |
@@ -138,7 +140,12 @@ package — so neither `rcd docs` nor `get_option_docs` can tell you when an
 option appeared or last changed. They answer only for the version pinned, which
 every header names.
 
-`simulate`, `compare` and `group` repeat that fact under `runtimeNotes` for each
+The documentation text is committed as `src/data/option-docs.generated.json`,
+taken from the renovate git tag of the pinned version. After changing the pin by
+hand, run `pnpm --filter @renovate-config-debugger/engine generate:registries`;
+the build fails when the versions differ.
+
+`simulate`, `compare` and `group` repeat the `runtime` fact under `runtimeNotes` for each
 such option the config moved off its default.
 
 With a global config (`--global-config`, or `run_config`'s `globalConfig`), a

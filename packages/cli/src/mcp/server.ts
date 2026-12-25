@@ -43,7 +43,7 @@ import { askCompare } from "../questions/compare";
 import { finishDescriptor } from "../questions/dependency";
 import { askExtraction } from "../questions/extract";
 import { askGroup, type GroupUpdate } from "../questions/group";
-import { askOptionDocs } from "../questions/option-docs";
+import { askOptionDocs, collapseManagers } from "../questions/option-docs";
 import { postUpgradeNotes } from "../questions/post-upgrade";
 import { buildPipelineInput } from "../questions/pipeline";
 import { askProvenance } from "../questions/provenance";
@@ -1173,8 +1173,10 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
     {
       title: "What does this option mean?",
       description:
-        `Renovate's own metadata for an option, for the exact pinned version (${renovateVersion}) ` +
-        "— type, default, allowed values, deprecation, and `placement`, which states where the " +
+        "What an option does, for the exact pinned Renovate version " +
+        `(${renovateVersion}): \`documentation\` is the text of Renovate's official docs (a long ` +
+        "one is cut unless `full: true`), then the option table — type, default, allowed " +
+        "values, deprecation, and `placement`, which states where the " +
         'option may appear INCLUDING "anywhere": `kind: "unrestricted"` means Renovate\'s ' +
         "validator enforces no nesting for it, so it is legal at the top level and inside any " +
         "container object. Also: whether values are matched as globs/regexes (`patternMatch`; " +
@@ -1195,16 +1197,35 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
       },
       inputSchema: z.strictObject({
         name: z.string().describe("An option name, or a substring with search: true."),
-        search: z.boolean().optional().describe("List every option whose name contains `name`."),
+        search: z
+          .boolean()
+          .optional()
+          .describe(
+            "List the options that contain `name` (any text, e.g. `merge queue`) in their name, " +
+              "then those with it in their description or documentation — `matchedIn` says which.",
+          ),
+        full: z.boolean().optional().describe("Return the whole documentation text, uncut."),
       }),
     },
-    answer(({ name, search }) => {
-      const answered = askOptionDocs({ name, search, transport: "mcp" });
+    answer(async ({ name, search, full }) => {
+      const answered = await askOptionDocs({ name, search, full, transport: "mcp" });
       if (answered.kind === "search") {
-        return { renovateVersion, optionsSourceUrl, matches: answered.matches };
+        const { matches, notes } = answered;
+        return {
+          renovateVersion,
+          optionsSourceUrl,
+          matches,
+          ...(notes.length > 0 ? { notes } : {}),
+        };
       }
       // `isContainer` rides on the doc (roadmap 072) — no call site derives it.
-      return { renovateVersion, optionsSourceUrl, ...answered.doc };
+      const { doc } = answered;
+      return {
+        renovateVersion,
+        optionsSourceUrl,
+        ...doc,
+        placement: collapseManagers(doc.placement),
+      };
     }, HINTS.optionDocs),
   );
 
