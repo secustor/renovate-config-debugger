@@ -147,7 +147,7 @@ const INSTRUCTIONS =
   "get_preset_node for what `extends` expanded into (preset bodies are large — one node per " +
   "call), get_option_docs instead of recalling option semantics, which change between Renovate " +
   "releases. simulate answers in one sentence (`verdict.text`) before the evidence, scoped to the " +
-  "rules that acted; simulate_group tallies SEVERAL updates into the groups they would form; " +
+  "rules that acted; simulate_group tallies SEVERAL updates into the branches they would form; " +
   "every answer states what its view withheld and the " +
   "parameter that returns it, so read `notes` before you conclude anything is absent. " +
   "extract_deps needs no runId: filename plus contents in, the dependencies Renovate would " +
@@ -240,6 +240,16 @@ const DEP = z
     currentVersion: z.string().optional(),
     lockedVersion: z.string().optional(),
     newValue: z.string().optional(),
+    newVersion: z.string().optional().describe("The version a range in newValue stands for."),
+    newMajor: z
+      .number()
+      .optional()
+      .describe("Read by branch names; derived from newVersion or newValue when omitted."),
+    newMinor: z.number().optional(),
+    sharedVariableName: z
+      .string()
+      .optional()
+      .describe("The property several dependencies take their version from (maven, gradle)."),
     updateType: z
       .enum([
         "major",
@@ -257,6 +267,19 @@ const DEP = z
       .optional(),
     isBump: z.boolean().optional(),
     isBreaking: z.boolean().optional(),
+    pending: z
+      .boolean()
+      .optional()
+      .describe(
+        "The update is still held back by minimumReleaseAge (internalChecksFilter strict).",
+      ),
+    vulnerability: z
+      .strictObject({ fixedVersion: z.string().min(1), source: z.enum(["osv", "github"]) })
+      .optional()
+      .describe(
+        "Simulate the update as the fix of a known vulnerability: adds the rule Renovate builds " +
+          "from the alert. `osv` is osvVulnerabilityAlerts, `github` a Dependabot alert.",
+      ),
     versioning: z.string().optional(),
     sourceUrl: z.string().optional(),
     registryUrls: z.array(z.string()).optional(),
@@ -871,7 +894,9 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
         "Evaluates every packageRule of the run's effective config against one hypothetical " +
         "dependency update: a verdict per rule with clause-level evidence (which matcher fired, " +
         "what it read), the options the matching rules set for that dependency " +
-        "(`finalDependencyConfig`) and `verdict.text`, the whole outcome in one sentence. " +
+        "(`finalDependencyConfig`), the branch it lands in (`branch.branchName`) and " +
+        "`verdict.text`, the whole outcome in one sentence. " +
+        "`dep.vulnerability` simulates the security update for a known vulnerability. " +
         "Set `manager` and `datasource`: the manager's config block and Renovate's defaults for " +
         "both are merged before the rules. " +
         "`flattened` is the update-type flattening: `updateType` is this update's type; " +
@@ -969,14 +994,20 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
         "The batch-level question `simulate` cannot answer one dependency at a time: given " +
         "SEVERAL pending updates, which groups form, and does each reach its " +
         "`minimumGroupSize`? Every update in `deps` is simulated exactly as `simulate` would, " +
-        "then tallied by the `groupName` its matching rules produced; each group reports its " +
-        "members, `size`, the `minimumGroupSize` gate its members carry and `wouldForm` — " +
-        "`verdict` states the claim in one sentence. Updates no rule groups are listed in " +
-        "`ungrouped`, one PR each. The tally is over the `deps` YOU supplied — Renovate " +
+        "then tallied by the branch Renovate would put it in, computed with Renovate's own branch " +
+        "name code: one branch is one PR. One `groupName` can give several branches (major " +
+        "updates, replacements, lock file maintenance); top-level `verdict` then starts with " +
+        "that, and `splits` lists the branches and the reasons. Each group reports its " +
+        "`branchName`, members, `size`, the `minimumGroupSize` gate its members carry and `wouldForm` — " +
+        "its `verdict` states the claim in one sentence. Updates alone in their branch are in " +
+        "`ungrouped`, one PR each, and disabled ones in `notRaised`. Set `newValue` on every " +
+        "update: branch names contain the new major version. The tally is over the `deps` YOU supplied — Renovate " +
         "evaluates minimumGroupSize against the repository's real pending updates, so " +
         '`wouldForm: false` means "these updates alone don\'t reach it", never "this group ' +
-        'can never form". Branch splitting (separateMajorMinor, custom branchName templates) ' +
-        "is not modeled; per-update rule evidence is simulate's answer, one dep at a time.",
+        'can never form". ' +
+        "Mark an update that minimumReleaseAge still holds back with `pending: true`: Renovate " +
+        "leaves it out of the branch and of the count, unless every update there is pending. " +
+        "Per-update rule evidence is simulate's answer, one dep at a time.",
       annotations: HELD_RUN_ANNOTATIONS,
       inputSchema: z.strictObject({
         runId: RUN_ID,

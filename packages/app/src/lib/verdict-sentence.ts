@@ -102,11 +102,19 @@ function otherSettings(
     },
     ...sim.mergeSteps.filter((step) => step.kind === "rule" || authored),
   ];
+  // The rule Renovate builds from a vulnerability alert is not the user's.
+  const alert = sim.rules.find((rule) => rule.synthetic)?.merged ?? [];
+  const alertKeys = new Set(alert.map(({ key }) => key));
   const before = new Map<string, unknown>();
   const kinds = new Set<string>();
   for (const step of steps) {
     for (const entry of step.merged) {
-      if (!changed.has(entry.key) || covered.has(entry.key) || UNNAMED_KEYS.has(entry.key)) {
+      if (
+        !changed.has(entry.key) ||
+        covered.has(entry.key) ||
+        alertKeys.has(entry.key) ||
+        UNNAMED_KEYS.has(entry.key)
+      ) {
         continue;
       }
       kinds.add(step.kind);
@@ -166,7 +174,8 @@ export function buildVerdictSegments(
   ruleAttribution: RuleAttribution[] | null | undefined,
 ): VerdictSegment[] {
   const c = sim.finalDependencyConfig;
-  const subject = `This ${updateType ? `${updateType} ` : ""}update`;
+  const security = c.isVulnerabilityAlert === true ? "security " : "";
+  const subject = `This ${security}${updateType ? `${updateType} ` : ""}update`;
   const changed = new Set(changedKeys);
   const positives: string[] = [];
   const negatives: string[] = [];
@@ -224,7 +233,10 @@ export function buildVerdictSegments(
     covered.add("autoApprove");
     positives.push("get auto-approval");
   }
-  if (isNonEmptyString(c.groupName)) {
+  if (isNonEmptyString(c.groupName) && sim.flattened.updateType === "replacement") {
+    covered.add("groupName");
+    negatives.push(`be grouped as "${c.groupName}" (Renovate ignores groupName for a replacement)`);
+  } else if (isNonEmptyString(c.groupName)) {
     covered.add("groupName");
     positives.push(`be grouped as "${c.groupName}"`);
   }

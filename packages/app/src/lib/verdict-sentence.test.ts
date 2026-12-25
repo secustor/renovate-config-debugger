@@ -85,6 +85,28 @@ describe("settings the sentence has no clause for", () => {
     );
   });
 
+  test("leave out what the vulnerability alert's own rule set", () => {
+    const keys = [{ key: "force" }, { key: "rangeStrategy" }];
+    const sim = simFixture(
+      {
+        isVulnerabilityAlert: true,
+        automerge: true,
+        force: {},
+        rangeStrategy: "bump",
+        reviewers: ["me"],
+      },
+      {
+        rules: [
+          { index: 1, verdict: "matched", clauses: [], notes: [], merged: keys, synthetic: true },
+        ],
+        mergeSteps: [step("rule", ["reviewers"]), step("rule", ["force", "rangeStrategy"])],
+      },
+    );
+    expect(sentence(sim)).toBe(
+      "This security minor update WOULD automerge. Your matched rules also set reviewers.",
+    );
+  });
+
   test("follow the clauses, with an overridden name spelled out", () => {
     const sim = simFixture(
       { automerge: true, packageName: "b" },
@@ -223,6 +245,14 @@ describe("buildVerdictSegments", () => {
     const mergeSteps = [step("rule", ["reviewers"])];
     expect(sentence(simFixture({ ...config, reviewers: ["a"] }, { layers, mergeSteps }))).toBe(
       "Your config sets rangeStrategy, reviewers for this minor update.",
+    );
+  });
+
+  test("a replacement is not grouped, whatever groupName says", () => {
+    const flattened = { updateType: "replacement", merged: [], blocks: {}, authoredBlocks: [] };
+    const sim = simFixture({ groupName: "all" }, { flattened });
+    expect(verdictText(buildVerdictSegments(sim, "replacement", ["groupName"], null))).toBe(
+      'This replacement update WOULD NOT be grouped as "all" (Renovate ignores groupName for a replacement).',
     );
   });
 

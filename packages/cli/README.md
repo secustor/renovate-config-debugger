@@ -412,30 +412,57 @@ inputs' validity, so a proven "no behavioral change" over a config that
 actually reach its `minimumGroupSize`" is not a question it can answer. `group`
 takes SEVERAL updates — `--dep` repeatedly, or `--deps-file` with a JSON array
 of the same objects — runs the same evaluation for each, and tallies them by
-the `groupName` their matching rules produced:
+the branch Renovate would put them in, because one branch is one PR:
 
 ```console
 $ rcd group renovate.json \
-    --dep '{"depName":"react","updateType":"minor"}' \
-    --dep '{"depName":"react-dom","updateType":"minor"}' \
-    --dep '{"depName":"lodash","updateType":"patch"}'
+    --dep '{"depName":"react","currentValue":"19.0.0","newValue":"19.1.0"}' \
+    --dep '{"depName":"react-dom","currentValue":"19.0.0","newValue":"19.1.0"}' \
+    --dep '{"depName":"lodash","currentValue":"4.17.20","newValue":"4.17.21"}'
 1 group over 3 simulated updates (1 update ungrouped).
 
   "react monorepo" would WAIT: 2 updates of the 3 its minimumGroupSize requires.
+    branch renovate/react-monorepo
       react (minor)
       react-dom (minor)
 
   Ungrouped — each update gets its own PR:
-      lodash (patch)
+      lodash (patch) → renovate/lodash-4.x
 ```
 
-Two honesty caveats travel on every answer. The tally is over the updates YOU
+One `groupName` can give several branches: major updates get their own
+(`separateMajorMinor`), a replacement ignores `groupName`, and lock file
+maintenance never shares the default group branch. The first line then starts
+with that fact, and `splits` in the JSON lists the branches and the reasons.
+Each branch has its own `minimumGroupSize` count.
+
+Set `newValue` on every update, or `newMajor`/`newMinor` where it is a range
+such as `>=1 <3`: branch names contain the new version, and the answer names the
+updates that lack it. `notRaised` lists the updates the config turns off.
+
+To ask whether updates wait for each other, mark the one that
+`minimumReleaseAge` still holds back with `"pending":true`. Renovate leaves
+pending updates out of the branch and out of the count, unless every update of
+the branch is pending: then it creates no branch. This assumes
+`internalChecksFilter: strict`, the default.
+
+```console
+$ rcd group renovate.json \
+    --dep '{"depName":"ruby","currentValue":"3.3.0","newValue":"3.4.0","pending":true}' \
+    --dep '{"depName":"ruby-version","currentValue":"3.3.0","newValue":"3.4.0"}'
+1 group over 2 simulated updates.
+
+  "ruby" would open with ruby-version only; ruby is pending under minimumReleaseAge. Set minimumGroupSize: 2 to wait.
+```
+
+Give an update a `vulnerability` (see below) to count it as a security update:
+Renovate takes it out of its group.
+
+One caveat travels on every answer. The tally is over the updates YOU
 supplied — Renovate evaluates `minimumGroupSize` against the repository's real
 pending updates at run time, so "would wait" here means "these updates alone
-don't reach it", never "this group can never form". And membership is by
-`groupName` as the rules resolved it: branch splitting (`separateMajorMinor`,
-custom `branchName` templates) is not modeled. The MCP `simulate_group` tool is
-the same answer over a held run.
+don't reach it", never "this group can never form". The MCP `simulate_group`
+tool is the same answer over a held run.
 
 One punctuation note, since the two spellings otherwise read as the same input:
 an inline descriptor (`--dep`, `--dep-file`, `--dep-b`, `--dep-b-file`) is
@@ -443,6 +470,25 @@ parsed as JSON5 — the superset Renovate accepts for a preset file, so unquoted
 keys, comments and trailing commas are fine — while a `--deps-file` batch is
 parsed as strict JSON. The entries themselves are finished identically either
 way, `updateType` derivation included.
+
+### Security updates
+
+Add `vulnerability` to an update in `simulate`, `compare` or `group` to see what
+your rules do to it when it fixes a known vulnerability:
+
+```console
+$ rcd simulate renovate.json --dep '{"depName":"lodash","manager":"npm","datasource":"npm",
+    "currentValue":"4.17.20","newValue":"4.17.21",
+    "vulnerability":{"fixedVersion":"4.17.21","source":"osv"}}'
+```
+
+`source` is `osv` for Renovate's own lookup (`osvVulnerabilityAlerts`) and
+`github` for a Dependabot alert. The simulator appends the rule Renovate builds
+from the alert, marked `synthetic` in the JSON, and the notes list the options
+of your config that `vulnerabilityAlerts` replaced. When Renovate would build no
+rule, for example because the datasource has no advisories, a note gives the
+reason and the update is simulated as an ordinary one. Which version Renovate
+selects for the fix is not simulated.
 
 ### Reading the `simulate` and `compare` output
 

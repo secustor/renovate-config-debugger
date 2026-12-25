@@ -1,6 +1,12 @@
 import { describe, expect, test } from "vitest";
-import type { MissingInputSummary } from "@renovate-config-debugger/engine";
-import { blindTallyNote, groupTally, groupTallyLines, inputGaps } from "./group";
+import type { MissingInputSummary, SimulatedBranch } from "@renovate-config-debugger/engine";
+import {
+  blindTallyNote,
+  groupTally,
+  groupTallyLines,
+  inputGaps,
+  type SimulatedUpdate,
+} from "./group";
 
 /**
  * Roadmap 074. Pure — no pipeline run: the tally is arithmetic over the
@@ -10,10 +16,31 @@ import { blindTallyNote, groupTally, groupTallyLines, inputGaps } from "./group"
 function update(
   depName: string,
   updateType: string,
-  config: Record<string, unknown>,
-): Parameters<typeof groupTally>[0][number] {
-  return { dep: { depName, updateType }, sim: { finalDependencyConfig: config } };
+  config: { groupName?: string; [option: string]: unknown },
+  branch: Partial<SimulatedBranch> = {},
+): SimulatedUpdate {
+  const { groupName } = config;
+  const prefix = updateType === "major" ? "major-" : "";
+  return {
+    dep: { depName, updateType },
+    sim: {
+      finalDependencyConfig: config,
+      branch: {
+        branchName: `renovate/${groupName ? `${prefix}${groupName}` : depName}`,
+        ...(groupName ? { groupName, groupSlug: `${prefix}${groupName}` } : {}),
+        missing: [],
+        ...branch,
+      },
+    },
+  };
 }
+
+/** A pending and a released update of one group. */
+const pair = (gate: number) =>
+  groupTally([
+    update("ruby", "minor", { groupName: "ruby", minimumGroupSize: gate }, { pending: true }),
+    update("ruby-version", "minor", { groupName: "ruby", minimumGroupSize: gate }),
+  ]);
 
 describe("groupTally", () => {
   test("members below the gate would WAIT, and the verdict says the arithmetic", () => {
@@ -33,7 +60,9 @@ describe("groupTally", () => {
     expect(tally.groups[0]?.verdict).toBe(
       '"react monorepo" would WAIT: 2 updates of the 3 its minimumGroupSize requires.',
     );
-    expect(tally.ungrouped).toEqual([{ depName: "lodash", updateType: "patch" }]);
+    expect(tally.ungrouped).toEqual([
+      { depName: "lodash", updateType: "patch", branchName: "renovate/lodash" },
+    ]);
   });
 
   test("a group at its gate forms, and one without a gate says so", () => {
@@ -74,15 +103,95 @@ describe("groupTally", () => {
       update("b", "minor", { groupName: "g" }),
     ]);
     expect(tally.notes.join(" ")).toContain("updates YOU supplied");
-    expect(tally.notes.join(" ")).toContain("separateMajorMinor");
+    expect(tally.notes.join(" ")).toContain("each branch is one PR");
   });
 
-  test("groupSlug rides along when a member's config set one", () => {
+  test("one groupName over several branches leads the verdict", () => {
     const tally = groupTally([
-      update("a", "minor", { groupName: "g", groupSlug: "my-g" }),
-      update("b", "minor", { groupName: "g" }),
+      update("a", "minor", { groupName: "all", minimumGroupSize: 2 }),
+      update("b", "major", { groupName: "all", minimumGroupSize: 2 }),
+      update(
+        "c",
+        "replacement",
+        { groupName: "all" },
+        {
+          branchName: "renovate/c-replacement",
+          groupName: undefined,
+          groupSlug: undefined,
+          ignoredGroupName: "all",
+        },
+      ),
     ]);
-    expect(tally.groups[0]?.groupSlug).toBe("my-g");
+    expect(tally.verdict).toBe(
+      '"all" gives 3 branches, so 3 PRs, not one: `renovate/all`, `renovate/major-all`, ' +
+        "`renovate/c-replacement`. Why: major updates get their own branch (separateMajorMinor); " +
+        "groupName is ignored for a replacement. 2 groups over 3 simulated updates (1 update ungrouped).",
+    );
+    expect(tally.groups.map(({ size, wouldForm }) => [size, wouldForm])).toEqual([
+      [1, false],
+      [1, false],
+    ]);
+  });
+
+  test("updates that share a branch without a groupName are one PR", () => {
+    const branch = { branchName: "renovate/react-19.x" };
+    const tally = groupTally([
+      update("react", "minor", {}, branch),
+      update("react", "minor", {}, branch),
+    ]);
+    expect(tally.ungrouped).toEqual([]);
+    expect(tally.groups[0]?.verdict).toContain("`renovate/react-19.x` forms from 2 updates");
+  });
+
+  test("a pending update is left out of the branch and the count", () => {
+    expect(pair(1).groups[0]).toMatchObject({
+      size: 1,
+      wouldForm: true,
+      members: [{ depName: "ruby-version", updateType: "minor" }],
+      pending: [{ depName: "ruby", updateType: "minor" }],
+      verdict:
+        '"ruby" would open with ruby-version only; ruby is pending under minimumReleaseAge. ' +
+        "Set minimumGroupSize: 2 to wait.",
+    });
+    expect(pair(2).groups[0]).toMatchObject({
+      wouldForm: false,
+      verdict: '"ruby" would WAIT: 1 of 2; ruby is pending under minimumReleaseAge.',
+    });
+    expect(pair(2).notes.join(" ")).toContain("internalChecksFilter: strict");
+    expect(groupTallyLines(pair(2)).join("\n")).toContain("ruby (minor), pending");
+  });
+
+  test("a branch where every update is pending is not created", () => {
+    const tally = groupTally([
+      update("a", "minor", { groupName: "g" }, { pending: true }),
+      update("b", "minor", { groupName: "g" }, { pending: true }),
+      update("c", "minor", {}, { pending: true }),
+    ]);
+    expect(tally.groups[0]).toMatchObject({ size: 2, wouldForm: false });
+    expect(tally.groups[0]?.verdict).toContain("is PENDING: a, b are pending");
+    expect(tally.ungrouped[0]?.pending).toBe(true);
+    const lines = groupTallyLines(tally).join("\n");
+    expect(lines.match(/a \(minor\)/g)).toHaveLength(1);
+  });
+
+  test("a disabled update counts nowhere", () => {
+    const off = { dep: { depName: "off" }, sim: { finalDependencyConfig: { groupName: "g" } } };
+    const tally = groupTally([off, update("a", "minor", { groupName: "g", minimumGroupSize: 2 })]);
+    expect(tally.notRaised).toEqual([{ depName: "off" }]);
+    expect(tally.groups[0]).toMatchObject({ size: 1, wouldForm: false });
+    expect(tally.verdict).toContain("(1 update not raised)");
+  });
+
+  test("names an ungrouped update that minimumGroupSize holds, and an unset version", () => {
+    const tally = groupTally([
+      update("a", "minor", { minimumGroupSize: 3 }, { missing: ["newMajor"] }),
+      update("b", "minor", {}),
+    ]);
+    expect(tally.ungrouped[0]).toMatchObject({ minimumGroupSize: 3 });
+    expect(tally.notes.join(" ")).toContain(
+      "a: alone in its branch, but its minimumGroupSize is 3",
+    );
+    expect(tally.notes.join(" ")).toContain("a: its branch name reads newMajor");
   });
 
   test("pretty lines carry the headline, the members and the caveats", () => {
@@ -98,7 +207,8 @@ describe("groupTally", () => {
     expect(text).toContain('"react monorepo" would WAIT');
     expect(text).toContain("react-dom (minor)");
     expect(text).toContain("Ungrouped — each update gets its own PR:");
-    expect(text).toContain("lodash (patch)");
+    expect(text).toContain("lodash (patch) → renovate/lodash");
+    expect(text).toContain("branch renovate/react monorepo");
     expect(text).toContain("updates YOU supplied");
   });
 });

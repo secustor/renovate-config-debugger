@@ -75,6 +75,13 @@ function rangeStrategyNote(simA: SimulationResult, simB: SimulationResult): stri
     : [];
 }
 
+/** The branch is not a config key, so the delta alone would miss a move. */
+function branchNote(simA: SimulationResult, simB: SimulationResult): string[] {
+  const a = simA.branch?.branchName ?? "none";
+  const b = simB.branch?.branchName ?? "none";
+  return a === b ? [] : [`branch: A=${a}, B=${b}`];
+}
+
 export function askCompare(question: CompareQuestion): CompareAnswer {
   const { simA, simB, transport } = question;
   const sides = [
@@ -102,6 +109,7 @@ export function askCompare(question: CompareQuestion): CompareAnswer {
   sideNotes.push(
     ...laterStageNote([simA, simB], compared.configDelta),
     ...rangeStrategyNote(simA, simB),
+    ...branchNote(simA, simB),
   );
   const comparison = comparisonPayload(compared, {
     scope: question.scope,

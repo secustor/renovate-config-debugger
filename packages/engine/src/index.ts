@@ -30,6 +30,8 @@ export {
   type SimulationResult,
   UPDATE_TYPE_KEYS,
 } from "./simulate-package-rules";
+export type { SimulatedVulnerability } from "./simulate-vulnerability";
+export type { SimulatedBranch } from "./simulate-branch";
 export type { ConfigLayer } from "./simulate-base";
 export { notModelledNote } from "./simulate-effects";
 export {
