@@ -23,6 +23,7 @@ import {
   parseConfigScope,
   parseKeys,
 } from "../projections/config-view";
+import { renderedLines } from "../projections/render";
 import {
   parseDetail,
   runtimeNoteLines,
@@ -30,6 +31,7 @@ import {
   simulationPayload,
 } from "../projections/simulate";
 import { flattenedView, verdictPayload } from "../projections/verdict";
+import { askRendered } from "../questions/render";
 import { askSimulation } from "../questions/simulate";
 import { defineRunCommand } from "../run-command";
 
@@ -122,6 +124,12 @@ export const simulateCommand = defineRunCommand<SimulateFlags>({
     "facets hide (`ruleSources` is the legend for those indexes). `--format",
     "json` always carries `ruleFilter` with `total`/`shown`/`hidden`.",
     "",
+    "The last lines name the branch, the PR title and the commit message, from",
+    "Renovate's own code (`rendered` in JSON, which adds the PR's update table).",
+    "`{newVersion}` and the like stand for a value only a lookup knows; set the",
+    "field in `--dep` to fill it in. `replacement` is the update the",
+    "`replacement*` options give this dependency.",
+    "",
     "Rules that failed only because your `--dep` left a field unset are counted",
     "in `missingInputs`, and rules whose matcher THREW in `evaluationErrors`.",
     "Both are stated in one line whatever `--verdict` you asked for — those",
@@ -161,6 +169,7 @@ export const simulateCommand = defineRunCommand<SimulateFlags>({
   async answer({ io, format, prepared, result }) {
     const { selection, detail, keys, scope, dep } = prepared;
     const sim = await askSimulation({ finalConfig: result.finalConfig, dep, transport: "cli" });
+    const rendered = await askRendered(result.finalConfig, [sim]);
     const view = buildRuleView(sim, result, selection);
     writeNotes(io, view.notes);
     const matched = sim.rules.filter((r) => r.verdict === "matched");
@@ -181,6 +190,8 @@ export const simulateCommand = defineRunCommand<SimulateFlags>({
           attribution: view.attribution,
           finalConfig: result.finalConfig,
           ruleView: view,
+          rendered,
+          replacement: sim.replacement,
           ...(keys ? { keys } : {}),
         }),
         wouldRefuse: refused,
@@ -235,6 +246,7 @@ export const simulateCommand = defineRunCommand<SimulateFlags>({
         ...runtimeNoteLines(runtimeNotesFor(sim.finalDependencyConfig)),
         ...rangeStrategyLines(sim),
         ...branchLines(sim),
+        ...renderedLines(rendered, sim.replacement),
         "",
         "`--format json` adds the clause-level evidence and the full per-dependency config.",
         ...(sim.notes.length > 0 ? ["", "Notes:", ...sim.notes.map((n) => `  ${n}`)] : []),

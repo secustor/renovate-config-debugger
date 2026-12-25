@@ -1338,6 +1338,22 @@ describe("simulate and compare", () => {
   });
 });
 
+describe("rendered titles", () => {
+  test("simulate and simulate_group return them", async () => {
+    const runId = await runConfig(
+      '{"semanticCommits":"disabled","packageRules":[{"matchPackageNames":["a","b"],"groupName":"UI"}]}',
+    );
+    const dep = { depName: "a", currentValue: "1.0.0", newValue: "1.1.0" };
+    const other = { ...dep, depName: "b", newValue: "1.2.0" };
+    expect(await call("simulate", { runId, dep })).toMatchObject({
+      rendered: { titles: [{ prTitle: "Update dependency a to v1.1.0" }], missing: [] },
+    });
+    expect(await call("simulate_group", { runId, deps: [dep, other] })).toMatchObject({
+      groups: [{ rendered: { titles: [{ prTitle: "Update UI" }] } }],
+    });
+  });
+});
+
 describe("check_versions", () => {
   test("names the filter that dropped a version and the value of the one that is left", async () => {
     const runId = await runConfig('{"packageRules":[{"allowedVersions":"<2"}]}');

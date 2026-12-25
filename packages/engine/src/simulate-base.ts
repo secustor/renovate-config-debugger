@@ -70,14 +70,18 @@ function pathFields({ packageFile }: Config): Config {
   return { parentDir: directories.at(-1) ?? "", packageFileDir: directories.join("/") };
 }
 
+/** Upstream `isMultiBaseBranch`. */
+export function isMultiBaseBranch({ baseBranchPatterns: patterns }: Config): boolean {
+  const first: unknown = Array.isArray(patterns) ? patterns[0] : undefined;
+  return (
+    Array.isArray(patterns) && (patterns.length > 1 || (isString(first) && first.startsWith("/")))
+  );
+}
+
 /** Upstream `getBaseBranchConfig`: with several base branches, each has its own
  *  branch prefix. */
 function branchPrefixFor(config: Config, { baseBranch }: Config): Config {
-  const patterns = config.baseBranchPatterns;
-  const first: unknown = Array.isArray(patterns) ? patterns[0] : undefined;
-  const several =
-    Array.isArray(patterns) && (patterns.length > 1 || (isString(first) && first.startsWith("/")));
-  return several && isString(baseBranch) && isString(config.branchPrefix)
+  return isMultiBaseBranch(config) && isString(baseBranch) && isString(config.branchPrefix)
     ? { branchPrefix: `${config.branchPrefix}${baseBranch}-` }
     : {};
 }

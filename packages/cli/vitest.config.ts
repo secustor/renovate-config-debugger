@@ -61,6 +61,7 @@ export default defineConfig({
             { find: /^\.\.\/src\/version$/, replacement: bundledEngine },
             { find: /^\.\.\/src\/node-managers$/, replacement: bundledEngine },
             { find: /^\.\.\/src\/check-versions$/, replacement: bundledEngine },
+            { find: /^\.\.\/src\/render-branch$/, replacement: bundledEngine },
           ],
         },
         plugins: [renovateShims()],

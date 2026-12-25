@@ -31,7 +31,11 @@ export {
 export { mergeChildConfig } from "renovate/dist/config/utils.js";
 // Both read `config/modules.generated.json.js`, a table that validation.js
 // already bundles, so they do not pull in a manager or datasource.
-export { applyDatasourceDefaultConfig, getManagerConfig } from "renovate/dist/config/index.js";
+export {
+  applyDatasourceDefaultConfig,
+  filterConfig,
+  getManagerConfig,
+} from "renovate/dist/config/index.js";
 export { getManagerNames } from "renovate/dist/config/modules-data.js";
 export { getConfig as getDefaultConfig } from "renovate/dist/config/defaults.js";
 export { GlobalConfig } from "renovate/dist/config/global.js";
@@ -69,6 +73,20 @@ export { classifyRelease } from "renovate/dist/workers/repository/process/lookup
 /** Lazy, so that the slugify it imports stays out of the app's engine chunk. */
 export const loadApplyPackageRules = async () =>
   (await import("renovate/dist/util/package-rules/index.js")).applyPackageRules;
+/** Renovate's own title, commit message and PR table code (render-branch.ts).
+ *  Lazy, so that luxon and markdown-table stay out of the app's engine chunk. */
+export async function loadBranchTexts() {
+  const [generate, body, table] = await Promise.all([
+    import("renovate/dist/workers/repository/updates/generate.js"),
+    import("renovate/dist/workers/repository/model/commit-body.js"),
+    import("renovate/dist/workers/repository/update/pr/body/updates-table.js"),
+  ]);
+  return {
+    generateBranchConfig: generate.generateBranchConfig,
+    compileCommitBody: body.compileCommitBody,
+    getPrUpdatesTable: table.getPrUpdatesTable,
+  };
+}
 export { regEx } from "renovate/dist/util/regex.js";
 export { getRegexPredicate } from "renovate/dist/util/string-match.js";
 export { getBucket } from "renovate/dist/workers/repository/process/lookup/bucket.js";

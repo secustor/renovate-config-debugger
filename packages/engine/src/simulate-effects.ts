@@ -51,7 +51,8 @@ export function effectiveRangeStrategy(
     : strategy;
 }
 
-function managerStrategy(
+/** Upstream `getRangeStrategy`, which knows nothing about security updates. */
+export function managerStrategy(
   config: Config,
   dep: DependencyDescriptor,
 ): EffectiveRangeStrategy | undefined {

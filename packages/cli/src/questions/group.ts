@@ -4,6 +4,7 @@ import {
   type SimulationResult,
 } from "@renovate-config-debugger/engine";
 import { blindTallyNote, type GroupTally, groupTally, inputGaps } from "../projections/group";
+import { askRendered } from "./render";
 import type { RunTransport } from "../run-input";
 
 /**
@@ -16,7 +17,15 @@ import type { RunTransport } from "../run-input";
  *  simulation's own input notes. */
 export interface GroupUpdate {
   dep: DependencyDescriptor;
-  sim: Pick<SimulationResult, "finalDependencyConfig" | "branch" | "missingInputs" | "notes">;
+  sim: Pick<
+    SimulationResult,
+    | "finalDependencyConfig"
+    | "rawFinalConfig"
+    | "effectiveRangeStrategy"
+    | "branch"
+    | "missingInputs"
+    | "notes"
+  >;
 }
 
 export interface GroupAnswer {
@@ -39,12 +48,23 @@ export interface GroupAnswer {
  * that would group it reported a plain `no-match` — so when the tally came out
  * empty over blind members the correction LEADS the notes.
  */
-export function askGroup(question: {
+export async function askGroup(question: {
   updates: readonly GroupUpdate[];
+  finalConfig: Record<string, unknown> | undefined;
   transport: RunTransport;
-}): GroupAnswer {
-  const { updates, transport } = question;
+  signal?: AbortSignal;
+}): Promise<GroupAnswer> {
+  const { updates, finalConfig, transport, signal } = question;
   const tally = groupTally(updates);
+  for (const group of tally.groups) {
+    const members = updates
+      .map(({ sim }) => sim)
+      .filter(({ branch }) => branch?.branchName === group.branchName);
+    const rendered = await askRendered(finalConfig, members, signal);
+    if (rendered) {
+      group.rendered = rendered;
+    }
+  }
   const gaps = inputGaps(updates, transport);
   const blind = blindTallyNote(tally, gaps.length);
   // Named back to the update they came from, like the gap notes: over a batch,

@@ -49,8 +49,9 @@ export const groupCommand = defineRunCommand<DependencyDescriptor[]>({
         sim: await askSimulation({ finalConfig: result.finalConfig, dep, transport: "cli" }),
       });
     }
-    const { tally, gaps, inputNotes, notes, runtimeNotes } = askGroup({
+    const { tally, gaps, inputNotes, notes, runtimeNotes } = await askGroup({
       updates: simulated,
+      finalConfig: result.finalConfig,
       transport: "cli",
     });
     const refused = wouldRefuse(result);

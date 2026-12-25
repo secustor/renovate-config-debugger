@@ -169,6 +169,8 @@ declare module "renovate/dist/util/package-rules/matchers.js" {
 
 declare module "renovate/dist/config/index.js" {
   export function applyDatasourceDefaultConfig(config: RenovateConfig): RenovateConfig;
+  /** Drops the options of the stages before `stage`. */
+  export function filterConfig(config: RenovateConfig, stage: "branch"): RenovateConfig;
   export function getManagerConfig(config: RenovateConfig, manager: string): RenovateConfig;
 }
 
@@ -261,6 +263,36 @@ declare module "renovate/dist/workers/repository/updates/branch-name.js" {
   export function generateBranchName(update: Record<string, unknown>): void;
 }
 
+declare module "renovate/dist/workers/repository/updates/generate.js" {
+  export interface BranchConfig extends RenovateConfig {
+    commitMessage: string;
+    prTitle: string;
+    upgrades: RenovateConfig[];
+  }
+  /** Writes onto the upgrades it is given. */
+  export function generateBranchConfig(upgrades: RenovateConfig[]): BranchConfig;
+}
+
+declare module "renovate/dist/workers/repository/model/commit-body.js" {
+  export function compileCommitBody(
+    config: RenovateConfig,
+    message: string,
+    context: RenovateConfig,
+  ): string;
+}
+
+declare module "renovate/dist/workers/repository/update/pr/body/updates-table.js" {
+  export function getPrUpdatesTable(config: RenovateConfig): string;
+}
+
+declare module "renovate/dist/workers/repository/updates/branchify.js" {
+  import type { BranchConfig } from "renovate/dist/workers/repository/updates/generate.js";
+  export function branchifyUpgrades(
+    config: RenovateConfig,
+    packageFiles: Record<string, RenovateConfig[]>,
+  ): Promise<{ branches: BranchConfig[] }>;
+}
+
 declare module "renovate/dist/workers/repository/updates/flatten.js" {
   export function sanitizeDepName(depName: string): string;
   export function flattenUpdates(
@@ -288,12 +320,15 @@ declare module "renovate/dist/modules/versioning/index.js" {
     getMinor(version: string): number | null;
     getPatch(version: string): number | null;
     getPinnedValue?(newVersion: string): string;
+    /** docker only: the version without the tag's suffix. */
+    valueToVersion?(value: string): string;
     getNewValue(config: {
       currentValue: string;
       rangeStrategy: string | null;
       currentVersion?: string;
       newVersion: string;
       allVersions?: ReadonlySet<string>;
+      isReplacement?: boolean;
     }): string | null;
     isSame?(type: "major" | "minor" | "patch", a: string, b: string): boolean;
   }
@@ -363,6 +398,11 @@ declare module "renovate/dist/workers/repository/process/lookup/version-compatib
     compareValue: string | undefined,
     updates: { newValue?: string | null }[],
   ): void;
+}
+
+declare module "renovate/dist/workers/repository/process/lookup/utils.js" {
+  export function determineNewReplacementName(config: RenovateConfig): string;
+  export function determineNewReplacementValue(config: RenovateConfig): string | null;
 }
 
 declare module "renovate/dist/workers/repository/process/fetch.js" {
