@@ -164,7 +164,7 @@ note where a config relies on something the datasource cannot give, such as
 
 The documentation text (from the renovate git tag of the pinned version), the
 datasource facts and the version ranges (from all release tags; a new pin adds only
-the tags since the last one) are committed under `src/data/`. After changing the pin by hand,
+the tags since the last one) and the package's hash are committed under `src/data/`. After changing the pin by hand,
 run `pnpm --filter @renovate-config-debugger/engine generate:registries`;
 the build fails when they are for another version.
 
@@ -767,6 +767,13 @@ Its `runId` is optional and stands for `--config`, `files` for `--file`;
 `customManager` tries one block that is not in a config yet.
 `explain_message` has no subcommand: it explains a validator message, or a known
 line from Renovate's runtime log.
+`search_renovate_source` has none either: it searches the compiled code of the
+pinned Renovate with a regular expression. Its first call downloads that one
+package (about 3 MB) from your registry: `npm_config_registry`, the `registry` in
+your home folder's `.npmrc`, or the public one. No credentials are sent and
+redirects are refused. The download must match the hash this CLI was built with. It
+is cached, still packed, in `renovate-config-debugger` under `XDG_CACHE_HOME` or
+`~/.cache`, and never run. The other tools work without it.
 It speaks the 2026-07-28 protocol and the legacy 2025-era `initialize`
 handshake, chosen per connection.
 

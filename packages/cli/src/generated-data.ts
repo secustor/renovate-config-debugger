@@ -1,4 +1,5 @@
 import { renovateVersion } from "@renovate-config-debugger/engine";
+import type { PackageRef } from "./renovate-source";
 
 /**
  * The data files under `src/data/`, generated from the pinned Renovate and loaded only when a
@@ -102,5 +103,13 @@ export function loadVersionAvailability(): Promise<Loaded<VersionAvailabilityFil
     "version availability table is",
     async (): Promise<VersionAvailabilityFile> =>
       (await import("./data/version-availability.generated.json")).default,
+  );
+}
+
+export function loadPackageRef(): Promise<Loaded<PackageRef>> {
+  return loadGenerated(
+    "package hash is",
+    async (): Promise<PackageRef> =>
+      (await import("./data/renovate-package.generated.json")).default,
   );
 }

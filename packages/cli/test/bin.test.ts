@@ -231,6 +231,7 @@ describe("bin/rcd-dev.mjs mcp", () => {
       "get_option_docs",
       "get_datasource_facts",
       "extract_deps",
+      "search_renovate_source",
     ]);
 
     // The regression: the SDK's stdio transport ignores EOF, so the command

@@ -218,7 +218,8 @@ const UNKNOWN_MESSAGE_NOTE =
   "Not recognized: this tool has no entry for it, neither as a validator message nor as a " +
   "runtime log line, so it does not show that the config is wrong. Do not guess from the " +
   "wording. For a message from run_config pass the runId and its index; for a log line read the " +
-  "lines before it and `err` on the same line.";
+  "lines before it and `err` on the same line, then look for its constant part with " +
+  "search_renovate_source.";
 
 /**
  * A quoted text that came with no topic and is in no run's lists. Only the wording can say
