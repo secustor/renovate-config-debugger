@@ -463,3 +463,21 @@ describe("compare reports what each side's descriptor left unread", () => {
     expect(run.stdout).toContain("1 key ignored (`updatetype`)");
   });
 });
+
+test("compare says that a changed option acts in a stage it did not simulate", async () => {
+  const run = await runJson<{ notes: string[] }>([
+    "compare",
+    fixture("clean.json"),
+    fixture("later-stages.json"),
+    "--dep",
+    '{"depName":"react","manager":"cargo"}',
+    "--dep-b",
+    '{"depName":"react","manager":"pep621"}',
+    "--format",
+    "json",
+  ]);
+  expect(run.payload.notes).toContain(
+    "`sourceDirectory` (release notes): the value applies, but its effect was not simulated",
+  );
+  expect(run.payload.notes).toContain("effective rangeStrategy: A=update-lockfile, B=replace");
+});

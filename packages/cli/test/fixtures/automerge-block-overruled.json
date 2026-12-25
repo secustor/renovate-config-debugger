@@ -1,0 +1,4 @@
+{
+  "minor": { "automerge": true },
+  "packageRules": [{ "matchPackageNames": ["react"], "automerge": false }]
+}

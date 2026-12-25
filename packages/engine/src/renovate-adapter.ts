@@ -34,13 +34,18 @@ export { InheritConfig } from "renovate/dist/config/inherit.js";
 export { getAllowedParents, getOptions } from "./renovate-options";
 // The simulator (006) needs the matcher registry only; `applyPackageRules`
 // itself is deliberately NOT re-exported — its merge tail is replicated in
-// simulate-package-rules.ts, and pulling the real one in would drag slugify +
-// template compilation into the browser bundle. The golden/shimmed tests
-// deep-import it directly as the behavioral oracle.
+// simulate-package-rules.ts, which needs a record of every single merge. The
+// golden/shimmed tests deep-import it directly as the behavioral oracle.
 export {
   default as packageRuleMatchers,
   type PackageRuleMatcher,
 } from "renovate/dist/util/package-rules/matchers.js";
+// Handlebars is in the bundle anyway: the custom managers compile templates.
+export {
+  allowedFields as templateFields,
+  compile as compileTemplate,
+  exposedConfigOptions as templateConfigOptions,
+} from "renovate/dist/util/template/index.js";
 export * as memCache from "renovate/dist/util/cache/memory/index.js";
 // The simulator's updateType derivation (roadmap 015) needs a versioning
 // scheme's compare functions plus upstream's own major/minor/patch bucketing
@@ -72,6 +77,44 @@ import {
   type CustomExtractConfig,
 } from "renovate/dist/modules/manager/custom/regex/index.js";
 import { extractPackageFile as jsonataExtractPackageFile } from "renovate/dist/modules/manager/custom/jsonata/index.js";
+
+import { getRangeStrategy as cargoRangeStrategy } from "renovate/dist/modules/manager/cargo/range.js";
+import { getRangeStrategy as circleciRangeStrategy } from "renovate/dist/modules/manager/circleci/range.js";
+import { getRangeStrategy as composerRangeStrategy } from "renovate/dist/modules/manager/composer/range.js";
+import { getRangeStrategy as conanRangeStrategy } from "renovate/dist/modules/manager/conan/range.js";
+import { getRangeStrategy as gleamRangeStrategy } from "renovate/dist/modules/manager/gleam/range.js";
+import { getRangeStrategy as juliaRangeStrategy } from "renovate/dist/modules/manager/julia/range.js";
+import { getRangeStrategy as mixRangeStrategy } from "renovate/dist/modules/manager/mix/range.js";
+import { getRangeStrategy as nixRangeStrategy } from "renovate/dist/modules/manager/nix/range.js";
+import { getRangeStrategy as npmRangeStrategy } from "renovate/dist/modules/manager/npm/range.js";
+import { getRangeStrategy as paketRangeStrategy } from "renovate/dist/modules/manager/paket/range.js";
+import { getRangeStrategy as pep621RangeStrategy } from "renovate/dist/modules/manager/pep621/range.js";
+import { getRangeStrategy as puppetRangeStrategy } from "renovate/dist/modules/manager/puppet/range.js";
+import { getRangeStrategy as swiftRangeStrategy } from "renovate/dist/modules/manager/swift/range.js";
+
+type RangeStrategyFn = (config: Record<string, unknown>) => string;
+
+/** Every manager's own `getRangeStrategy`. bun and deno reuse npm's, as
+ *  upstream; haskell-cabal's sits in its index.js, which is not importable. */
+export const managerRangeStrategies: Readonly<Record<string, RangeStrategyFn | undefined>> = {
+  bun: npmRangeStrategy,
+  cargo: cargoRangeStrategy,
+  circleci: circleciRangeStrategy,
+  composer: composerRangeStrategy,
+  conan: conanRangeStrategy,
+  gleam: gleamRangeStrategy,
+  julia: juliaRangeStrategy,
+  mix: mixRangeStrategy,
+  nix: nixRangeStrategy,
+  npm: npmRangeStrategy,
+  paket: paketRangeStrategy,
+  pep621: pep621RangeStrategy,
+  puppet: puppetRangeStrategy,
+  swift: swiftRangeStrategy,
+  deno: npmRangeStrategy,
+  "haskell-cabal": ({ rangeStrategy }) =>
+    rangeStrategy === "auto" ? "widen" : String(rangeStrategy),
+};
 
 type ManagerExtractFn = (
   content: string,

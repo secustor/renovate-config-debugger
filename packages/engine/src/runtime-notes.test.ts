@@ -2,9 +2,9 @@ import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { BUMP_VERSION_MANAGERS } from "./manager-capabilities";
 import { getOptionIndex, runtimeNotesFor } from "./option-docs";
 import {
-  BUMP_VERSION_MANAGERS,
   CONSTRAINTS_DATASOURCES,
   RUNTIME_NOTES,
   UNLISTED_REGISTRY_ALIASES_MANAGERS,

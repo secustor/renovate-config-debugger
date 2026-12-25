@@ -23,12 +23,14 @@ export {
   type DependencyDescriptor,
   type FlattenResult,
   type MergedKey,
+  keysSetAfterBlock,
   type MergeStep,
   type RuleEvaluation,
   simulatePackageRules,
   type SimulationResult,
   UPDATE_TYPE_KEYS,
 } from "./simulate-package-rules";
+export { notModelledNote } from "./simulate-effects";
 export {
   type EvaluationErrorSummary,
   hasEvaluationError,

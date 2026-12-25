@@ -1,4 +1,8 @@
-import type { DependencyDescriptor, RuleEvaluation } from "@renovate-config-debugger/engine";
+import type {
+  DependencyDescriptor,
+  RuleEvaluation,
+  SimulationResult,
+} from "@renovate-config-debugger/engine";
 import { runtimeNotesFor } from "@renovate-config-debugger/engine";
 import { stringOption } from "../args";
 import { emitJson, emitLines, writeNotes } from "../output";
@@ -65,6 +69,17 @@ export function verdictLines(
     }
   }
   return lines;
+}
+
+/** Printed only where the option's own value does not say it. */
+function rangeStrategyLines({ effectiveRangeStrategy: strategy }: SimulationResult): string[] {
+  if (!strategy || strategy.configured === strategy.effective) {
+    return [];
+  }
+  const { configured, effective, note } = strategy;
+  return [
+    `rangeStrategy: \`${configured}\` means \`${effective}\` here${note ? `. ${note}` : ""}.`,
+  ];
 }
 
 interface SimulateFlags {
@@ -173,7 +188,7 @@ export const simulateCommand = defineRunCommand<SimulateFlags>({
             `  ${mergedLine(m)}` +
             (step.kind === "flatten"
               ? `  (${step.updateType} block)`
-              : `  (rule #${step.ruleIndex ?? 0})`),
+              : `  (rule #${step.ruleIndex ?? 0}${step.pass === 2 ? ", second pass" : ""})`),
         ),
       );
       const hiddenNote = hiddenRulesNote(view);
@@ -209,6 +224,7 @@ export const simulateCommand = defineRunCommand<SimulateFlags>({
         // there was a block at all.
         `Update-type flattening: ${flattened.note}.`,
         ...runtimeNoteLines(runtimeNotesFor(sim.finalDependencyConfig)),
+        ...rangeStrategyLines(sim),
         "",
         "`--format json` adds the clause-level evidence and the full per-dependency config.",
         ...(sim.notes.length > 0 ? ["", "Notes:", ...sim.notes.map((n) => `  ${n}`)] : []),

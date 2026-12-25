@@ -3,19 +3,7 @@
  * Each entry cites the pinned `renovate/dist` source; `runtime-notes.test.ts` pins the lists.
  */
 
-/** Managers whose `index.js` implements `bumpPackageVersion`. */
-export const BUMP_VERSION_MANAGERS = [
-  "cargo",
-  "helmv3",
-  "julia",
-  "maven",
-  "npm",
-  "nuget",
-  "ocb",
-  "pep621",
-  "poetry",
-  "sbt",
-] as const;
+import { BUMP_VERSION_MANAGERS } from "./manager-capabilities";
 
 /** Managers that read `registryAliases` without being in its `supportedManagers`. */
 export const UNLISTED_REGISTRY_ALIASES_MANAGERS = [

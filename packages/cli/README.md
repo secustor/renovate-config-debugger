@@ -281,7 +281,7 @@ actually do for the dependency in question:
 
 ```console
 $ rcd simulate renovate.json --dep '{"depName":"@types/react","updateType":"major"}'
-This major update gets no special handling from your matched rules — the defaults apply.
+Your matched rules set dependencyDashboardApproval for this major update.
 
 1 of 2 packageRules matched — rule numbers are merged packageRules[N] indexes, and `--rule <n>` takes them verbatim.
 
@@ -309,7 +309,7 @@ so, and it is printed whatever `--verdict` you asked for:
 
 ```console
 $ rcd simulate sourceurl.json --dep '{"depName":"@types/react","updateType":"major"}'
-This major update gets no special handling from your matched rules — the defaults apply.
+Your matched rules set dependencyDashboardApproval for this major update.
 
 1 of 2 packageRules matched — rule numbers are merged packageRules[N] indexes, and `--rule <n>` takes them verbatim.
 
