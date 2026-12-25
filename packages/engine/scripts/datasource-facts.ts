@@ -1,24 +1,14 @@
-#!/usr/bin/env node
 /**
- * Writes `packages/cli/src/data/datasource-facts.generated.json`: what each datasource of the
- * pinned Renovate can deliver, read from its instance, so inherited members count too. With
- * `--check` it only compares; the CLI build and `test/datasource-facts.node.test.ts` run that.
- *
- * Plain Node for the reason `generate-registry-names.mjs` gives; the data is for the CLI only.
+ * What each datasource of the installed Renovate can deliver, read from its instance, so inherited
+ * members count too. The corrections and notes are ours; `test/datasource-facts.node.test.ts`
+ * finds the datasources that need one.
  */
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import datasources from "renovate/dist/modules/datasource/api.js";
+import datasources, { type Datasource } from "renovate/dist/modules/datasource/api.js";
 import { defaultVersioning } from "renovate/dist/modules/versioning/index.js";
 import {
   datasourceToOsvEcosystem,
   githubEcosystemToDatasource,
 } from "renovate/dist/util/vulnerability/ecosystem.js";
-import pkg from "renovate/package.json" with { type: "json" };
-
-const outPath = fileURLToPath(
-  new URL("../../cli/src/data/datasource-facts.generated.json", import.meta.url),
-);
 
 const UNDECLARED =
   "Renovate's metadata does not declare this, but the datasource's code returns it.";
@@ -27,7 +17,7 @@ const UNDECLARED =
  * Where `releaseTimestampSupport` / `sourceUrlSupport` understate what the code returns.
  * `test/datasource-facts.node.test.ts` finds the datasources that belong here.
  */
-const CORRECTIONS = {
+const CORRECTIONS: Readonly<Record<string, Record<string, string>>> = {
   custom: {
     releaseTimestamps: "depends",
     releaseTimestampsNote: "Only if your transform returns `releaseTimestamp` per release.",
@@ -75,7 +65,7 @@ const CORRECTIONS = {
   },
 };
 
-const REGISTRY_NOTES = {
+const REGISTRY_NOTES: Readonly<Record<string, string>> = {
   go:
     "Uses the GOPROXY environment variable (default `https://proxy.golang.org,direct`); " +
     "`registryUrls` are ignored.",
@@ -85,7 +75,7 @@ const REGISTRY_NOTES = {
   npm: "Without `registryUrls`, a registry set in `.npmrc` for the package replaces this default.",
 };
 
-function factsOf(name, datasource) {
+function factsOf(name: string, datasource: Datasource) {
   const github = Object.entries(githubEcosystemToDatasource).find(([, ids]) => ids.includes(name));
   return {
     releaseTimestamps: datasource.releaseTimestampSupport ? "yes" : "no",
@@ -104,19 +94,8 @@ function factsOf(name, datasource) {
   };
 }
 
-const facts = Object.fromEntries(
-  [...datasources].map(([name, datasource]) => [name, factsOf(name, datasource)]),
-);
-const contents = `${JSON.stringify({ renovateVersion: pkg.version, datasources: facts }, null, 2)}\n`;
-
-if (process.argv.includes("--check")) {
-  if (!existsSync(outPath) || readFileSync(outPath, "utf8") !== contents) {
-    throw new Error(
-      `${outPath} does not describe Renovate ${pkg.version}.\n` +
-        "Run `pnpm --filter @renovate-config-debugger/engine generate:registries`.",
-    );
-  }
-} else {
-  writeFileSync(outPath, contents);
-  console.log(`Wrote facts on ${datasources.size} datasources to ${outPath}`);
+export function datasourceFacts(): Record<string, ReturnType<typeof factsOf>> {
+  return Object.fromEntries(
+    [...datasources].map(([name, datasource]) => [name, factsOf(name, datasource)]),
+  );
 }

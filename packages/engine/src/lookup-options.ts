@@ -1,7 +1,6 @@
-import { DATASOURCE_DEFAULT_VERSIONINGS } from "./registry-names.generated";
 import { isNonEmptyString, isNullOrUndefined, isPlainObject, isString, ownValue } from "./is";
 import { jsonEqual, jsonText } from "./json";
-import { listDatasourceNames, listManagerNames } from "./registries";
+import { DATASOURCES, listDatasourceNames, listManagerNames } from "./registries";
 import { getManagerConfig, loadApplyPackageRules, mergeChildConfig } from "./renovate-adapter";
 import type { DependencyDescriptor } from "./simulate-package-rules";
 
@@ -139,7 +138,7 @@ export async function resolveLookupOptions(
     : "the config or the manager's defaults";
   if (isNullOrUndefined(base.versioning)) {
     const own = isString(base.datasource)
-      ? ownValue(DATASOURCE_DEFAULT_VERSIONINGS, base.datasource)
+      ? ownValue(DATASOURCES, base.datasource)?.defaultVersioning
       : undefined;
     base.versioning = own ?? FALLBACK_VERSIONING;
     versioningSource =

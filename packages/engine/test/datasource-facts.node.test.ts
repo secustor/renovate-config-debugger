@@ -1,18 +1,12 @@
 /**
- * Guards the CLI's `datasource-facts.generated.json` and the hand-written corrections in its
- * generator. Runs in Node, where the real datasource modules are safe to load.
+ * Guards the hand-written corrections in `scripts/datasource-facts.ts`. Runs in Node, where the real datasource modules are safe to load.
  */
-import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
-import facts from "../../cli/src/data/datasource-facts.generated.json";
+import facts from "../data/datasource-facts.generated.json";
 
-const generator = fileURLToPath(
-  new URL("../scripts/generate-datasource-facts.mjs", import.meta.url),
-);
 const root = join(
   dirname(createRequire(import.meta.url).resolve("renovate/package.json")),
   "dist/modules/datasource",
@@ -28,10 +22,6 @@ function contradicting(saysNo: (name: string) => boolean, field: RegExp): string
         .some((file) => field.test(readFileSync(join(root, name, file), "utf8"))),
     );
 }
-
-it("describes the pinned Renovate (generated-file drift guard)", () => {
-  expect(() => execFileSync(process.execPath, [generator, "--check"])).not.toThrow();
-});
 
 it("no datasource marked as lacking a fact returns it: else it needs a correction", () => {
   const datasources: Readonly<Record<string, { releaseTimestamps: string; sourceUrl: string }>> =

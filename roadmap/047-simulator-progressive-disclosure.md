@@ -30,7 +30,7 @@ never means scentless.
   `packageName`, `currentValue`, `newValue`. `datasource` and `manager`
   are type-to-search comboboxes (`<input>` + shared `<datalist>`) fed by
   the pinned renovate's own registries; the engine ships the name lists
-  as a GENERATED module (`registry-names.generated.ts`, 81 datasources /
+  as a GENERATED module (now `packages/engine/data/{datasources,managers}.generated.json`, 81 datasources /
   115 managers, `pnpm --filter engine generate:registries`) because
   importing the live registry maps would reintroduce the
   datasource/http/git/exec subtree the browser bundle deliberately

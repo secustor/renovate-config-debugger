@@ -1,9 +1,9 @@
 import { getOptions } from "renovate/dist/config/options/index.js";
 import { groups } from "renovate/dist/config/presets/internal/index.js";
 import { expect, test } from "vitest";
-import table from "../../cli/src/data/version-availability.generated.json";
+import table from "../data/version-availability.generated.json";
 import { inRange } from "../../cli/src/version-range";
-import { DATASOURCE_NAMES, MANAGER_NAMES } from "../src/registry-names.generated";
+import { listDatasourceNames, listManagerNames } from "../src/registries";
 import { renovateVersion } from "../src/version";
 
 // On a failure run `generate:registries`; the Renovate bump PR normally does.
@@ -16,8 +16,8 @@ test("the version table ends at the pinned Renovate and agrees with it", () => {
         Object.keys(presets).map((name) => `${group === "default" ? "" : group}:${name}`),
       ),
     ),
-    managers: new Set(MANAGER_NAMES),
-    datasources: new Set(DATASOURCE_NAMES),
+    managers: new Set(listManagerNames()),
+    datasources: new Set(listDatasourceNames()),
   };
   for (const kind of ["options", "presets", "managers", "datasources"] as const) {
     const entries = Object.entries(table[kind]);

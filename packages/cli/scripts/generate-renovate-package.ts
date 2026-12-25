@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Writes `src/data/renovate-package.generated.json`: the integrity hash of the pinned Renovate,
+ * Writes `packages/engine/data/renovate-package.generated.json`: the integrity hash of the pinned Renovate,
  * copied from this repository's lock file, which `search_renovate_source` checks its download
  * against. With `--check` it only compares; the build runs that.
  */
@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { currentBuild } from "./compat-table.ts";
 
 const outPath = fileURLToPath(
-  new URL("../src/data/renovate-package.generated.json", import.meta.url),
+  new URL("../../engine/data/renovate-package.generated.json", import.meta.url),
 );
 const lockPath = fileURLToPath(new URL("../../../pnpm-lock.yaml", import.meta.url));
 const version = currentBuild().compat["renovate"] ?? "";
@@ -28,7 +28,7 @@ if (!process.argv.includes("--check")) {
   process.stdout.write(`Wrote the integrity of Renovate ${version} to ${outPath}\n`);
 } else if (!existsSync(outPath) || readFileSync(outPath, "utf8") !== contents) {
   throw new Error(
-    `src/data/renovate-package.generated.json is not for Renovate ${version}.\n` +
+    `packages/engine/data/renovate-package.generated.json is not for Renovate ${version}.\n` +
       "Run `pnpm --filter @renovate-config-debugger/cli generate:renovate-package`.",
   );
 }

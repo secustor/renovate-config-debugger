@@ -1,0 +1,263 @@
+{
+  "renovateVersion": "45.47.3",
+  "datasources": {
+    "apk": {
+      "defaultVersioning": "apk"
+    },
+    "artifactory": {
+      "defaultVersioning": "semver-coerced"
+    },
+    "aws-eks-addon": {
+      "defaultVersioning": "aws-eks-addon"
+    },
+    "aws-machine-image": {
+      "defaultVersioning": "aws-machine-image"
+    },
+    "aws-rds": {
+      "defaultVersioning": "semver-coerced"
+    },
+    "azure-bicep-resource": {
+      "defaultVersioning": "azure-rest-api"
+    },
+    "azure-pipelines-tasks": {
+      "defaultVersioning": "loose"
+    },
+    "azure-tags": {
+      "defaultVersioning": "semver-coerced"
+    },
+    "bazel": {
+      "defaultVersioning": "bazel-module"
+    },
+    "bitbucket-server-tags": {
+      "defaultVersioning": "semver-coerced"
+    },
+    "bitbucket-tags": {
+      "defaultVersioning": "semver-coerced"
+    },
+    "bitrise": {
+      "defaultVersioning": "semver-coerced"
+    },
+    "buildpacks-registry": {
+      "defaultVersioning": "semver-coerced"
+    },
+    "cdnjs": {
+      "defaultVersioning": "semver-coerced"
+    },
+    "clojure": {
+      "defaultVersioning": "maven"
+    },
+    "conan": {
+      "defaultVersioning": "semver-coerced"
+    },
+    "conda": {
+      "defaultVersioning": "semver-coerced"
+    },
+    "cpan": {
+      "defaultVersioning": "perl"
+    },
+    "crate": {
+      "defaultVersioning": "cargo"
+    },
+    "custom": {
+      "defaultVersioning": "semver-coerced"
+    },
+    "dart": {
+      "defaultVersioning": "npm"
+    },
+    "dart-version": {
+      "defaultVersioning": "semver-coerced"
+    },
+    "deb": {
+      "defaultVersioning": "deb"
+    },
+    "deno": {
+      "defaultVersioning": "semver"
+    },
+    "devbox": {
+      "defaultVersioning": "devbox"
+    },
+    "docker": {
+      "defaultVersioning": "docker"
+    },
+    "dotnet-version": {
+      "defaultVersioning": "semver-coerced"
+    },
+    "elm-package": {
+      "defaultVersioning": "elm"
+    },
+    "endoflife-date": {
+      "defaultVersioning": "loose"
+    },
+    "flutter-version": {
+      "defaultVersioning": "semver"
+    },
+    "forgejo-releases": {
+      "defaultVersioning": "semver-coerced"
+    },
+    "forgejo-tags": {
+      "defaultVersioning": "semver-coerced"
+    },
+    "galaxy": {
+      "defaultVersioning": "pep440"
+    },
+    "galaxy-collection": {
+      "defaultVersioning": "pep440"
+    },
+    "git-refs": {
+      "defaultVersioning": "semver-coerced"
+    },
+    "git-tags": {
+      "defaultVersioning": "semver-coerced"
+    },
+    "gitea-releases": {
+      "defaultVersioning": "semver-coerced"
+    },
+    "gitea-tags": {
+      "defaultVersioning": "semver-coerced"
+    },
+    "github-digest": {
+      "defaultVersioning": "exact"
+    },
+    "github-release-attachments": {
+      "defaultVersioning": "semver-coerced"
+    },
+    "github-releases": {
+      "defaultVersioning": "semver-coerced"
+    },
+    "github-runners": {
+      "defaultVersioning": "docker"
+    },
+    "github-tags": {
+      "defaultVersioning": "semver-coerced"
+    },
+    "gitlab-packages": {
+      "defaultVersioning": "semver-coerced"
+    },
+    "gitlab-releases": {
+      "defaultVersioning": "semver-coerced"
+    },
+    "gitlab-tags": {
+      "defaultVersioning": "semver-coerced"
+    },
+    "glasskube-packages": {
+      "defaultVersioning": "glasskube"
+    },
+    "go": {
+      "defaultVersioning": "semver"
+    },
+    "golang-version": {
+      "defaultVersioning": "semver"
+    },
+    "gradle-version": {
+      "defaultVersioning": "gradle"
+    },
+    "hackage": {
+      "defaultVersioning": "pvp"
+    },
+    "helm": {
+      "defaultVersioning": "helm"
+    },
+    "hermit": {
+      "defaultVersioning": "hermit"
+    },
+    "hex": {
+      "defaultVersioning": "hex"
+    },
+    "hexpm-bob": {
+      "defaultVersioning": "semver"
+    },
+    "java-version": {
+      "defaultVersioning": "semver-coerced"
+    },
+    "jenkins-plugins": {
+      "defaultVersioning": "semver-coerced"
+    },
+    "jsr": {
+      "defaultVersioning": "semver"
+    },
+    "julia": {
+      "defaultVersioning": "julia"
+    },
+    "julia-general-metadata": {
+      "defaultVersioning": "julia"
+    },
+    "kubernetes-api": {
+      "defaultVersioning": "kubernetes-api"
+    },
+    "maven": {
+      "defaultVersioning": "maven"
+    },
+    "nextcloud": {
+      "defaultVersioning": "semver"
+    },
+    "node-version": {
+      "defaultVersioning": "node"
+    },
+    "npm": {
+      "defaultVersioning": "npm"
+    },
+    "nuget": {
+      "defaultVersioning": "nuget"
+    },
+    "orb": {
+      "defaultVersioning": "semver-coerced"
+    },
+    "packagist": {
+      "defaultVersioning": "composer"
+    },
+    "pod": {
+      "defaultVersioning": "semver-coerced"
+    },
+    "puppet-forge": {
+      "defaultVersioning": "semver-coerced"
+    },
+    "pypi": {
+      "defaultVersioning": "pep440"
+    },
+    "python-version": {
+      "defaultVersioning": "python"
+    },
+    "repology": {
+      "defaultVersioning": "semver-coerced"
+    },
+    "rpm": {
+      "defaultVersioning": "semver-coerced"
+    },
+    "ruby-version": {
+      "defaultVersioning": "ruby"
+    },
+    "rubygems": {
+      "defaultVersioning": "ruby"
+    },
+    "rust-version": {
+      "defaultVersioning": "rust-release-channel"
+    },
+    "sbt-package": {
+      "defaultVersioning": "ivy"
+    },
+    "sbt-plugin": {
+      "defaultVersioning": "ivy"
+    },
+    "swift-package-registry": {
+      "defaultVersioning": "swift"
+    },
+    "terraform-module": {
+      "defaultVersioning": "hashicorp"
+    },
+    "terraform-provider": {
+      "defaultVersioning": "hashicorp"
+    },
+    "typst": {
+      "defaultVersioning": "semver-coerced"
+    },
+    "unity3d": {
+      "defaultVersioning": "unity3d"
+    },
+    "unity3d-packages": {
+      "defaultVersioning": "unity3d-packages"
+    },
+    "unpkg": {
+      "defaultVersioning": "semver-coerced"
+    }
+  }
+}
