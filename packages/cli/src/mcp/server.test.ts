@@ -160,6 +160,7 @@ describe("tool surface", () => {
       "compare_simulations",
       "explain_message",
       "extract_deps",
+      "get_datasource_facts",
       "get_final_config",
       "get_option_docs",
       "get_preset_node",
@@ -216,6 +217,7 @@ describe("tool surface", () => {
       "compare_simulations",
       "explain_message",
       "extract_deps",
+      "get_datasource_facts",
       "get_final_config",
       "get_option_docs",
       "get_preset_node",
@@ -1389,6 +1391,16 @@ describe("simulate_group", () => {
     expect(await call("simulate", { runId: plain, dep })).not.toHaveProperty("runtimeNotes");
   });
 
+  test("a datasource that does not exist is named by run_config and simulate", async () => {
+    const content = '{"packageRules":[{"matchDatasources":["git-tag"],"labels":["x"]}]}';
+    const summary = (await call("run_config", { content })) as { runId: string };
+    const noted = { notes: [expect.stringContaining("Closest: git-tags") as unknown] };
+    expect(summary).toMatchObject(noted);
+    const dep = { depName: "x", packageName: "x", datasource: "git-tag" };
+    const simulated = await call("simulate", { runId: summary.runId, dep });
+    expect(JSON.stringify(simulated)).toContain("Closest: git-tags");
+  });
+
   test("run_config warns about a command allowedCommands never matches", async () => {
     const summary = await call("run_config", {
       content: '{"postUpgradeTasks":{"commands":["echo hi"]}}',
@@ -1650,6 +1662,15 @@ describe("explain_message and get_option_docs", () => {
     await expect(
       call("explain_message", { runId, errorIndex: 0, topic: "Configuration Error" }),
     ).rejects.toThrow(/carries the run's own topic/);
+  });
+
+  test("a runtime log line is explained as one, an unknown line as neither", async () => {
+    const known = await call("explain_message", {
+      message: "External host error causing abort - skipping",
+    });
+    expect(known).toMatchObject({ topic: "Runtime log", configCanFix: "sometimes" });
+    const unknown = await call("explain_message", { message: "Something nobody wrote" });
+    expect(unknown).toMatchObject({ topic: null, translationKnown: false });
   });
 
   test("option docs are for the pinned Renovate, and misses point at search", async () => {

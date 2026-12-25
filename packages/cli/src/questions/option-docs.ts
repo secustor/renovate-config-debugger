@@ -6,7 +6,7 @@ import {
   renovateVersion,
 } from "@renovate-config-debugger/engine";
 import { CliError } from "../io";
-import { loadOptionDocs } from "../option-docs-data";
+import { loadOptionDocs } from "../generated-data";
 import type { RunTransport } from "../run-input";
 
 /**
@@ -167,7 +167,7 @@ export async function askOptionDocs(question: OptionDocsQuestion): Promise<Optio
     const { matches, omitted } = searchOptions(
       name,
       [...index.options.values()],
-      docs.ok ? docs.sections : {},
+      docs.ok ? docs.data.sections : {},
     );
     return {
       kind: "search",
@@ -193,7 +193,7 @@ export async function askOptionDocs(question: OptionDocsQuestion): Promise<Optio
       name: option,
       description,
       ...(docs.ok
-        ? documentationFields(documentationOf(docs.sections, name), full, transport)
+        ? documentationFields(documentationOf(docs.data.sections, name), full, transport)
         : { documentationNote: docs.problem }),
       ...metadata,
     },

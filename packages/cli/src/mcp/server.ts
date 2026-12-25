@@ -31,6 +31,7 @@ import {
 } from "../projections/config-view";
 import {
   describeMessage,
+  describeQuote,
   type MessageSeverity,
   type RuleCrossLink,
   ruleCrossLink,
@@ -40,6 +41,8 @@ import { COMPARE_DETAIL, SIMULATE_DETAIL, simulationPayload } from "../projectio
 import { entryView, indexView } from "../projections/provenance";
 import { RULE_DIGEST_PLANS } from "../projections/rule-provenance";
 import { askCompare } from "../questions/compare";
+import { askDatasourceFacts } from "../questions/datasource-facts";
+import { datasourceNameNotes } from "../questions/datasource-names";
 import { finishDescriptor } from "../questions/dependency";
 import { askExtraction } from "../questions/extract";
 import { askGroup, type GroupUpdate } from "../questions/group";
@@ -628,7 +631,11 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
       });
       throwIfCancelled(ctx);
       const result: TraceResult = await runPipeline(input, ctx.mcpReq.signal);
-      const allNotes = [...notes, ...postUpgradeNotes(result.finalConfig, args.globalConfig)];
+      const allNotes = [
+        ...notes,
+        ...postUpgradeNotes(result.finalConfig, args.globalConfig),
+        ...datasourceNameNotes(result, input),
+      ];
       return runSummary(store.put(result, input), allNotes, store);
     }),
   );
@@ -1087,7 +1094,7 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
   server.registerTool(
     "explain_message",
     {
-      title: "Explain a validation message",
+      title: "Explain a validation message or a log line",
       description:
         "Translates one of Renovate's validator messages into what it actually means, with a " +
         "docs link and — when the library knows one — a concrete fix. It always says which you " +
@@ -1098,14 +1105,16 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
         "edited file text, with the run's own severity and topic. Quoting the text instead " +
         "works, but `severity` is then only as good as the quote: it is the list the run itself " +
         "put the message in, and `null` with a `severityNote` when the run holds no message " +
-        "with this text at all.",
+        "with this text at all. Also takes a line from Renovate's runtime log (pass it as " +
+        "`message`, no runId or topic): a known one comes back with topic `Runtime log`, its " +
+        "meaning, `configCanFix` and a `workaround`; topic `null` means it was not recognized.",
       annotations: HELD_RUN_ANNOTATIONS,
       inputSchema: z.strictObject({
         message: z
           .string()
           .optional()
           .describe(
-            "The message text, VERBATIM as run_config returned it. Prefer errorIndex/" +
+            "The message text, VERBATIM as run_config returned it, or a runtime log line. Prefer errorIndex/" +
               "warningIndex when you have a runId — a quote that differs by a character cannot " +
               "be matched to the run.",
           ),
@@ -1163,7 +1172,14 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
         // Unreachable after the count check; keeps `message` narrowed to string.
         throw new Error("`message` is required when no index selects one.");
       }
-      const quoted: ValidationMessage = { topic: topic ?? "Configuration Error", message };
+      const held = [...(run?.result.errors ?? []), ...(run?.result.warnings ?? [])].find((m) =>
+        sameMessage(m, message),
+      );
+      const knownTopic = topic ?? held?.topic;
+      if (knownTopic === undefined) {
+        return describeQuote(message, config, text);
+      }
+      const quoted: ValidationMessage = { topic: knownTopic, message };
       return describeMessage(quoted, severityOf(run, message, topic), config, text, linkOf(quoted));
     }),
   );
@@ -1227,6 +1243,30 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
         placement: collapseManagers(doc.placement),
       };
     }, HINTS.optionDocs),
+  );
+
+  server.registerTool(
+    "get_datasource_facts",
+    {
+      title: "What can this datasource deliver?",
+      description:
+        `Facts about one Renovate datasource, read from the pinned version's code (${renovateVersion}): ` +
+        "whether releases carry timestamps (`minimumReleaseAge` needs them), whether OSV or " +
+        "GitHub vulnerability alerts can cover it (`osvEcosystem`, `githubAlertEcosystem`; null " +
+        "means no), whether it returns a `sourceUrl`, its default registries and " +
+        "`registryStrategy`, whether `registryUrls` works (`customRegistryUrls`), its default " +
+        "versioning, and `digests`. `depends` comes with a note that says on what. It states " +
+        "what the code supports, not what a given registry really returns. An unknown name is " +
+        "an error that lists the closest or all names.",
+      annotations: HELD_RUN_ANNOTATIONS,
+      inputSchema: z.strictObject({
+        datasource: z.string().describe("For example `docker`, `java-version` or `custom.mine`."),
+      }),
+    },
+    answer(async ({ datasource }) => ({
+      renovateVersion,
+      ...(await askDatasourceFacts(datasource)),
+    })),
   );
 
   server.registerTool(

@@ -228,6 +228,7 @@ describe("bin/rcd-dev.mjs mcp", () => {
       "compare_simulations",
       "explain_message",
       "get_option_docs",
+      "get_datasource_facts",
       "extract_deps",
     ]);
 

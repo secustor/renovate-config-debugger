@@ -69,6 +69,13 @@ describe("docs", () => {
     expect(run.stdout).toMatch(/allowedCommands .*\(in its documentation\)/);
   });
 
+  test("--datasource answers about a datasource", async () => {
+    const run = await runCli(["docs", "docker", "--datasource"]);
+    expect(run.stdout).toContain("releaseTimestamps: yes");
+    expect(run.stdout).toContain("osvEcosystem: null");
+    expect((await runCli(["docs", "git-tag", "--datasource"])).stderr).toContain("git-tags");
+  });
+
   test("--help states the version-history ceiling rather than leaving a gap", async () => {
     const run = await runCli(["docs", "--help"]);
     expect(run.code).toBe(0);
@@ -89,4 +96,13 @@ describe("docs", () => {
     expect(run.stderr).toContain("does not take");
     expect(run.stderr).toContain("matchDepNames");
   });
+
+  test.each(["--search", "--full"])(
+    "--datasource rejects %s, which it would ignore",
+    async (flag) => {
+      const run = await runCli(["docs", "npm", "--datasource", flag]);
+      expect(run.code).not.toBe(0);
+      expect(run.stderr).toContain(`${flag} is for options`);
+    },
+  );
 });

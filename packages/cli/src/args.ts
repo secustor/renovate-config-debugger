@@ -100,6 +100,10 @@ export const OPTIONS = {
     flags: "--search",
     description: "list options whose name, description or documentation matches",
   },
+  datasource: {
+    flags: "--datasource",
+    description: "read the name as a datasource: timestamps, registries, alert coverage",
+  },
   full: { flags: "--full", description: "the option's whole documentation text, uncut" },
   verdict: {
     flags: "--verdict <which>",
