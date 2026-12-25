@@ -1,4 +1,7 @@
+import { isNullOrUndefined } from "./is";
+import { jsonText } from "./json";
 import { getAllowedParents, getOptions } from "./renovate-adapter";
+import { RUNTIME_NOTES } from "./runtime-notes";
 import { renovateVersion } from "./version";
 
 /**
@@ -80,8 +83,12 @@ export interface OptionDoc {
    * a worse one.
    */
   childOptions?: readonly string[];
-  /** Values are matched as globs, or as regexes when written `/…/`. */
+  /** Entries are patterns: globs or `/…/` regexes, unless `patternRule` says otherwise. */
   patternMatch?: true;
+  /** Set where Renovate does NOT follow the shared pattern rule. */
+  patternRule?: string;
+  /** Hand-written runtime fact, not upstream metadata — see `runtime-notes.ts`. */
+  runtimeNotes?: string;
   /** An integer option that accepts negative values (`prPriority`). */
   allowNegative?: true;
   /** The value may contain Renovate template expressions. */
@@ -146,6 +153,42 @@ export const PATTERN_MATCHING_NOTE =
   "written `/…/` (`/…/i` for case-insensitive). A leading `!` negates an entry. In a list, at " +
   "least one positive entry must match, and every negative entry must also match. `*` matches " +
   `everything and is rejected alongside other patterns. ${STRING_PATTERN_MATCHING_DOCS_URL}`;
+
+const SINGLE_PATTERN_RULE =
+  "A single string, not a list: a glob, or a regex when written `/…/` (`/…/i` for " +
+  "case-insensitive). A leading `!` negates it.";
+
+/**
+ * `patternMatch` options whose matcher is not `matchRegexOrGlob(List)`, so the shared note
+ * would be wrong. `option-docs.test.ts` forces every such option to be classified.
+ */
+export const PATTERN_RULES: Readonly<Record<string, string>> = {
+  // workers/repository/update/branch/execute-post-upgrade-commands.js
+  allowedCommands:
+    "Each entry is raw regular-expression source, tested unanchored against the compiled " +
+    "command. Write `^cmd$` without surrounding slashes; globs and `!` do not work. Global " +
+    "config only.",
+  // workers/repository/extract/file-match.js
+  ignorePaths:
+    "A file is skipped if ANY entry is a substring of its path or matches as a minimatch glob. " +
+    "No `/regex/`. A leading `!` is not an exception: `!test/**` ignores nearly every other " +
+    "file. Not mergeable: your list replaces the inherited one.",
+  includePaths: "Exact path or minimatch glob; no `/regex/`, no `!` exceptions.",
+  // workers/repository/update/branch/commit.js
+  excludeCommitPaths: "Minimatch glob only; no `/regex/`, no `!` exceptions.",
+  // workers/repository/process/index.js (`unfoldBaseBranches`)
+  baseBranchPatterns:
+    "Each entry is a `/…/` (or `/…/i`) regex matched against the existing branches, `$default`, " +
+    "or else an exact branch name; globs do not work. `!/…/` adds every non-matching branch, it " +
+    "does not subtract.",
+  // workers/repository/extract/file-match.js (`getMatchingFiles`)
+  managerFilePatterns:
+    "Each entry is a glob or `/…/` regex applied on its own; a file matching any entry is used. " +
+    "`!` does not exclude: `!x/**` adds every other file. Use ignorePaths to exclude.",
+  // util/package-rules/{current,new}-value.js
+  matchCurrentValue: SINGLE_PATTERN_RULE,
+  matchNewValue: SINGLE_PATTERN_RULE,
+};
 
 export const TEMPLATING_NOTE =
   "The value may contain Renovate template expressions (`{{depName}}` and friends), compiled " +
@@ -223,13 +266,14 @@ function placementOf(parents: readonly string[] | undefined): OptionPlacement {
 }
 
 function notesFor(option: {
+  name: string;
   patternMatch?: boolean;
   supportsTemplating?: boolean;
   requiredIf?: unknown;
 }): readonly string[] | undefined {
   const notes: string[] = [];
   if (option.patternMatch) {
-    notes.push(PATTERN_MATCHING_NOTE);
+    notes.push(PATTERN_RULES[option.name] ?? PATTERN_MATCHING_NOTE);
   }
   if (option.supportsTemplating) {
     notes.push(TEMPLATING_NOTE);
@@ -272,6 +316,8 @@ export function getOptionIndex(): OptionIndex {
       advancedUse: option.advancedUse,
       placement: placementOf(parents),
       patternMatch: flag(option.patternMatch),
+      patternRule: PATTERN_RULES[option.name],
+      runtimeNotes: RUNTIME_NOTES[option.name],
       allowNegative: flag(option.allowNegative),
       supportsTemplating: flag(option.supportsTemplating),
       stage: option.stage,
@@ -308,4 +354,26 @@ export function getOptionIndex(): OptionIndex {
   }
   cached = { options, containers };
   return cached;
+}
+
+/** Unset, or an empty container: Renovate's "nothing configured". */
+function isBlank(value: unknown): boolean {
+  return isNullOrUndefined(value) || ["[]", "{}", '""'].includes(jsonText(value));
+}
+
+/**
+ * The runtime notes for the options whose value a config moved off Renovate's default, in any
+ * of the given per-dependency configs; `undefined` when there are none.
+ */
+export function runtimeNotesFor(
+  ...configs: readonly Record<string, unknown>[]
+): Record<string, string> | undefined {
+  const { options } = getOptionIndex();
+  const entries = Object.entries(RUNTIME_NOTES).filter(([name]) => {
+    const fallback = options.get(name)?.default;
+    return configs.some(
+      (config) => !isBlank(config[name]) && jsonText(config[name]) !== jsonText(fallback),
+    );
+  });
+  return entries.length > 0 ? Object.fromEntries(entries) : undefined;
 }

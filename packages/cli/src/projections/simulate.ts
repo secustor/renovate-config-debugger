@@ -10,6 +10,7 @@ import type {
   SimulationResult,
   ValidationMessage,
 } from "@renovate-config-debugger/engine";
+import { runtimeNotesFor } from "@renovate-config-debugger/engine";
 import { parseChoice } from "../args";
 import {
   evaluationErrorsNote,
@@ -206,6 +207,7 @@ export function simulationPayload(sim: SimulationResult, options: SimulateProjec
   // The view's own diagnostics (e.g. "`source` ignored: no provenance") are
   // pointers about the answer, so they belong in the one notes array too.
   const viewNotes = view?.notes ?? [];
+  const runtimeNotes = runtimeNotesFor(sim.finalDependencyConfig);
   if (options.detail === "full") {
     const extraNotes = [
       ...viewNotes,
@@ -221,6 +223,7 @@ export function simulationPayload(sim: SimulationResult, options: SimulateProjec
       ...sim,
       rules: view ? rules : sim.rules,
       flattened,
+      ...(runtimeNotes ? { runtimeNotes } : {}),
       ...(view ? ruleFilterPayload(view) : {}),
       ...(extraNotes.length > 0 ? { notes: [...sim.notes, ...extraNotes] } : {}),
     };
@@ -249,6 +252,7 @@ export function simulationPayload(sim: SimulationResult, options: SimulateProjec
     flattened: { ...flattened, merged: collapseDiffs(sim.flattened.merged) },
     finalDependencyConfig: projected.config,
     configView: projected.view,
+    ...(runtimeNotes ? { runtimeNotes } : {}),
     // The simulator validates the MERGED array (`validateConfig("repo", {
     // packageRules })`), so a `packageRules[N]` here is a merged index — the
     // link says which rule of the reader's own config that is.
@@ -277,6 +281,13 @@ function notesFor(sim: SimulationResult, transport: RunTransport): string[] {
   const errors = evaluationErrorsNote(sim.evaluationErrors, transport);
   const missing = missingInputsNote(sim.missingInputs, transport);
   return [...(errors ? [errors] : []), ...(missing ? [missing] : [])];
+}
+
+/** Pretty output's rendering of `runtimeNotes`; nothing to say means no lines. */
+export function runtimeNoteLines(notes: Record<string, string> | undefined): string[] {
+  return notes
+    ? ["", "Runtime notes:", ...Object.entries(notes).map(([key, note]) => `  ${key}: ${note}`)]
+    : [];
 }
 
 /**
