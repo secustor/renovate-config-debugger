@@ -3,37 +3,64 @@
   "managers": {
     "ansible": {},
     "ansible-galaxy": {},
-    "ant": {},
+    "ant": {
+      "updateDependency": true
+    },
     "apm": {},
     "argocd": {},
     "asdf": {},
-    "azure-pipelines": {},
+    "azure-pipelines": {
+      "unlistedRegistryAliases": true
+    },
     "batect": {},
     "batect-wrapper": {},
     "bazel": {},
-    "bazel-module": {},
+    "bazel-module": {
+      "unlistedRegistryAliases": true
+    },
     "bazelisk": {},
     "bicep": {},
     "bitbucket-pipelines": {},
     "bitrise": {},
     "buildkite": {},
     "buildpacks": {},
-    "bun": {},
+    "bun": {
+      "updateDependency": true,
+      "supersedes": [
+        "npm"
+      ]
+    },
     "bun-version": {},
-    "bundler": {},
+    "bundler": {
+      "updateLockedDependency": true
+    },
     "cake": {},
-    "cargo": {},
+    "cargo": {
+      "bumpPackageVersion": true,
+      "updateLockedDependency": true
+    },
     "cdnurl": {},
-    "circleci": {},
+    "circleci": {
+      "unlistedRegistryAliases": true
+    },
     "cloudbuild": {},
     "cocoapods": {},
-    "composer": {},
+    "composer": {
+      "updateLockedDependency": true
+    },
     "conan": {},
-    "copier": {},
+    "copier": {
+      "updateDependency": true
+    },
     "cpanfile": {},
     "crossplane": {},
     "crow": {},
-    "deno": {},
+    "deno": {
+      "updateDependency": true,
+      "supersedes": [
+        "npm"
+      ]
+    },
     "deps-edn": {},
     "devbox": {},
     "devcontainer": {},
@@ -41,77 +68,133 @@
     "dockerfile": {},
     "droneci": {},
     "elm": {},
-    "fleet": {},
-    "flux": {},
+    "fleet": {
+      "unlistedRegistryAliases": true
+    },
+    "flux": {
+      "unlistedRegistryAliases": true
+    },
     "fvm": {},
-    "gemspec": {},
-    "git-submodules": {},
-    "github-actions": {},
+    "gemspec": {
+      "updateLockedDependency": true
+    },
+    "git-submodules": {
+      "updateDependency": true
+    },
+    "github-actions": {
+      "unlistedRegistryAliases": true
+    },
     "gitlabci": {},
     "gitlabci-include": {},
     "glasskube": {},
     "gleam": {},
-    "gomod": {},
-    "gradle": {},
+    "gomod": {
+      "updateDependency": true
+    },
+    "gradle": {
+      "updateDependency": true
+    },
     "gradle-wrapper": {},
     "haskell-cabal": {},
     "helm-requirements": {},
-    "helm-values": {},
+    "helm-values": {
+      "unlistedRegistryAliases": true
+    },
     "helmfile": {},
     "helmsman": {},
-    "helmv3": {},
-    "hermit": {},
+    "helmv3": {
+      "bumpPackageVersion": true
+    },
+    "hermit": {
+      "updateDependency": true
+    },
     "homeassistant-manifest": {},
-    "homebrew": {},
+    "homebrew": {
+      "updateDependency": true
+    },
     "html": {},
     "jenkins": {},
     "jsonnet-bundler": {},
-    "julia": {},
+    "julia": {
+      "bumpPackageVersion": true
+    },
     "kotlin-script": {},
     "kubernetes": {},
     "kustomize": {},
     "leiningen": {},
-    "maven": {},
+    "maven": {
+      "updateDependency": true,
+      "bumpPackageVersion": true
+    },
     "maven-wrapper": {},
     "meteor": {},
     "mint": {},
-    "mise": {},
+    "mise": {
+      "updateLockedDependency": true
+    },
     "mix": {},
     "nix": {},
     "nodenv": {},
-    "npm": {},
-    "nuget": {},
+    "npm": {
+      "updateDependency": true,
+      "bumpPackageVersion": true,
+      "updateLockedDependency": true
+    },
+    "nuget": {
+      "bumpPackageVersion": true
+    },
     "nvm": {},
-    "ocb": {},
+    "ocb": {
+      "bumpPackageVersion": true
+    },
     "osgi": {},
-    "paket": {},
-    "pep621": {},
+    "paket": {
+      "updateLockedDependency": true
+    },
+    "pep621": {
+      "bumpPackageVersion": true,
+      "updateLockedDependency": true
+    },
     "pep723": {},
     "pip-compile": {},
     "pip_requirements": {},
     "pip_setup": {},
     "pipenv": {},
     "pixi": {},
-    "poetry": {},
+    "poetry": {
+      "bumpPackageVersion": true,
+      "updateLockedDependency": true,
+      "supersedes": [
+        "pep621"
+      ]
+    },
     "pre-commit": {},
     "proto": {},
     "pub": {},
     "puppet": {},
     "pyenv": {},
-    "quadlet": {},
+    "quadlet": {
+      "unlistedRegistryAliases": true
+    },
     "rebar": {},
     "renovate-config": {},
     "ruby-version": {},
     "runtime-version": {},
     "rust-toolchain": {},
-    "sbt": {},
+    "sbt": {
+      "bumpPackageVersion": true
+    },
     "scalafmt": {},
     "setup-cfg": {},
     "smithy": {},
-    "sveltos": {},
+    "sveltos": {
+      "unlistedRegistryAliases": true
+    },
     "swift": {},
     "tekton": {},
-    "terraform": {},
+    "terraform": {
+      "updateLockedDependency": true
+    },
     "terraform-version": {},
     "terragrunt": {},
     "terragrunt-version": {},

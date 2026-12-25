@@ -40,6 +40,7 @@ import {
 } from "./renovate-adapter";
 import { resetLocalFiles, wasLookedUp } from "./shims/fs";
 import { setCurrentCollector, TraceCollector, withCollectorSuppressed } from "./trace/collector";
+import { MANAGERS } from "./registries";
 
 export interface ExtractFile {
   /** repo-relative path, e.g. `packages/app/package.json` */
@@ -131,11 +132,13 @@ type ExtractResult =
 export const EXTRACTABLE_MANAGERS: readonly string[] = Object.keys(managerExtractors);
 
 /** Upstream's `supersedesManagers` among the extractable managers: when the key
- *  extracts a file, the listed managers' results for it are dropped. Pinned to
- *  upstream by a golden drift test. */
-export const SUPERSEDES_MANAGERS: Readonly<Record<string, readonly string[]>> = {
-  poetry: ["pep621"],
-};
+ *  extracts a file, the listed managers' results for it are dropped. */
+export const SUPERSEDES_MANAGERS: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
+  EXTRACTABLE_MANAGERS.flatMap((name) => {
+    const supersedes = ownValue(MANAGERS, name)?.supersedes;
+    return supersedes === undefined ? [] : [[name, supersedes]];
+  }),
+);
 
 /**
  * One `customManagers[]` block, as it arrives from a RESOLVED config: data,

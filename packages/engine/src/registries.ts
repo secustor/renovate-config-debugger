@@ -26,4 +26,32 @@ export function listManagerNames(): string[] {
   return Object.keys(managers);
 }
 
-export const DATASOURCES: Readonly<Record<string, { defaultVersioning: string }>> = datasources;
+/** What a manager can do; a fact that does not apply is absent. */
+export interface ManagerData {
+  updateDependency?: boolean;
+  bumpPackageVersion?: boolean;
+  updateLockedDependency?: boolean;
+  /** Reads `registryAliases`, though the option's metadata does not list it. */
+  unlistedRegistryAliases?: boolean;
+  /** Managers whose results for a file are dropped when this one extracts it. */
+  supersedes?: string[];
+}
+
+export interface DatasourceData {
+  defaultVersioning: string;
+  /** Its releases carry constraints, which `constraintsFiltering` needs. */
+  releaseConstraints?: boolean;
+  osvEcosystem?: string;
+  githubAlertEcosystem?: string;
+}
+
+export const MANAGERS: Readonly<Record<string, ManagerData>> = managers;
+export const DATASOURCES: Readonly<Record<string, DatasourceData>> = datasources;
+
+/** The names whose entry has the fact. */
+export function namesWith<T extends object>(
+  table: Readonly<Record<string, T>>,
+  fact: keyof T,
+): string[] {
+  return Object.keys(table).filter((name) => table[name]?.[fact] !== undefined);
+}

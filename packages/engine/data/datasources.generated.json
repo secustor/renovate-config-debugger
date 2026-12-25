@@ -44,7 +44,9 @@
       "defaultVersioning": "semver-coerced"
     },
     "clojure": {
-      "defaultVersioning": "maven"
+      "defaultVersioning": "maven",
+      "osvEcosystem": "Maven",
+      "githubAlertEcosystem": "maven"
     },
     "conan": {
       "defaultVersioning": "semver-coerced"
@@ -56,13 +58,17 @@
       "defaultVersioning": "perl"
     },
     "crate": {
-      "defaultVersioning": "cargo"
+      "defaultVersioning": "cargo",
+      "releaseConstraints": true,
+      "osvEcosystem": "crates.io",
+      "githubAlertEcosystem": "rust"
     },
     "custom": {
       "defaultVersioning": "semver-coerced"
     },
     "dart": {
-      "defaultVersioning": "npm"
+      "defaultVersioning": "npm",
+      "releaseConstraints": true
     },
     "dart-version": {
       "defaultVersioning": "semver-coerced"
@@ -128,7 +134,8 @@
       "defaultVersioning": "docker"
     },
     "github-tags": {
-      "defaultVersioning": "semver-coerced"
+      "defaultVersioning": "semver-coerced",
+      "githubAlertEcosystem": "actions"
     },
     "gitlab-packages": {
       "defaultVersioning": "semver-coerced"
@@ -143,16 +150,22 @@
       "defaultVersioning": "glasskube"
     },
     "go": {
-      "defaultVersioning": "semver"
+      "defaultVersioning": "semver",
+      "releaseConstraints": true,
+      "osvEcosystem": "Go",
+      "githubAlertEcosystem": "go"
     },
     "golang-version": {
-      "defaultVersioning": "semver"
+      "defaultVersioning": "semver",
+      "osvEcosystem": "Go"
     },
     "gradle-version": {
-      "defaultVersioning": "gradle"
+      "defaultVersioning": "gradle",
+      "osvEcosystem": "Maven"
     },
     "hackage": {
-      "defaultVersioning": "pvp"
+      "defaultVersioning": "pvp",
+      "osvEcosystem": "Hackage"
     },
     "helm": {
       "defaultVersioning": "helm"
@@ -161,7 +174,8 @@
       "defaultVersioning": "hermit"
     },
     "hex": {
-      "defaultVersioning": "hex"
+      "defaultVersioning": "hex",
+      "osvEcosystem": "Hex"
     },
     "hexpm-bob": {
       "defaultVersioning": "semver"
@@ -170,7 +184,8 @@
       "defaultVersioning": "semver-coerced"
     },
     "jenkins-plugins": {
-      "defaultVersioning": "semver-coerced"
+      "defaultVersioning": "semver-coerced",
+      "releaseConstraints": true
     },
     "jsr": {
       "defaultVersioning": "semver"
@@ -185,7 +200,9 @@
       "defaultVersioning": "kubernetes-api"
     },
     "maven": {
-      "defaultVersioning": "maven"
+      "defaultVersioning": "maven",
+      "osvEcosystem": "Maven",
+      "githubAlertEcosystem": "maven"
     },
     "nextcloud": {
       "defaultVersioning": "semver"
@@ -194,16 +211,24 @@
       "defaultVersioning": "node"
     },
     "npm": {
-      "defaultVersioning": "npm"
+      "defaultVersioning": "npm",
+      "releaseConstraints": true,
+      "osvEcosystem": "npm",
+      "githubAlertEcosystem": "npm"
     },
     "nuget": {
-      "defaultVersioning": "nuget"
+      "defaultVersioning": "nuget",
+      "osvEcosystem": "NuGet",
+      "githubAlertEcosystem": "nuget"
     },
     "orb": {
       "defaultVersioning": "semver-coerced"
     },
     "packagist": {
-      "defaultVersioning": "composer"
+      "defaultVersioning": "composer",
+      "releaseConstraints": true,
+      "osvEcosystem": "Packagist",
+      "githubAlertEcosystem": "composer"
     },
     "pod": {
       "defaultVersioning": "semver-coerced"
@@ -212,7 +237,10 @@
       "defaultVersioning": "semver-coerced"
     },
     "pypi": {
-      "defaultVersioning": "pep440"
+      "defaultVersioning": "pep440",
+      "releaseConstraints": true,
+      "osvEcosystem": "PyPI",
+      "githubAlertEcosystem": "pip"
     },
     "python-version": {
       "defaultVersioning": "python"
@@ -227,7 +255,10 @@
       "defaultVersioning": "ruby"
     },
     "rubygems": {
-      "defaultVersioning": "ruby"
+      "defaultVersioning": "ruby",
+      "releaseConstraints": true,
+      "osvEcosystem": "RubyGems",
+      "githubAlertEcosystem": "rubygems"
     },
     "rust-version": {
       "defaultVersioning": "rust-release-channel"

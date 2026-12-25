@@ -438,8 +438,7 @@ declare module "renovate/dist/types/errors/external-host-error.js" {
 }
 
 declare module "renovate/dist/config/app-strings.js" {
-  // Read only by the drift guard for `CONFIG_FILE_NAMES`, which calls it with
-  // no platform.
+  // `scripts/generate-data.ts` calls it without a platform, for the unfiltered list.
   export function getConfigFileNames(platform?: string): string[];
 }
 
@@ -463,9 +462,14 @@ declare module "renovate/dist/modules/datasource/api.js" {
 }
 
 declare module "renovate/dist/modules/manager/api.js" {
-  // The key set (roadmap 047's `listManagerNames`) and `supersedesManagers`
-  // (the SUPERSEDES_MANAGERS drift test) are all that is read through this type.
-  const managers: ReadonlyMap<string, { supersedesManagers?: string[] }>;
+  // What `scripts/generate-data.ts` reads.
+  interface Manager {
+    supersedesManagers?: string[];
+    updateDependency?: unknown;
+    bumpPackageVersion?: unknown;
+    updateLockedDependency?: unknown;
+  }
+  const managers: ReadonlyMap<string, Manager>;
   export default managers;
 }
 
@@ -738,7 +742,8 @@ declare module "@containerbase/base/tools.json" {
   export const tools: Record<string, { parent?: string; minVersion?: string; type?: string }>;
 }
 
-// Test-only: the code that builds the rules `simulate-vulnerability.ts` copies.
+// Not for `src/`, whose bundle must not reach the datasource classes: the tables behind the
+// rules `simulate-vulnerability.ts` builds.
 declare module "renovate/dist/util/vulnerability/ecosystem.js" {
   export const datasourceToOsvEcosystem: Record<string, string>;
   export const githubEcosystemToDatasource: Record<string, string[]>;

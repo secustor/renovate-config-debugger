@@ -15,7 +15,6 @@ import {
   extractDeps,
   matchExtractableManagers,
   matchManagersForFile,
-  SUPERSEDES_MANAGERS,
 } from "../src/index";
 import { GlobalConfig } from "../src/renovate-adapter";
 import {
@@ -123,17 +122,6 @@ describe("extractDeps (golden)", () => {
     expect(walk.managersConsidered).toBeGreaterThan(1);
     expect(walk.managersConsidered).toBeLessThanOrEqual(EXTRACTABLE_MANAGERS.length);
     expect(matchExtractableManagers([]).managersConsidered).toBe(walk.managersConsidered);
-  });
-
-  it("pins SUPERSEDES_MANAGERS to upstream's supersedesManagers", async () => {
-    const { default: managers } = await import("renovate/dist/modules/manager/api.js");
-    const upstream = Object.fromEntries(
-      EXTRACTABLE_MANAGERS.flatMap((name) => {
-        const superseded = managers.get(name)?.supersedesManagers ?? [];
-        return superseded.length === 0 ? [] : [[name, superseded]];
-      }),
-    );
-    expect(SUPERSEDES_MANAGERS).toEqual(upstream);
   });
 
   for (const { name, fileName, content, ...expected } of NPM_FILE_FAILURES) {
