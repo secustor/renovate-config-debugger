@@ -18,7 +18,13 @@ import {
   SUPERSEDES_MANAGERS,
 } from "../src/index";
 import { GlobalConfig } from "../src/renovate-adapter";
-import { EXTRACT_CASES, extractFixture, extractSnapshotPath } from "./extract-cases";
+import {
+  EXTRACT_CASES,
+  extractFixture,
+  extractSnapshotPath,
+  NPM_FILE_FAILURES,
+  REGISTRY_CASES,
+} from "./extract-cases";
 import { must, mustExtract } from "./helpers";
 import { WALK_CASES } from "./walk-cases";
 
@@ -60,7 +66,7 @@ describe("extractDeps (golden)", () => {
       const named = outcome.file.deps.filter((dep) => dep.packageName !== undefined);
       expect(named.map((dep) => dep.depName)).not.toContain(undefined);
       await expect(JSON.stringify(outcome.file, null, 2)).toMatchFileSnapshot(
-        extractSnapshotPath(c.manager),
+        extractSnapshotPath(c),
       );
     });
   }
@@ -127,6 +133,50 @@ describe("extractDeps (golden)", () => {
       }),
     );
     expect(SUPERSEDES_MANAGERS).toEqual(upstream);
+  });
+
+  for (const { name, fileName, content, ...expected } of NPM_FILE_FAILURES) {
+    it(`reports ${name}`, async () => {
+      dir = await mkdtemp(join(tmpdir(), "rcd-extract-"));
+      GlobalConfig.set({ localDir: dir });
+      expect(await extractDeps({ fileName, content, manager: "npm" })).toMatchObject({
+        ok: false,
+        ...expected,
+        message: expect.stringContaining(expected.message) as string,
+      });
+    });
+  }
+
+  for (const { manager, fileName, content, file, rows } of REGISTRY_CASES) {
+    it(`reports the registries of ${manager} without their credentials`, async () => {
+      dir = await mkdtemp(join(tmpdir(), "rcd-extract-"));
+      GlobalConfig.set({ localDir: dir });
+      const outcome = mustExtract(await extractDeps({ fileName, content, manager }));
+      expect(outcome.file).toMatchObject(file);
+      expect(
+        Object.fromEntries(
+          outcome.file.deps.map(({ depName = "", registryUrls, registryUrlsFrom }) => [
+            depName,
+            { registryUrls, ...(registryUrlsFrom && { registryUrlsFrom }) },
+          ]),
+        ),
+      ).toEqual(rows);
+      expect(JSON.stringify(outcome)).not.toContain("s3cret");
+    });
+  }
+
+  it("says that npm settings apply without returning them", async () => {
+    dir = await mkdtemp(join(tmpdir(), "rcd-extract-"));
+    GlobalConfig.set({ localDir: dir });
+    const outcome = mustExtract(
+      await extractDeps({
+        fileName: "package.json",
+        content: extractFixture("package.json"),
+        supportFiles: [{ fileName: ".npmrc", content: "//r.example.com/:_authToken=s3cret\n" }],
+      }),
+    );
+    expect(outcome.file.npmrc).toBe("present");
+    expect(JSON.stringify(outcome)).not.toContain("s3cret");
   });
 
   for (const c of WALK_CASES) {

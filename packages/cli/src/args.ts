@@ -146,6 +146,12 @@ export const OPTIONS = {
       "which config keys to report: package-rules (drop the globalOnly options a rule " +
       "cannot reach) | full",
   },
+  config: {
+    flags: "--config <file>",
+    description:
+      "run the managers of this Renovate config on the file: its managerFilePatterns, " +
+      "enabledManagers, ignorePaths and customManagers",
+  },
   manager: {
     flags: "--manager <name>",
     description:

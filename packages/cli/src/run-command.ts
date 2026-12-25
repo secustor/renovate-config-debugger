@@ -4,6 +4,7 @@ import { outputFormat } from "./args";
 import type { Command } from "./command";
 import { EXIT_OK, EXIT_REFUSED, type CliIo } from "./io";
 import { writeNotes } from "./output";
+import { re2Note } from "./projections/extract";
 import { datasourceNameNotes } from "./questions/datasource-names";
 import { postUpgradeNotes } from "./questions/post-upgrade";
 import { rejectExtraPositionals, runFromArgs, wouldRefuse } from "./run-input";
@@ -18,10 +19,9 @@ import { rejectExtraPositionals, runFromArgs, wouldRefuse } from "./run-input";
  * question correctly and then report the wrong thing to a hook. `rcd compare`
  * deliberately opts out and stays a plain {@link Command}: its exit code
  * reports whether the COMPARISON ran, not whether an input would be refused
- * (roadmap 062, replay-04). `rcd docs`, `rcd mcp` and `rcd extract` opt out
- * because they never resolve a config; `extract` then owns its own verdict —
- * exit `1` when no manager section produced dependencies, which a refusal `2`
- * would misreport.
+ * (roadmap 062, replay-04). `rcd docs` and `rcd mcp` opt out because they never
+ * resolve a config, and `rcd extract` because a config is optional there: it
+ * owns its own verdict, exit `1` when no manager section produced dependencies.
  *
  * Only the run/exit shape lives here. Help text, flags and every string of the
  * answer stay in the command that owns them.
@@ -81,6 +81,7 @@ export function defineRunCommand<Prepared = undefined>(spec: RunCommandSpec<Prep
       });
       writeNotes(io, [
         ...notes,
+        ...re2Note(result.finalConfig ?? {}),
         ...postUpgradeNotes(result.finalConfig, input.globalConfig),
         ...datasourceNameNotes(result, input),
       ]);

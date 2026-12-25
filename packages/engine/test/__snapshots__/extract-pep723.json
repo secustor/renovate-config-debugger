@@ -18,5 +18,8 @@
       "currentValue": "==13.7.1",
       "currentVersion": "13.7.1"
     }
-  ]
+  ],
+  "extractedConstraints": {
+    "python": ">=3.11"
+  }
 }

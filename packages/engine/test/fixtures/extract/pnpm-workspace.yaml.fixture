@@ -1,0 +1,19 @@
+packages:
+  - "apps/*"
+
+registries:
+  "@acme": https://registry.example.com/
+
+catalog:
+  react: ^18.3.0
+  "@acme/ui": 2.1.0
+
+catalogs:
+  tooling:
+    typescript: ~5.6.2
+
+overrides:
+  webpack>acorn: 8.14.0
+
+configDependencies:
+  my-config: 1.0.0

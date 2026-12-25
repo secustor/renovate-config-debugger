@@ -23,6 +23,8 @@ export interface ExtractCase {
   /** the repo-relative path the file is extracted AS */
   fileName: string;
   manager: string;
+  /** snapshot key; the manager's name unless it has several cases */
+  snapshot?: string;
   /** depNames that must be among the extracted deps */
   expectDeps: string[];
 }
@@ -34,6 +36,20 @@ const CORE_CASES: ExtractCase[] = [
     fileName: "package.json",
     manager: "npm",
     expectDeps: ["lodash", "react", "typescript", "vitest"],
+  },
+  {
+    fixture: "pnpm-workspace.yaml",
+    fileName: "pnpm-workspace.yaml",
+    manager: "npm",
+    snapshot: "npm-pnpm-workspace",
+    expectDeps: ["react", "typescript", "webpack>acorn"],
+  },
+  {
+    fixture: "yarnrc.yml",
+    fileName: ".yarnrc.yml",
+    manager: "npm",
+    snapshot: "npm-yarnrc",
+    expectDeps: ["react", "lodash"],
   },
   {
     // on disk it is `container`: the `.fixture` suffix does not hide a
@@ -113,6 +129,121 @@ export function extractFixture(name: string): string {
   return readFileSync(join(import.meta.dirname, "fixtures", "extract", `${name}.fixture`), "utf8");
 }
 
-export function extractSnapshotPath(manager: string): string {
-  return `__snapshots__/extract-${manager}.json`;
+export function extractSnapshotPath({ manager, snapshot = manager }: ExtractCase): string {
+  return `__snapshots__/extract-${snapshot}.json`;
 }
+
+/** The npm manager's non-package.json files that yield no rows, and why. */
+export const NPM_FILE_FAILURES: {
+  name: string;
+  fileName: string;
+  content: string;
+  reason: string;
+  message: string;
+  unreadKeys?: string[];
+}[] = [
+  {
+    name: "a workspace file whose only versions sit in configDependencies",
+    fileName: "pnpm-workspace.yaml",
+    content: 'packages: ["apps/*"]\nconfigDependencies:\n  my-config: 1.0.0\n',
+    reason: "no-deps",
+    message: "it does not read these top-level keys: configDependencies",
+    unreadKeys: ["configDependencies"],
+  },
+  {
+    name: "a .yarnrc.yml without a catalog",
+    fileName: "apps/web/.yarnrc.yml",
+    content: "nodeLinker: node-modules\n",
+    reason: "no-deps",
+    message: "it does not read these top-level keys: nodeLinker",
+    unreadKeys: ["nodeLinker"],
+  },
+  {
+    name: "a workspace file that does not fit the schema",
+    fileName: "pnpm-workspace.yaml",
+    content: "catalog:\n  react: 18\n",
+    reason: "file-skipped",
+    message: "skips the whole file: catalog.react: ",
+  },
+  {
+    name: "a .yarnrc.yml that does not fit the schema",
+    fileName: ".yarnrc.yml",
+    content: "catalog:\n  react: 18\n",
+    reason: "file-skipped",
+    message: "skips the whole file: catalog.react: ",
+  },
+  {
+    name: "an override selector the parser rejects",
+    fileName: "pnpm-workspace.yaml",
+    content: 'overrides:\n  "a>b:peer": 1.0.0\n',
+    reason: "extract-error",
+    message: "it aborts the run for the whole repository",
+  },
+];
+
+/** Files that select a registry; every URL here carries a credential the result must not. */
+export const REGISTRY_CASES: {
+  manager: string;
+  fileName: string;
+  content: string;
+  /** fields of the extracted file */
+  file: Record<string, unknown>;
+  /** `registryUrls`, and where it is from, per depName */
+  rows: Record<string, { registryUrls?: unknown; registryUrlsFrom?: string }>;
+}[] = [
+  {
+    manager: "smithy",
+    fileName: "smithy-build.json",
+    content: JSON.stringify({
+      maven: {
+        dependencies: ["software.amazon.smithy:smithy-aws-traits:1.50.0"],
+        repositories: [{ url: "https://user:s3cret@maven.example.com/releases" }],
+      },
+    }),
+    file: { registryUrls: ["https://maven.example.com/releases"] },
+    rows: {
+      "software.amazon.smithy:smithy-aws-traits": {
+        registryUrls: ["https://maven.example.com/releases"],
+        registryUrlsFrom: "file",
+      },
+    },
+  },
+  {
+    manager: "poetry",
+    fileName: "pyproject.toml",
+    content: `[tool.poetry.dependencies]
+python = "^3.10"
+requests = "2.31.0"
+[[tool.poetry.source]]
+name = "private"
+url = "https://user:s3cret@pypi.example.com/simple"
+priority = "primary"
+`,
+    file: {
+      registryUrls: ["https://pypi.example.com/simple"],
+      extractedConstraints: { python: "^3.10" },
+    },
+    rows: {
+      // poetry's explicit null: the python row does not come from the file's registry
+      python: { registryUrls: null },
+      requests: { registryUrls: ["https://pypi.example.com/simple"], registryUrlsFrom: "file" },
+    },
+  },
+  {
+    manager: "pip_requirements",
+    fileName: "requirements.txt",
+    content: `--index-url https://user:s3cret@pypi.example.com/simple
+--extra-index-url https://s3cret-token-0123456789@extra.example.com/simple
+requests==2.31.0
+git+https://user:s3cret@git.example.com/acme/tool.git@v1.0.0
+`,
+    file: {
+      registryUrls: ["https://pypi.example.com/simple"],
+      additionalRegistryUrls: ["https://extra.example.com/simple"],
+    },
+    rows: {
+      requests: { registryUrls: ["https://pypi.example.com/simple"], registryUrlsFrom: "file" },
+      tool: { registryUrls: ["https://pypi.example.com/simple"], registryUrlsFrom: "file" },
+    },
+  },
+];

@@ -1787,6 +1787,86 @@ describe("extract_deps", () => {
     expect(report.results[0]?.message).toContain("no manager");
   });
 
+  const BLOCK = {
+    customType: "regex",
+    managerFilePatterns: ["**/versions.txt"],
+    matchStrings: ["(?<depName>\\w+)=(?<currentValue>\\S+)"],
+    datasourceTemplate: "docker",
+    extractVersionTemplate: "^v(?<version>.*)$",
+  };
+  const VERSIONS = { fileName: "build/versions.txt", content: "node=20\n" };
+  interface Extraction {
+    claims: { notRunBecause: string[] }[];
+    results: {
+      ok: boolean;
+      reason?: string;
+      customManager?: number | "inline";
+      notes?: string[];
+      file?: { deps: { depName?: string; dep?: Record<string, unknown> }[] };
+    }[];
+    notes: string[];
+  }
+
+  test("a runId runs that config's own managers, and a row's `dep` feeds simulate", async () => {
+    const { runId } = (await call("run_config", {
+      content: JSON.stringify({
+        customManagers: [BLOCK],
+        packageRules: [{ matchManagers: ["custom.regex"], groupName: "versions" }],
+      }),
+    })) as { runId: string };
+    const report = (await call("extract_deps", { ...VERSIONS, runId })) as Extraction;
+    expect(report.results).toMatchObject([{ ok: true, customManager: 0 }]);
+    const dep = report.results[0]?.file?.deps[0]?.dep;
+    const sim = (await call("simulate", { runId, dep })) as { verdict: { text: string } };
+    expect(sim.verdict.text).toContain("versions");
+  });
+
+  test("`customManager` tries a block no config holds yet", async () => {
+    const ok = (await call("extract_deps", {
+      ...VERSIONS,
+      customManager: BLOCK,
+    })) as Extraction;
+    expect(ok.results).toMatchObject([{ ok: true, customManager: "inline" }]);
+
+    const elsewhere = (await call("extract_deps", {
+      ...VERSIONS,
+      fileName: "other.txt",
+      customManager: BLOCK,
+    })) as Extraction;
+    expect(elsewhere.results).toMatchObject([{ ok: false, reason: "not-selected" }]);
+    expect(elsewhere.claims).toMatchObject([{ notRunBecause: ["no-pattern-match"] }]);
+
+    const invalid = (await call("extract_deps", {
+      ...VERSIONS,
+      customManager: { ...BLOCK, datasourceTemplate: undefined },
+    })) as Extraction;
+    expect(invalid.notes.join()).toContain("Regex Managers must contain datasourceTemplate");
+    expect(invalid.results[0]?.notes?.join()).toContain("set no datasource");
+  });
+
+  test("a pattern RE2 would refuse is flagged by run_config and extract_deps", async () => {
+    const block = { ...BLOCK, matchStrings: ["(?<depName>\\w+)=(?=\\d)(?<currentValue>\\S+)"] };
+    const run = (await call("run_config", {
+      content: JSON.stringify({ customManagers: [block] }),
+    })) as { runId: string; notes: string[] };
+    expect(run.notes.join()).toContain("customManagers[0].matchStrings[0] uses lookahead (?=");
+    const report = (await call("extract_deps", {
+      ...VERSIONS,
+      runId: run.runId,
+    })) as Extraction;
+    expect(report.results[0]?.notes?.join()).toContain("matchStrings[0] uses lookahead (?=");
+    // Renovate's own presets hold no such pattern, so none of them may be flagged.
+    expect(JSON.stringify(await call("run_config", { content: BEST_PRACTICES }))).not.toContain(
+      "RE2",
+    );
+  });
+
+  test("`manager` and `customManager` together are refused", async () => {
+    await expect(
+      call("extract_deps", { ...VERSIONS, manager: "npm", customManager: BLOCK }),
+    ).rejects.toThrow(/not both/);
+  });
+
   test("a typo'd argument is a schema rejection naming the key", async () => {
     await expect(
       call("extract_deps", { fileName: "package.json", content: "{}", mangaer: "npm" }),

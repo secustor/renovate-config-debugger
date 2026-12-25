@@ -21,5 +21,8 @@
       "currentValue": "^11.1",
       "datasource": "packagist"
     }
-  ]
+  ],
+  "extractedConstraints": {
+    "php": "^8.2"
+  }
 }
