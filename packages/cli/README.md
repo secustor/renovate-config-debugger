@@ -58,6 +58,7 @@ $ rcd group renovate.json --dep '{"depName":"react","updateType":"minor"}' --dep
 $ rcd docs minimumReleaseAge
 $ rcd extract package.json
 $ rcd extract build/versions.txt --config renovate.json
+$ rcd extract pyproject.toml --file uv.lock
 $ echo '{"extends":["config:recommended"]}' | rcd run --stdin --format json --select status
 ```
 
@@ -117,6 +118,7 @@ The rest belong to one command each.
 |              | `--datasource`               | what a datasource delivers: timestamps, registries, alert coverage      |
 |              | `--full`                     | the whole documentation text (cut after 4000 characters otherwise)      |
 | `extract`    | `--config <file>`            | run this Renovate config's own managers on the file                     |
+|              | `--file <path>` (repeatable) | add another file of the repository, such as a lock file                 |
 |              | `--manager <name>`           | force this manager — the only door for a pattern-less manager           |
 
 ### What `docs` answers
@@ -643,6 +645,33 @@ drops for this file: poetry wins over pep621, unless the repository has a
 `pdm.lock`, `uv.lock` or `pixi.lock`. A `package.json` carries a note about bun
 and deno, which can take it over from npm but cannot run here.
 
+`--file` (repeatable) adds another file of the repository, as Renovate would find
+it: by its path from the repository root. What a file can change:
+
+| file                                           | effect                                 |
+| ---------------------------------------------- | -------------------------------------- |
+| `pdm.lock`, `uv.lock`, `pixi.lock`             | pep621's rows win over poetry's        |
+| `bun.lock`, `bun.lockb`, `deno.lock`           | npm's rows are dropped, unless an npm, |
+|                                                | yarn or pnpm lock file is there too    |
+| a lock file of cargo, composer, poetry, …      | the rows get their `lockedVersion`     |
+| `.npmrc`, `.cargo/config.toml`, `NuGet.config` | the rows get the registries it sets    |
+
+gradle, maven and flux read many files together, so pass what the file depends on:
+
+| manager | files that can matter                                                        |
+| ------- | ---------------------------------------------------------------------------- |
+| gradle  | `gradle.properties`, `gradle/*.versions.toml`, `settings.gradle`, `buildSrc` |
+| maven   | the parent `pom.xml`, `settings.xml`                                         |
+| flux    | the file with the `HelmRepository` that a `HelmRelease` names                |
+
+Renovate lists a dependency under the file that holds its version. A row whose
+version is in another of these files is therefore in the section's `otherFiles`.
+The manager gets the files that its patterns select. When `--manager` forces it on
+a file they do not select, it gets all of them.
+
+Rows of npm get no `lockedVersion`. The notes name every file that no manager
+looked at, which usually means that its path is wrong.
+
 Besides `package.json`, the npm manager reads two more files:
 
 | file                  | `depType`                                                 |
@@ -661,7 +690,7 @@ with `registryUrlsFrom: "file"`. Credentials are removed from every URL.
 `configDependencies`. A section without rows says why in `reason`: `no-deps`,
 `file-skipped` (malformed, so Renovate goes on without the file),
 `extract-error`, `unsupported-manager` or `no-manager`. For a manager that
-cannot run here, such as terraform or gradle, `notes` name the command that lists
+cannot run here, such as terraform or bun, `notes` name the command that lists
 the real dependency names on a clone.
 
 ## Exit codes
@@ -725,8 +754,8 @@ economics for a session. It takes no arguments and writes nothing but the
 protocol to stdout, so point any MCP-capable client at it as a stdio server.
 `extract` is `extract_deps` there: a file name plus the file's contents in, the
 dependencies Renovate would extract out, each with a `dep` object for `simulate`.
-Its `runId` is optional and stands for `--config`; `customManager` tries one
-block that is not in a config yet.
+Its `runId` is optional and stands for `--config`, `files` for `--file`;
+`customManager` tries one block that is not in a config yet.
 `explain_message` has no subcommand: it explains a validator message, or a known
 line from Renovate's runtime log.
 It speaks the 2026-07-28 protocol and the legacy 2025-era `initialize`

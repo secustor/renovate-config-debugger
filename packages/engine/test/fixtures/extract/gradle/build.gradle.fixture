@@ -1,0 +1,9 @@
+plugins {
+    id 'java'
+}
+
+dependencies {
+    implementation "org.slf4j:slf4j-api:2.0.13"
+    implementation "com.squareup.okio:okio:$okioVersion"
+    implementation libs.guava
+}

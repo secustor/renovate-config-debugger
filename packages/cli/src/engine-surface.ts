@@ -14,4 +14,5 @@
  * rather than a debugger CLI's internals.
  */
 export * from "@renovate-config-debugger/engine";
+export * from "@renovate-config-debugger/engine/node-managers";
 export { checkVersions } from "@renovate-config-debugger/engine/check-versions";

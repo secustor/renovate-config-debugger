@@ -468,6 +468,10 @@ declare module "renovate/dist/modules/manager/types.js" {
     repository?: string;
     skipInstalls?: boolean | null;
   }
+  /** One entry of an `extractAllPackageFiles` result. */
+  export interface PackageFile extends PackageFileContent {
+    packageFile: string;
+  }
 }
 
 declare module "renovate/dist/manager-default-configs.generated.js" {
@@ -569,8 +573,32 @@ declare module "renovate/dist/modules/manager/custom/jsonata/index.js" {
   ): Promise<PackageFileContent | null>;
 }
 
+declare module "renovate/dist/modules/manager/flux/extract.js" {
+  import type { ExtractConfig, PackageFile } from "renovate/dist/modules/manager/types.js";
+  export function extractAllPackageFiles(
+    config: ExtractConfig,
+    packageFiles: string[],
+  ): Promise<PackageFile[] | null>;
+}
+
+declare module "renovate/dist/modules/manager/gradle/extract.js" {
+  import type { ExtractConfig, PackageFile } from "renovate/dist/modules/manager/types.js";
+  export function extractAllPackageFiles(
+    config: ExtractConfig,
+    packageFiles: string[],
+  ): Promise<PackageFile[] | null>;
+}
+
 declare module "renovate/dist/modules/manager/maven/extract.js" {
-  import type { ExtractConfig, PackageFileContent } from "renovate/dist/modules/manager/types.js";
+  import type {
+    ExtractConfig,
+    PackageFile,
+    PackageFileContent,
+  } from "renovate/dist/modules/manager/types.js";
+  export function extractAllPackageFiles(
+    config: ExtractConfig,
+    packageFiles: string[],
+  ): Promise<PackageFile[] | null>;
   /** The pure single-file function — the api's extractAllPackageFiles wraps it
    *  with parent-POM resolution the single-file path deliberately skips. */
   export function extractPackage(

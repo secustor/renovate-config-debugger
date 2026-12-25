@@ -1,11 +1,12 @@
 /**
- * One of the THREE modules that deep-import renovate/dist. ./renovate-options.ts
+ * One of the FOUR modules that deep-import renovate/dist. ./renovate-options.ts
  * holds the option table, which the editor schema needs on its own;
- * ./shims/renovate-internals.ts exists because a shim routing through
- * this file would close an import cycle (this module re-exports
- * config/presets/index.js, whose per-host children the preset shims replace).
+ * ./node-managers.ts holds the managers only the CLI runs.
+ * ./shims/renovate-internals.ts exists because a shim routing through this file
+ * would close an import cycle (this module re-exports config/presets/index.js,
+ * whose per-host children the preset shims replace).
  *
- * Renovate has no public API — when a release moves a file, those three are the
+ * Renovate has no public API — when a release moves a file, those four are the
  * only places to fix. Lint enforces the boundary (.oxlintrc.json).
  */
 export { parseFileConfig } from "renovate/dist/config/parse.js";
@@ -101,7 +102,11 @@ export type {
   PackageDependency,
   PackageFileContent,
 } from "renovate/dist/modules/manager/types.js";
-import type { ExtractConfig, PackageFileContent } from "renovate/dist/modules/manager/types.js";
+import type {
+  ExtractConfig,
+  PackageFile,
+  PackageFileContent,
+} from "renovate/dist/modules/manager/types.js";
 import {
   extractPackageFile as regexExtractPackageFile,
   type CustomExtractConfig,
@@ -146,11 +151,17 @@ export const managerRangeStrategies: Readonly<Record<string, RangeStrategyFn | u
     rangeStrategy === "auto" ? "widen" : String(rangeStrategy),
 };
 
-type ManagerExtractFn = (
+export type ManagerExtractFn = (
   content: string,
   packageFile: string,
   config: ExtractConfig,
 ) => PackageFileContent | null | Promise<PackageFileContent | null>;
+
+/** Upstream's `extractAllPackageFiles`: reads the named files itself. */
+export type RepositoryExtractFn = (
+  config: ExtractConfig,
+  packageFiles: string[],
+) => Promise<PackageFile[] | null>;
 
 /** Upstream's two user-authored manager types (`customType`). */
 export type CustomManagerType = "regex" | "jsonata";
@@ -192,7 +203,7 @@ export const customManagerExtractors: Record<CustomManagerType, CustomExtractFn>
  * - `cocoapods`, `gleam`, `mix` — their datasource classes pull node:crypto/
  *   zlib at module scope (hex, pod);
  * - `flux`, `kustomize` — node:querystring; `gradle-wrapper` — node:os;
- *   `hermit` — node:stream;
+ *   `hermit` — node:stream (node-managers.ts adds some of these, and gradle, for the CLI);
  * - `git-submodules` — graph-clean but extraction itself runs git;
  * - `nix` — reads only the sibling `flake.lock`, never the flake itself, and
  *   the picker fetches one file at a time (also enabled:false upstream);

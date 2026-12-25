@@ -1364,14 +1364,17 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
         "are still writing, before it is in a config; its section's `explanation` says what each " +
         "matchString did. " +
         "Renovate can keep fewer rows than you see: a section with `supersededBy` is one whose " +
-        "rows it drops, so do not write a rule for that manager. Read each section's `notes`. " +
+        "rows it drops, so do not write a rule for that manager; a lock file in `files` settles it " +
+        "for pep621 against poetry and npm against bun or deno. Read each section's `notes`. " +
         "npm also reads pnpm-workspace.yaml (depType `pnpm.catalog.<name>`, or " +
         "`pnpm-workspace.overrides` with the literal key as depName) and .yarnrc.yml " +
         "(`yarn.catalog.<name>`); `unreadKeys` are top-level keys it ignores. `registryUrls` on " +
         "the file are the registries it sets; a row that gets them from there has " +
         '`registryUrlsFrom: "file"`. Credentials are removed from every URL. `manager` forces ' +
         "one: the only door for a pattern-less manager (argocd, kubernetes, tekton, pep723, …) " +
-        "without a config. Some managers (terraform, gradle, bun, …) cannot run here and answer " +
+        "without a config. gradle, maven and flux read many files together: pass the others in " +
+        "`files`; rows whose version is in one of those are in the section's `otherFiles`. Some " +
+        "managers (terraform, bun, deno, …) cannot run here and answer " +
         "`unsupported-manager`, with notes on how to get the real names. To ask what a run's " +
         "rules do with a row, pass the row's `dep` object to `simulate` (or several to " +
         "`simulate_group`), not the row itself: they reject the row's other fields. Extraction " +
@@ -1391,6 +1394,15 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
               "(package.json, pyproject.toml, Dockerfile, .github/workflows/ci.yaml, …).",
           ),
         content: z.string().describe("The file's contents, verbatim."),
+        files: z
+          .array(z.strictObject({ fileName: z.string(), content: z.string() }))
+          .optional()
+          .describe(
+            "Other files of the repository that a manager may read, each with its path from the " +
+              "repository root: a lock file, .npmrc, .cargo/config.toml, NuGet.config, or for " +
+              "gradle, maven and flux the version catalog, gradle.properties, parent pom.xml or " +
+              "HelmRepository that the file depends on.",
+          ),
         manager: z
           .string()
           .optional()
@@ -1412,11 +1424,12 @@ export function createMcpServer(io: CliIo, options?: McpServerOptions): McpServe
           ),
       }),
     },
-    answer(async ({ fileName, content, manager, runId, customManager }, ctx) => {
+    answer(async ({ fileName, content, files, manager, runId, customManager }, ctx) => {
       const held = runId === undefined ? undefined : store.get(runId);
       const report = await askExtraction({
         fileName,
         content,
+        files,
         manager,
         customManager,
         run: held && { finalConfig: finalConfigOf(held), refused: wouldRefuse(held.result) },

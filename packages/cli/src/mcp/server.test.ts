@@ -1867,6 +1867,116 @@ describe("extract_deps", () => {
     ).rejects.toThrow(/not both/);
   });
 
+  describe("files", () => {
+    const POETRY = {
+      fileName: "app/pyproject.toml",
+      content:
+        '[project]\nname = "app"\ndependencies = ["requests==2.31.0"]\n' +
+        '[tool.poetry.dependencies]\nflask = "3.0.0"\n',
+    };
+    interface Sections {
+      results: { ok: boolean; manager?: string; supersededBy?: string; notes?: string[] }[];
+      notes: string[];
+    }
+    const supersededBy = ({ results }: Sections) =>
+      Object.fromEntries(results.map((r) => [r.manager, r.supersededBy]));
+
+    test("a lock file decides between pep621 and poetry", async () => {
+      const without = (await call("extract_deps", POETRY)) as Sections;
+      expect(supersededBy(without)).toMatchObject({ pep621: "poetry", poetry: undefined });
+      // uv.lock counts in a parent directory too, and its existence is enough.
+      const files = [{ fileName: "./uv.lock", content: "" }];
+      const locked = (await call("extract_deps", { ...POETRY, files })) as Sections;
+      expect(supersededBy(locked)).toMatchObject({ pep621: undefined, poetry: "pep621" });
+      expect(locked.notes.join()).not.toContain("uv.lock");
+      const forced = (await call("extract_deps", {
+        ...POETRY,
+        files,
+        manager: "poetry",
+      })) as Sections;
+      expect(forced.results).toMatchObject([{ manager: "poetry", supersededBy: "pep621" }]);
+    });
+
+    test("pep621's lock file wins even when pep621 has no rows of its own", async () => {
+      const report = (await call("extract_deps", {
+        fileName: "pyproject.toml",
+        content: '[tool.poetry.dependencies]\nflask = "3.0.0"\n',
+        files: [{ fileName: "uv.lock", content: "" }],
+      })) as Sections;
+      expect(report.results).toMatchObject([
+        { manager: "pep621", ok: false, lockFiles: ["uv.lock"] },
+        {},
+        { manager: "poetry", ok: true, supersededBy: "pep621" },
+      ]);
+    });
+
+    test("npm keeps a package.json that has an npm lock file besides bun's", async () => {
+      const report = (await call("extract_deps", {
+        fileName: "package.json",
+        content: PACKAGE_JSON,
+        files: ["bun.lock", "package-lock.json"].map((fileName) => ({ fileName, content: "{}" })),
+      })) as Sections;
+      expect(supersededBy(report)).toEqual({ npm: undefined });
+      expect(report.results[0]?.notes?.join()).toContain("Because of package-lock.json");
+    });
+
+    test("runs managers the browser set lacks, with their lock file", async () => {
+      const report = (await call("extract_deps", {
+        fileName: "gleam.toml",
+        content: 'name = "app"\n[dependencies]\ngleam_stdlib = "~> 0.34"\n',
+        files: [
+          {
+            fileName: "manifest.toml",
+            content:
+              'packages = [{ name = "gleam_stdlib", version = "0.34.5", requirements = [] }]',
+          },
+        ],
+      })) as { results: { manager: string; file: { deps: { dep: unknown }[] } }[] };
+      expect(report.results).toMatchObject([
+        { manager: "gleam", file: { deps: [{ dep: { lockedVersion: "0.34.5" } }] } },
+      ]);
+    });
+
+    test("gives a repository-wide manager the files its patterns match", async () => {
+      const release =
+        "apiVersion: helm.toolkit.fluxcd.io/v2\nkind: HelmRelease\nmetadata: {name: app, " +
+        "namespace: a}\nspec: {chart: {spec: {chart: app, version: 1.0.0, " +
+        "sourceRef: {kind: HelmRepository, name: r}}}}\n";
+      const repository =
+        "apiVersion: source.toolkit.fluxcd.io/v1\nkind: HelmRepository\n" +
+        "metadata: {name: r, namespace: a}\nspec: {url: https://user:s3cret@charts.example.com}\n";
+      const args = {
+        fileName: "clusters/app.yaml",
+        content: release,
+        files: [{ fileName: "sources/r.yaml", content: repository }],
+      };
+      interface Flux extends Sections {
+        results: { ok: true; notes?: string[]; file: { deps: Record<string, unknown>[] } }[];
+      }
+      // Forced: flux's default patterns match neither file, so they cannot choose.
+      const forced = (await call("extract_deps", { ...args, manager: "flux" })) as Flux;
+      expect(forced.results[0]?.file.deps).toMatchObject([
+        { registryUrls: ["https://charts.example.com"] },
+      ]);
+      expect(JSON.stringify(forced)).not.toContain("s3cret");
+
+      const run = (await call("run_config", {
+        content: JSON.stringify({ flux: { managerFilePatterns: ["/^clusters\\//"] } }),
+      })) as { runId: string };
+      const picked = (await call("extract_deps", { ...args, runId: run.runId })) as Flux;
+      expect(picked.results[0]?.file.deps).toMatchObject([{ skipReason: "unknown-registry" }]);
+      expect(picked.notes.join()).toContain("looked at sources/r.yaml");
+    });
+
+    test("names a file that nothing looked at, and refuses one passed twice", async () => {
+      const file = { fileName: "docs/.npmrc", content: "registry=https://r.example.com/" };
+      const args = { fileName: "package.json", content: PACKAGE_JSON };
+      const report = (await call("extract_deps", { ...args, files: [file] })) as Sections;
+      expect(report.notes.join()).toContain("looked at docs/.npmrc");
+      await expect(call("extract_deps", { ...args, files: [args] })).rejects.toThrow(/twice/);
+    });
+  });
+
   test("a typo'd argument is a schema rejection naming the key", async () => {
     await expect(
       call("extract_deps", { fileName: "package.json", content: "{}", mangaer: "npm" }),

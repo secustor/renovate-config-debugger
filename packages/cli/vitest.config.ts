@@ -59,6 +59,7 @@ export default defineConfig({
             // own run.
             { find: /^\.\.\/src\/index$/, replacement: bundledEngine },
             { find: /^\.\.\/src\/version$/, replacement: bundledEngine },
+            { find: /^\.\.\/src\/node-managers$/, replacement: bundledEngine },
             { find: /^\.\.\/src\/check-versions$/, replacement: bundledEngine },
           ],
         },

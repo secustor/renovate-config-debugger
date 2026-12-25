@@ -1,0 +1,54 @@
+{
+  "file": {
+    "manager": "maven",
+    "fileName": "app/pom.xml",
+    "deps": [
+      {
+        "datasource": "maven",
+        "depName": "com.example:parent",
+        "currentValue": "1.0.0",
+        "fileReplacePosition": 184,
+        "registryUrls": [
+          "https://maven.example.com/mirror",
+          "https://repo.maven.apache.org/maven2"
+        ],
+        "depType": "parent-root"
+      },
+      {
+        "datasource": "maven",
+        "depName": "com.google.guava:guava",
+        "currentValue": "33.2.0-jre",
+        "fileReplacePosition": 524,
+        "registryUrls": [
+          "https://maven.example.com/mirror",
+          "https://repo.maven.apache.org/maven2"
+        ],
+        "depType": "compile"
+      }
+    ],
+    "datasource": "maven"
+  },
+  "otherFiles": [
+    {
+      "manager": "maven",
+      "fileName": "pom.xml",
+      "deps": [
+        {
+          "datasource": "maven",
+          "depName": "org.slf4j:slf4j-api",
+          "currentValue": "2.0.13",
+          "fileReplacePosition": 217,
+          "registryUrls": [
+            "https://maven.example.com/mirror",
+            "https://repo.maven.apache.org/maven2"
+          ],
+          "depType": "compile",
+          "sharedVariableName": "slf4j.version",
+          "editFile": "pom.xml"
+        }
+      ],
+      "datasource": "maven",
+      "packageFileVersion": "1.0.0"
+    }
+  ]
+}
