@@ -82,12 +82,14 @@ test("switching documents moves none of the tabs", async ({ page }) => {
   await expect(page.getByLabel("Config file name")).toBeVisible();
   expect(await boxes()).toEqual(before);
 
-  // The same in the narrower column beside the results.
+  // The same in the narrower column beside the results, while it still has tabs.
+  await page.setViewportSize({ width: 1500, height: 900 });
   await runAndAwaitResult(page);
   // The run's entrance animation moves the whole column.
   await page.evaluate(() =>
     Promise.allSettled(document.getAnimations().map((animation) => animation.finished)),
   );
+  await expect(page.locator(".file-picker")).toBeHidden();
   const beside = await boxes();
   await openLayerFile(page, "inherit");
   expect(await boxes()).toEqual(beside);
