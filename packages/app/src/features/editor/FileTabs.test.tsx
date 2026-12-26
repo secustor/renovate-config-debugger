@@ -88,4 +88,15 @@ describe("FileTabs", () => {
     fireEvent.click(screen.getByRole("button", { name: "Remove global config" }));
     expect(onClose).toHaveBeenCalledWith("global");
   });
+
+  test("the narrow picker holds every document, and adds a layer", () => {
+    const { onOpen, onFileNameChange } = mount({ active: "global", openLayers: ["global"] });
+    const picker = screen.getByRole("combobox", { name: "Config file" });
+    expect(picker).toHaveProperty("value", "global");
+    fireEvent.change(picker, { target: { value: "inherit" } });
+    expect(onOpen).toHaveBeenCalledWith("inherit");
+    fireEvent.change(picker, { target: { value: "renovate.json5" } });
+    expect(onFileNameChange).toHaveBeenCalledWith("renovate.json5");
+    expect(onOpen).toHaveBeenLastCalledWith("repo");
+  });
 });

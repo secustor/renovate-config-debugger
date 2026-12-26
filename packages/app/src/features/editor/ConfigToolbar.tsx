@@ -1,7 +1,11 @@
-import type { RefObject } from "react";
+import { type RefObject, useImperativeHandle, useRef } from "react";
 import { CopyButton } from "@/components/CopyButton";
+import { useAnchoredPopover } from "@/hooks/use-anchored-popover";
+import { ESCAPE_PRIORITY } from "@/lib/escape-stack";
+import { focusFirst } from "@/lib/focus-first";
 import { RunButton } from "./RunButton";
 import { FileTabs, type FileTabsProps } from "./FileTabs";
+import { type ToolbarActions, ToolbarMenu } from "./ToolbarMenu";
 
 /**
  * Roadmap 040 — the config column's action row: file name (and its copy), the
@@ -29,40 +33,30 @@ import { FileTabs, type FileTabsProps } from "./FileTabs";
  * primary. They arrive together with the result, in the shell. (Copy link
  * became the header's Share in 077 — the link carries the session, not the
  * document.)
+ *
+ * In the shell the bar is ONE row at every width (097): the rarer actions are in
+ * `ToolbarMenu`, and what else gives way is decided by width in
+ * styles/06-share-auth.css.
  */
 
-interface Props {
-  /** The editor's documents. Copy and Format act on the one on screen. */
+interface Props extends ToolbarActions {
+  /** The editor's documents. The actions work on the one on screen. */
   tabs: FileTabsProps;
-  /** What the document on screen is called. */
-  documentName: string;
-  /** Roadmap 075: the repo-load overlay's trigger — the button focus comes back
-   *  to when the overlay closes (`use-repo-load.ts`). */
+  /** Roadmap 075: the repo-load overlay's trigger — where focus comes back to
+   *  when the overlay closes (`use-repo-load.ts`): the button, or the menu
+   *  that holds the action while the button does not fit. */
   repoFormOpen: boolean;
-  repoToggleRef: RefObject<HTMLButtonElement | null>;
-  onToggleRepoForm: () => void;
+  repoToggleRef: RefObject<Pick<HTMLElement, "focus"> | null>;
   /** Roadmap 095: the loaded log's label (null while none is loaded) and its
    *  clear action — the one way back to the repository's dependencies. */
   logSource: string | null;
   onClearLog: () => void;
-  /** Roadmap 035: there is something to revert TO — see the button's comment. */
-  canRevert: boolean;
-  onRevert: () => void;
-  /** Re-indents the config. Never disabled where it is offered — the parse
-   *  happens on the click, never per keystroke, so there is no cheap validity
-   *  signal to gate it on and a disabled-looking button would be the 035
-   *  mistake again. App reports a document it cannot format through the notice
-   *  bar. */
-  onFormat: () => void;
   /** Security 2026-07-25: the host a share link chose, while its guard stands. */
   untrustedHost: string | null;
   onTrustUntrustedHost: () => void;
-  /** Roadmap 077: the editor's current text, read lazily on click by the
-   *  file-name copy button (Proposal F's "copy renovate.json" affordance). */
-  getConfigText: () => string;
   /** Roadmap 075: a result exists, so this is the shell's title bar and not the
    *  landing's. It gates the controls that only make sense once there is a run
-   *  to act on — Format and Run (which the landing owns as one large, centered
+   *  to act on — the menu and Run (which the landing owns as one large, centered
    *  primary). Share moved to the header (077). */
   inShell: boolean;
   running: boolean;
@@ -72,6 +66,53 @@ interface Props {
   /** Roadmap 075: why Run is refusing, or null when it is not — today only the
    *  repo-load overlay, which covers the document Run would act on. */
   blockedReason: string | null;
+}
+
+/** What qualifies the next run, each on a row of its own below the actions. */
+function ToolbarNotes({
+  untrustedHost,
+  onTrustUntrustedHost,
+  logSource,
+  onClearLog,
+}: Pick<Props, "untrustedHost" | "onTrustUntrustedHost" | "logSource" | "onClearLog">) {
+  return (
+    <>
+      {/* Security 2026-07-25: the standing reminder. Small, but right where the
+          risk materializes, and it never goes away on its own, because the
+          suppression it describes never does either. The opt-in stays reachable
+          from here so a user who acknowledged the banner is not stuck. */}
+      {untrustedHost === null ? null : (
+        <span className="toolbar-note">
+          <span
+            className="pill pill-warn untrusted-endpoint-chip"
+            title="You have not used your tokens with this host yet. Runs leave your sign-in and tokens behind until you allow it."
+          >
+            runs against {untrustedHost} without tokens
+            <button
+              type="button"
+              className="untrusted-endpoint-allow"
+              onClick={onTrustUntrustedHost}
+            >
+              use my tokens
+            </button>
+          </span>
+        </span>
+      )}
+      {logSource === null ? null : (
+        <span className="toolbar-note">
+          <span
+            className="pill pill-muted log-source-chip"
+            title="The Dependencies, Tests and Pipeline tabs read this log"
+          >
+            deps from {logSource}
+            <button type="button" className="log-source-clear" onClick={onClearLog}>
+              clear log
+            </button>
+          </span>
+        </span>
+      )}
+    </>
+  );
 }
 
 export function ConfigToolbar({
@@ -94,93 +135,69 @@ export function ConfigToolbar({
   onRunIntent,
   blockedReason,
 }: Props) {
+  const popover = useAnchoredPopover(ESCAPE_PRIORITY.menu);
+  const { triggerRef } = popover;
+  const loadRef = useRef<HTMLButtonElement>(null);
+  useImperativeHandle(
+    repoToggleRef,
+    () => ({ focus: () => focusFirst([loadRef.current, triggerRef.current]) }),
+    [triggerRef],
+  );
   return (
-    <div className="toolbar">
+    <div className={`toolbar${inShell ? " in-shell" : ""}`} data-layers={tabs.openLayers.length}>
       <FileTabs {...tabs} />
-      {/* Roadmap 077 (Proposal F): the document's copy, beside its name — the
-          text as it stands in the editor, edits and all. Icon-only: the name
-          it copies is already printed next to it. */}
-      <CopyButton iconOnly getText={getConfigText} label={`Copy ${documentName}`} />
+      {/* Roadmap 077: before the first run there is no menu, and the document's
+          copy sits beside its name. Icon-only: the name is already printed. */}
+      {inShell ? null : (
+        <CopyButton iconOnly getText={getConfigText} label={`Copy ${documentName}`} />
+      )}
       <span className="toolbar-spacer" />
-      {/* Security 2026-07-25: the standing reminder. Small, but right
-          where the risk materializes — the Run button — and it never
-          goes away on its own, because the suppression it describes
-          never does either. The opt-in stays reachable from here so a
-          user who acknowledged the banner is not stuck. */}
-      {untrustedHost !== null ? (
-        <span
-          className="pill pill-warn untrusted-endpoint-chip"
-          title="You have not used your tokens with this host yet. Runs leave your sign-in and tokens behind until you allow it."
-        >
-          runs against {untrustedHost} without tokens
-          <button type="button" className="untrusted-endpoint-allow" onClick={onTrustUntrustedHost}>
-            use my tokens
-          </button>
-        </span>
-      ) : null}
       <button
-        ref={repoToggleRef}
+        ref={loadRef}
         type="button"
-        className="btn-secondary"
+        className="btn-secondary toolbar-load"
         aria-expanded={repoFormOpen}
         onClick={onToggleRepoForm}
         title="Fetch a config from a repository, or read dependencies from a Renovate log"
       >
         Load repo or log…
       </button>
-      {logSource === null ? null : (
-        // A row of its own, ordered last: the chip never shares a line with the actions.
-        <span className="log-source-row">
-          <span
-            className="pill pill-muted log-source-chip"
-            title="The Dependencies, Tests and Pipeline tabs read this log"
-          >
-            deps from {logSource}
-            <button type="button" className="log-source-clear" onClick={onClearLog}>
-              clear log
-            </button>
-          </span>
-        </span>
-      )}
-      {/* Design review: a pasted config is one long line, and the app offered
-          no way to make it readable. Two-space indentation, in place — the
-          editor's own text, not a copy shown somewhere else. Ordered BEFORE
-          the conditional Revert: formatting is itself an edit that summons
-          Revert, and a control must not displace the button under the cursor
-          that just clicked it. */}
-      {inShell ? (
-        <button
-          type="button"
-          className="btn-secondary"
-          onClick={onFormat}
-          title="Re-indent this config with two-space indentation"
-        >
-          Format
-        </button>
-      ) : null}
-      {/* Roadmap 035: rendered only when there is something to revert.
-          It used to be permanently present and merely `disabled`, which
-          looked identical to the enabled state — an offer of an action
-          that silently did nothing. Absence is the honest signal. */}
-      {canRevert ? (
+      {!inShell && canRevert ? (
         <button
           type="button"
           className="btn-secondary"
           onClick={onRevert}
-          title="Restore the config text as it was last loaded — the default, an example, a share link, a repo fetch, or an applied fix — discarding edits made since"
+          title="Discard the edits made since this config was last loaded"
         >
           Revert to loaded config
         </button>
       ) : null}
       {inShell ? (
-        <RunButton
-          label="Run"
-          running={running}
-          onRun={onRun}
-          onRunIntent={onRunIntent}
-          blockedReason={blockedReason}
-        />
+        <>
+          <ToolbarMenu
+            popover={popover}
+            documentName={documentName}
+            getConfigText={getConfigText}
+            onFormat={onFormat}
+            canRevert={canRevert}
+            onRevert={onRevert}
+            onToggleRepoForm={onToggleRepoForm}
+          />
+          <RunButton
+            label="Run"
+            running={running}
+            onRun={onRun}
+            onRunIntent={onRunIntent}
+            blockedReason={blockedReason}
+          />
+        </>
       ) : null}
+      <ToolbarNotes
+        untrustedHost={untrustedHost}
+        onTrustUntrustedHost={onTrustUntrustedHost}
+        logSource={logSource}
+        onClearLog={onClearLog}
+      />
     </div>
   );
 }

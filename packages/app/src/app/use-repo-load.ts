@@ -105,7 +105,7 @@ export interface RepoLoad {
    *  exists while open, and the button that toggles it lives in the editor
    *  card's title bar. */
   repoFormOpen: boolean;
-  repoToggleRef: RefObject<HTMLButtonElement | null>;
+  repoToggleRef: RefObject<Pick<HTMLElement, "focus"> | null>;
   toggleRepoForm: () => void;
   /** Opens the form (a no-op when already open) — the Tests tab's connect
    *  panel reaches for the SAME overlay rather than growing its own load
@@ -154,7 +154,7 @@ export function useRepoLoad(host: RepoLoadHost): RepoLoad {
   // exists while `repoFormOpen`, and the button that opens it lives in the
   // editor card's title bar.
   const [repoFormOpen, setRepoFormOpen] = useState(false);
-  const repoToggleRef = useRef<HTMLButtonElement>(null);
+  const repoToggleRef = useRef<Pick<HTMLElement, "focus">>(null);
   const [repoRef, setRepoRef] = useState("");
   const [repoLoading, setRepoLoading] = useState(false);
   // When a GitHub load fails with a not-found/auth/rate-limit error, offer the

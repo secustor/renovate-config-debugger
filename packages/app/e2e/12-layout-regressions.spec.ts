@@ -13,6 +13,7 @@ import {
   runAndAwaitResult,
   runButton,
   setEditorContent,
+  openToolbarMenu,
 } from "./helpers";
 
 /**
@@ -248,34 +249,26 @@ test("Format re-indents in place and leaves the revert baseline alone", async ({
   const editor = page.locator(".cm-content");
   await runAndAwaitResult(page);
 
-  const format = page.getByRole("button", { name: "Format", exact: true });
-  const revert = page.getByRole("button", { name: "Revert to loaded config" });
+  const inMenu = async (name: string) =>
+    (await openToolbarMenu(page)).getByRole("button", { name, exact: true });
   await setEditorContent(page, '{"extends":["config:recommended"],"automerge":true}');
   expect(await editor.locator(".cm-line").count()).toBe(1);
 
-  // Position stability: the conditional Revert sits AFTER Format in the shell's
-  // title bar. Formatting is an edit that summons Revert — were it the other
-  // way around, the button under the cursor would jump sideways the moment it
-  // was clicked. "After" is read as reading order, since the bar is free to
-  // wrap in a narrow config pane.
-  const formatBox = must(await format.boundingBox(), "Format button box");
-  const revertBox = must(await revert.boundingBox(), "Revert button box");
-  const revertFollows =
-    revertBox.y > formatBox.y + formatBox.height / 2 || revertBox.x > formatBox.x;
-  expect(revertFollows).toBe(true);
-
-  await format.click();
+  await (await inMenu("Format")).click();
   await expect(editor).toContainText('"automerge": true');
   expect(await editor.locator(".cm-line").count()).toBeGreaterThan(1);
+  // The action closes the menu, and the keyboard is back on its button.
+  await expect(page.locator(".toolbar-menu-panel")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "More actions" })).toBeFocused();
 
   // The baseline is still the DEFAULT config the page opened with: one revert
   // undoes the paste and the formatting together.
-  await revert.click();
+  await (await inMenu("Revert to loaded config")).click();
   await expect(editor).not.toContainText("automerge");
 
   // A document that cannot be parsed says so instead of doing nothing.
   await setEditorContent(page, "{ nope");
-  await format.click();
+  await (await inMenu("Format")).click();
   await expect(page.locator(".app-notice")).toContainText("fix the JSON syntax first");
 });
 
@@ -291,19 +284,21 @@ test("the title bar carries only the document on the landing, the actions in the
 }) => {
   await page.goto("/");
   const bar = page.locator(".toolbar");
-  const format = bar.getByRole("button", { name: "Format", exact: true });
+  const more = bar.getByRole("button", { name: "More actions" });
   const share = page.locator(".app-header").getByRole("button", { name: "Share" });
 
   await expect(bar.getByRole("button", { name: "Load repo or log…" })).toBeVisible();
   // The document's own copy is landing-safe — it acts on the text, not a run.
   await expect(bar.getByRole("button", { name: "Copy renovate.json" })).toBeVisible();
-  await expect(format).toHaveCount(0);
+  await expect(more).toHaveCount(0);
   await expect(share).toHaveCount(0);
   await expect(bar.locator("button.run-button")).toHaveCount(0);
 
   await runAndAwaitResult(page);
 
-  await expect(format).toBeVisible();
+  const menu = await openToolbarMenu(page);
+  await expect(menu.getByRole("button", { name: "Format", exact: true })).toBeVisible();
+  await expect(menu.getByRole("button", { name: "Copy renovate.json" })).toBeVisible();
   await expect(share).toBeVisible();
   await expect(bar.locator("button.run-button")).toBeVisible();
 });

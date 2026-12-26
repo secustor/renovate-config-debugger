@@ -172,8 +172,11 @@ const LAYER_NAMES = { global: "Global config", inherit: "Inherited config" } as 
 export async function openLayerFile(page: Page, layer: "global" | "inherit"): Promise<Locator> {
   const name = LAYER_NAMES[layer];
   const tab = page.locator(".file-tabs").getByRole("button", { name, exact: true });
+  const picker = page.getByRole("combobox", { name: "Config file", exact: true });
   if ((await tab.count()) > 0) {
     await tab.click();
+  } else if (await picker.isVisible()) {
+    await picker.selectOption(layer);
   } else {
     await page.getByRole("combobox", { name: "Add a bot config" }).selectOption(layer);
   }
@@ -192,9 +195,27 @@ export async function openLayerStage(page: Page, stage: "global" | "inherit"): P
   return note;
 }
 
+/** Opens the shell toolbar's menu of rarer actions, if it is closed. */
+export async function openToolbarMenu(page: Page): Promise<Locator> {
+  const trigger = page.getByRole("button", { name: "More actions" });
+  if ((await trigger.getAttribute("aria-expanded")) !== "true") {
+    await trigger.click();
+  }
+  const menu = page.locator(".toolbar-menu-panel");
+  await expect(menu).toBeVisible();
+  return menu;
+}
+
 /** The repo-load form, opened from the editor card's title bar. */
 export async function openRepoForm(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Load repo or log…" }).click();
+  // Beside the results it is in the toolbar's menu when the column is narrow.
+  const load = page.locator(".toolbar-load");
+  if (await load.isVisible()) {
+    await load.click();
+  } else {
+    const menu = await openToolbarMenu(page);
+    await menu.getByRole("button", { name: "Load repo or log…" }).click();
+  }
   await expect(page.locator(".repo-panel")).toBeVisible();
 }
 

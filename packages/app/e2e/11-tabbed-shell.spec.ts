@@ -20,6 +20,7 @@ import {
   setEditorContent,
   tabButton,
   tabPanel,
+  openToolbarMenu,
 } from "./helpers";
 
 /**
@@ -533,13 +534,15 @@ test("the results say so once the config has changed since the run", async ({ pa
   // …and so does going back: Revert is an edit like any other.
   await setEditorContent(page, SEMANTIC_COMMITS_CONFIG);
   await expect(stale).toBeVisible();
-  const revert = page.getByRole("button", { name: "Revert to loaded config" });
+  const menu = await openToolbarMenu(page);
+  const revert = menu.getByRole("button", { name: "Revert to loaded config" });
   await revert.click();
   // Sync on the revert landing, not on the banner that was already up: the
   // editor is back at the loaded default while the run still holds
   // PACKAGE_RULES_CONFIG, so the banner must survive it.
-  await expect(revert).toHaveCount(0);
   await expect(page.locator(".cm-content")).toContainText("config:recommended");
+  await openToolbarMenu(page);
+  await expect(revert).toHaveCount(0);
   await expect(stale).toBeVisible();
 });
 

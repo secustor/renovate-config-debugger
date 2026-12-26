@@ -1,4 +1,4 @@
-import { SessionMenuItem } from "./SessionMenuItem";
+import { MenuItem } from "@/components/MenuItem";
 import { MARK_GITHUB } from "@/data/octicons";
 import { REPO_URL } from "@/data/project-repo";
 
@@ -43,7 +43,7 @@ export function ProjectLinks({ onSelect }: { onSelect: () => void }) {
   return (
     <>
       {LINKS.map(({ key, href, label, title }) => (
-        <SessionMenuItem
+        <MenuItem
           key={key}
           icon={ICONS[key]}
           label={label}

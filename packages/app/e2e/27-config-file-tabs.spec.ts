@@ -3,6 +3,7 @@ import {
   gotoAppAtDefaultConfig,
   openLayerFile,
   openTab,
+  openToolbarMenu,
   resultsPanel,
   runAndAwaitResult,
 } from "./helpers";
@@ -65,7 +66,7 @@ test("switching documents moves none of the tabs", async ({ page }) => {
   await gotoAppAtDefaultConfig(page);
   await openLayerFile(page, "global");
   await openLayerFile(page, "inherit");
-  const tabs = page.locator(".file-tabs > *");
+  const tabs = page.locator(".file-tabs > :not(.file-picker)");
   const boxes = () =>
     tabs.evaluateAll((els) =>
       els.map((el) => {
@@ -81,13 +82,77 @@ test("switching documents moves none of the tabs", async ({ page }) => {
   await expect(page.getByLabel("Config file name")).toBeVisible();
   expect(await boxes()).toEqual(before);
 
-  // The same in the narrower column beside the results.
+  // The same in the narrower column beside the results, while it still has tabs.
+  await page.setViewportSize({ width: 1500, height: 900 });
   await runAndAwaitResult(page);
   // The run's entrance animation moves the whole column.
   await page.evaluate(() =>
     Promise.allSettled(document.getAnimations().map((animation) => animation.finished)),
   );
+  await expect(page.locator(".file-picker")).toBeHidden();
   const beside = await boxes();
   await openLayerFile(page, "inherit");
   expect(await boxes()).toEqual(beside);
+});
+
+test("the shell's toolbar stays on one row at every width", async ({ page }) => {
+  await gotoAppAtDefaultConfig(page);
+  await runAndAwaitResult(page);
+  const bar = page.locator(".toolbar");
+  const run = bar.locator("button.run-button");
+  const load = bar.locator(".toolbar-load");
+
+  async function expectOneRow(layers: number) {
+    for (let width = 380; width <= 1800; width += 20) {
+      await page.setViewportSize({ width, height: 900 });
+      const { height, rowHeight, overflow } = await bar.evaluate((el) => ({
+        height: el.getBoundingClientRect().height,
+        rowHeight: Math.max(
+          ...[...el.children].map((child) => child.getBoundingClientRect().height),
+        ),
+        overflow: el.scrollWidth - el.clientWidth,
+      }));
+      const at = `${layers} layers in a ${width}px window`;
+      expect(height, at).toBeLessThanOrEqual(rowHeight + 1);
+      expect(rowHeight, at).toBeLessThan(40);
+      expect(overflow, at).toBeLessThanOrEqual(0);
+      await expect(run, at).toBeInViewport({ ratio: 1 });
+    }
+    // Stacked above the results, the bar has room for everything.
+    await page.setViewportSize({ width: 900, height: 900 });
+    await expect(load).toBeVisible();
+    await expect(page.locator(".file-picker:visible")).toHaveCount(0);
+  }
+
+  await expectOneRow(0);
+  await openLayerFile(page, "global");
+  await expectOneRow(1);
+  await openLayerFile(page, "inherit");
+  await expectOneRow(2);
+});
+
+test("a narrow column keeps every document and action reachable", async ({ page }) => {
+  await gotoAppAtDefaultConfig(page);
+  await openLayerFile(page, "global");
+  await openLayerFile(page, "inherit");
+  await runAndAwaitResult(page);
+  await page.setViewportSize({ width: 1000, height: 900 });
+
+  const picker = page.getByRole("combobox", { name: "Config file", exact: true });
+  await expect(picker).toHaveValue("inherit");
+  await expect(page.locator(".file-picker-count")).toHaveText("3 of 3");
+  await picker.selectOption("global");
+  await expect(page.locator(".file-picker-count")).toHaveText("2 of 3");
+  // Removing the layer on screen keeps the keyboard on the picker.
+  await page.getByRole("button", { name: "Remove global config" }).click();
+  await expect(picker).toHaveValue("renovate.json");
+  await expect(picker).toBeFocused();
+
+  // Load moved into the menu, and closing its form comes back to the menu.
+  const menu = await openToolbarMenu(page);
+  await menu.getByRole("button", { name: "Load repo or log…" }).click();
+  await expect(page.locator(".repo-panel")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".repo-panel")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "More actions" })).toBeFocused();
 });
