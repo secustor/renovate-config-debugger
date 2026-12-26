@@ -78,21 +78,22 @@ COPY packages/oauth-worker/server.mjs ./server.mjs
 ENV NODE_ENV=production
 ENV PORT=8788
 EXPOSE 8788
-USER node
+# `node`, by number: Kubernetes' `runAsNonRoot` cannot verify a user name.
+USER 1000
 
 CMD ["node", "server.mjs"]
 
 # --- app (default target) ----------------------------------------------------
 # LAST stage on purpose: a bare `docker build .` must produce the app, because
 # Docker builds the final stage when no --target is given.
-FROM nginx:alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8 AS app
+# Runs as uid 101 on 8080, so it starts where root and low ports are forbidden.
+FROM nginx/nginx-unprivileged:alpine@sha256:7ed6972cf804e680256d3dabe6e60e74eb47ea5ca385e9bb82e49d534cc9d6c5 AS app
 
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
-COPY docker/40-rcd-config.sh /docker-entrypoint.d/40-rcd-config.sh
-# Explicit, because a checkout on a filesystem without an exec bit would
+# Explicit mode, because a checkout on a filesystem without an exec bit would
 # otherwise have the nginx entrypoint silently skip the script.
-RUN chmod +x /docker-entrypoint.d/40-rcd-config.sh
+COPY --chmod=755 docker/40-rcd-config.sh /docker-entrypoint.d/40-rcd-config.sh
 
 COPY --from=build /repo/packages/app/dist /usr/share/nginx/html
 
-EXPOSE 80
+EXPOSE 8080

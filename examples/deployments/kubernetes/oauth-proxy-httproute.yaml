@@ -1,0 +1,18 @@
+# OPTIONAL: publishes the sign-in proxy through an existing Gateway, see README.md.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: renovate-config-debugger-oauth-proxy
+  labels:
+    app.kubernetes.io/name: renovate-config-debugger-oauth-proxy
+spec:
+  parentRefs:
+    # Your Gateway. It must accept routes from this namespace.
+    - name: my-gateway
+      namespace: gateway-system
+  hostnames:
+    - rcd-oauth.example.com
+  rules:
+    - backendRefs:
+        - name: renovate-config-debugger-oauth-proxy
+          port: 80

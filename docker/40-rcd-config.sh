@@ -4,12 +4,14 @@
 #
 # The official nginx image runs every executable /docker-entrypoint.d/*.sh
 # before nginx starts, so this needs no custom ENTRYPOINT. Sign-in needs BOTH
-# ids; analytics needs its one id. With nothing set the file keeps its shipped
+# ids; analytics needs its one id. With nothing set nginx serves the shipped
 # stub: the app runs with the PAT fallback as its only GitHub auth and sends
 # no analytics.
 set -e
 
-target=/usr/share/nginx/html/rcd-config.js
+# Not the web root, which the non-root nginx user cannot write; nginx.conf
+# serves this path and falls back to the shipped stub.
+target=/tmp/rcd/rcd-config.js
 label="40-rcd-config.sh"
 
 # Values are operator-supplied rather than attacker-supplied, but a stray
@@ -35,6 +37,7 @@ if ! $oauth && ! $analytics; then
     exit 0
 fi
 
+mkdir -p "${target%/*}"
 {
     echo "// Generated at container start from the RCD_* environment variables."
     if $oauth; then

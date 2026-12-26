@@ -1,19 +1,21 @@
-# Roadmap 043 — a self-hosting example. See "Self-hosting (Docker)" in the
-# root README.md for the full story; `docker compose up` here gives you the app
-# on http://localhost:8080 with sign-in off, which is the intended default.
+# Roadmap 043 — a self-hosting example. See the README.md next to this file;
+# `docker compose up` here gives you the app on http://localhost:8080 with
+# sign-in off, which is the intended default.
 #
 # `image:` points at the published image and `build:` at this checkout, so
 # `docker compose up` uses the published one and `docker compose up --build`
 # builds locally.
 
+name: renovate-config-debugger
+
 services:
   app:
     image: ghcr.io/secustor/renovate-config-debugger:latest
     build:
-      context: .
+      context: ../../..
       target: app
     ports:
-      - "8080:80"
+      - "8080:8080"
     restart: unless-stopped
     # Sign in with GitHub (optional). Uncomment ALL of the first two to turn it
     # on — the entrypoint writes /rcd-config.js only when both are set, so no
@@ -38,7 +40,7 @@ services:
   oauth-proxy:
     image: ghcr.io/secustor/renovate-config-debugger-oauth-proxy:latest
     build:
-      context: .
+      context: ../../..
       target: oauth-proxy
     ports:
       - "8788:8788"

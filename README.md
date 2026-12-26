@@ -201,8 +201,11 @@ Renovate compatibility table.
 The app is a static bundle, so hosting it is one container:
 
 ```bash
-docker run -p 8080:80 ghcr.io/secustor/renovate-config-debugger   # http://localhost:8080
+docker run -p 8080:8080 ghcr.io/secustor/renovate-config-debugger   # http://localhost:8080
 ```
+
+Both images run as a non-root user. With a read-only root filesystem, mount a
+writable `/tmp` into the app container.
 
 Every commit publishes an image tagged `sha-<short>`; releases add semver tags,
 with `latest` pointing at the newest release. Verify a release's attestation:
@@ -211,15 +214,17 @@ with `latest` pointing at the newest release. Verify a release's attestation:
 gh attestation verify oci://ghcr.io/secustor/renovate-config-debugger:latest -R secustor/renovate-config-debugger
 ```
 
-[`docker-compose.yml`](docker-compose.yml) is a worked example of both
-services — the app and the optional
+Deployment examples, each with its own readme:
+
+- [Docker Compose](examples/deployments/docker-compose/README.md)
+- [Kubernetes](examples/deployments/kubernetes/README.md)
+
+Both cover the app and the optional
 `ghcr.io/secustor/renovate-config-debugger-oauth-proxy` (token exchange, Node,
-port 8788) — with every optional variable present but commented out
-(`docker compose up`, or `--build` to build from the checkout). Both are
-configured at run time, so one image serves OAuth-off and OAuth-on
-deployments: with both required variables set the container writes
-`/rcd-config.js` at startup and the sign-in UI appears; otherwise sign-in
-stays off.
+port 8788). The images are configured at run time, so one image serves OAuth-off
+and OAuth-on deployments: with both required variables set the container writes
+`rcd-config.js` at startup and the sign-in UI appears; otherwise sign-in stays
+off.
 
 | Variable                | Required for sign-in | Notes                                                               |
 | ----------------------- | -------------------- | ------------------------------------------------------------------- |

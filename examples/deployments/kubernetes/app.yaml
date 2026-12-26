@@ -1,0 +1,70 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: renovate-config-debugger
+  labels:
+    app.kubernetes.io/name: renovate-config-debugger
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: renovate-config-debugger
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: renovate-config-debugger
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: renovate-config-debugger
+          image: ghcr.io/secustor/renovate-config-debugger:latest
+          ports:
+            - name: http
+              containerPort: 8080
+          # Sign in with GitHub (optional): set both, see README.md.
+          # env:
+          #   - name: RCD_GITHUB_CLIENT_ID
+          #     value: "Iv1.0123456789abcdef"
+          #   # The oauth-proxy's URL as the BROWSER reaches it, not its Service name.
+          #   - name: RCD_OAUTH_WORKER_URL
+          #     value: "https://rcd-oauth.example.com"
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          # nginx's temp files and the generated rcd-config.js.
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: renovate-config-debugger
+  labels:
+    app.kubernetes.io/name: renovate-config-debugger
+spec:
+  selector:
+    app.kubernetes.io/name: renovate-config-debugger
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
