@@ -37,7 +37,7 @@
     "fast-json-patch": "3.2.0",
     "json5": "2.2.3",
     "pathe": "2.0.3",
-    "renovate": "45.49.4"
+    "renovate": "45.49.5"
   },
   "devDependencies": {
     "typescript": "7.1.2",
