@@ -646,7 +646,8 @@
    on how many are open. In order: Run's shortcut where it is spelled out
    ("Ctrl+Enter"), "Load repo or log…" (into the menu), Run's "⌘⏎", and last the
    tabs, which become one picker beside the active layer's ×.
-   `e2e/27-config-file-tabs.spec.ts` checks the widths. */
+   The widths leave room for DejaVu Sans, the widest common system font (Linux,
+   CI); `e2e/27-config-file-tabs.spec.ts` checks them. */
 @container editor-toolbar (max-width: 47rem) {
   .toolbar.in-shell .run-button kbd[data-wide] {
     display: none;
@@ -663,7 +664,7 @@
   }
 }
 
-@container editor-toolbar (max-width: 38rem) {
+@container editor-toolbar (max-width: 38.5rem) {
   .toolbar.in-shell[data-layers="1"] > .toolbar-load {
     display: none;
   }
@@ -679,7 +680,7 @@
   }
 }
 
-@container editor-toolbar (max-width: 32rem) {
+@container editor-toolbar (max-width: 34.5rem) {
   .toolbar[data-layers="2"] .file-picker {
     display: inline-flex;
   }
