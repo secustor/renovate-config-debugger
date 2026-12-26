@@ -12,6 +12,7 @@ coverage
 .playwright
 .claude
 .agents
+examples
 roadmap/mockups
 stats.html
 *.log

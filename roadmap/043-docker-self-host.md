@@ -119,3 +119,6 @@ token-exchange proxy for deployments that want "Sign in with GitHub".
   `runAsNonRoot` rejects a non-numeric user.
 - `tools/docker/smoke-test.ts` starts both images non-root, without capabilities and
   with a read-only root filesystem. CI runs it on every PR (`docker-smoke`).
+- `docker-compose.yml` moved to `examples/deployments/docker-compose/`, next to a
+  new Kubernetes example (`examples/deployments/kubernetes/`) that meets the
+  `restricted` Pod Security Standard.
