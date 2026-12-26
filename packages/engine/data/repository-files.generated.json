@@ -1,5 +1,5 @@
 {
-  "renovateVersion": "45.49.11",
+  "renovateVersion": "45.49.12",
   "config": [
     "renovate.json",
     "renovate.jsonc",
