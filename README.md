@@ -201,8 +201,11 @@ Renovate compatibility table.
 The app is a static bundle, so hosting it is one container:
 
 ```bash
-docker run -p 8080:80 ghcr.io/secustor/renovate-config-debugger   # http://localhost:8080
+docker run -p 8080:8080 ghcr.io/secustor/renovate-config-debugger   # http://localhost:8080
 ```
+
+Both images run as a non-root user. With a read-only root filesystem, mount a
+writable `/tmp` into the app container.
 
 Every commit publishes an image tagged `sha-<short>`; releases add semver tags,
 with `latest` pointing at the newest release. Verify a release's attestation:

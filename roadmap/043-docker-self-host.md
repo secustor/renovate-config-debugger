@@ -46,7 +46,7 @@ token-exchange proxy for deployments that want "Sign in with GitHub".
 ## Out of scope
 
 - **TLS termination and reverse-proxy specifics.** The image speaks plain HTTP
-  on :80 and is meant to sit behind whatever the host already runs. Note that a
+  on :8080 and is meant to sit behind whatever the host already runs. Note that a
   real sign-in deployment needs HTTPS anyway — that is the proxy's
   `ALLOWED_ORIGINS` value, not something the image can arrange.
 - Helm charts, systemd units, or a one-click PaaS template.
@@ -106,3 +106,16 @@ token-exchange proxy for deployments that want "Sign in with GitHub".
   stub served `no-cache`, `/assets/` `immutable`, `__RCD_OAUTH__` appearing
   when the two `RCD_*` variables are passed, and the proxy answering `403`
   without an `Origin` and reaching GitHub with an allow-listed one.
+
+## Follow-up: non-root images (#982)
+
+- The app image moved from `nginx:alpine` to `nginx/nginx-unprivileged:alpine`:
+  uid 101, port **8080** (breaking: `-p 8080:80` becomes `-p 8080:8080`). The
+  `nginxinc/` namespace of the same image is no longer updated.
+- That user cannot write the web root, so `40-rcd-config.sh` writes
+  `/tmp/rcd/rcd-config.js` and nginx falls back to the shipped stub. Changing
+  only the base image would have left sign-in silently off.
+- The proxy image declares `USER 1000` instead of `node`: Kubernetes'
+  `runAsNonRoot` rejects a non-numeric user.
+- `docker/smoke-test.sh` starts both images non-root, without capabilities and
+  with a read-only root filesystem. CI runs it on every PR (`docker-smoke`).

@@ -13,7 +13,7 @@ services:
       context: .
       target: app
     ports:
-      - "8080:80"
+      - "8080:8080"
     restart: unless-stopped
     # Sign in with GitHub (optional). Uncomment ALL of the first two to turn it
     # on — the entrypoint writes /rcd-config.js only when both are set, so no
