@@ -1,0 +1,18 @@
+# OPTIONAL: publishes the app through an existing Gateway, see README.md.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: renovate-config-debugger
+  labels:
+    app.kubernetes.io/name: renovate-config-debugger
+spec:
+  parentRefs:
+    # Your Gateway. It must accept routes from this namespace.
+    - name: my-gateway
+      namespace: gateway-system
+  hostnames:
+    - rcd.example.com
+  rules:
+    - backendRefs:
+        - name: renovate-config-debugger
+          port: 80

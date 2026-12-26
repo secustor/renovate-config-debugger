@@ -3,8 +3,11 @@ kind: Kustomization
 
 resources:
   - app.yaml
+  # Only with the Gateway API, see README.md.
+  # - httproute.yaml
   # Only needed for "Sign in with GitHub", see README.md.
   # - oauth-proxy.yaml
+  # - oauth-proxy-httproute.yaml
 
 # `latest` is the newest release. Pin a version to control when you upgrade:
 # images:

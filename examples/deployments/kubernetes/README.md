@@ -10,9 +10,20 @@ kubectl apply -n renovate-config-debugger -k .
 kubectl port-forward -n renovate-config-debugger svc/renovate-config-debugger 8080:80
 ```
 
-The app is then on <http://localhost:8080>. To publish it, point your Ingress or
-Gateway at port 80 of the Service. Neither is included, since hostnames and TLS
-depend on your cluster.
+The app is then on <http://localhost:8080>.
+
+## Publish it with the Gateway API (optional)
+
+This needs a cluster with the
+[Gateway API](https://gateway-api.sigs.k8s.io/) and an existing `Gateway`, which
+also terminates TLS.
+
+1. In [`httproute.yaml`](httproute.yaml), set `parentRefs` to your Gateway and
+   `hostnames` to your hostname.
+2. In [`kustomization.yaml`](kustomization.yaml), uncomment `httproute.yaml`.
+3. Run the `kubectl apply` command again.
+
+If you use an Ingress instead, point it at port 80 of the Service.
 
 ## Sign in with GitHub (optional)
 
@@ -34,6 +45,9 @@ both the app and the proxy need a public HTTPS hostname.
 3. In `oauth-proxy.yaml`, set `GITHUB_CLIENT_ID` and `ALLOWED_ORIGINS`.
 4. In [`app.yaml`](app.yaml), uncomment `env` and set both values.
 5. In [`kustomization.yaml`](kustomization.yaml), uncomment `oauth-proxy.yaml`.
-6. Run the `kubectl apply` command again.
+6. To publish the proxy with the Gateway API, edit
+   [`oauth-proxy-httproute.yaml`](oauth-proxy-httproute.yaml) like the app's
+   route and uncomment it too.
+7. Run the `kubectl apply` command again.
 
 The [root README](../../../README.md#self-hosting-docker) lists every variable.
