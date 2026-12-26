@@ -117,5 +117,5 @@ token-exchange proxy for deployments that want "Sign in with GitHub".
   only the base image would have left sign-in silently off.
 - The proxy image declares `USER 1000` instead of `node`: Kubernetes'
   `runAsNonRoot` rejects a non-numeric user.
-- `docker/smoke-test.sh` starts both images non-root, without capabilities and
+- `tools/docker/smoke-test.ts` starts both images non-root, without capabilities and
   with a read-only root filesystem. CI runs it on every PR (`docker-smoke`).

@@ -17,6 +17,7 @@
     "agents/**/*.ts",
     "release/**/*.ts",
     "lint/**/*.ts",
+    "docker/**/*.ts",
     "docs/**/*.ts",
     "plugin-evals/**/*.ts",
     "verify-deployment.ts",
