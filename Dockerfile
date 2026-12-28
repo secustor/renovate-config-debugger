@@ -87,7 +87,7 @@ CMD ["node", "server.mjs"]
 # LAST stage on purpose: a bare `docker build .` must produce the app, because
 # Docker builds the final stage when no --target is given.
 # Runs as uid 101 on 8080, so it starts where root and low ports are forbidden.
-FROM nginx/nginx-unprivileged:alpine@sha256:7ed6972cf804e680256d3dabe6e60e74eb47ea5ca385e9bb82e49d534cc9d6c5 AS app
+FROM nginx/nginx-unprivileged:alpine@sha256:91ef99031c8597c197829080207d8c44cf057ec0f9bbd3b1bfe5824281b4900c AS app
 
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
 # Explicit mode, because a checkout on a filesystem without an exec bit would
