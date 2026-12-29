@@ -107,7 +107,7 @@
   "customDatasources": {},
   "dockerChildPrefix": "renovate_",
   "dockerCliOptions": null,
-  "dockerSidecarImage": "ghcr.io/renovatebot/base-image:14.22.0",
+  "dockerSidecarImage": "ghcr.io/renovatebot/base-image:14.23.1",
   "dockerUser": "12021",
   "composerIgnorePlatformReqs": [],
   "goGetDirs": [
