@@ -34,7 +34,7 @@
     "generate:registries": "node scripts/generate-data.ts && node ../cli/scripts/generate-option-docs.ts && node ../cli/scripts/generate-version-availability.ts && node ../cli/scripts/generate-renovate-package.ts"
   },
   "dependencies": {
-    "fast-json-patch": "3.2.0",
+    "fast-json-patch": "3.2.1",
     "json5": "2.2.3",
     "pathe": "2.0.3",
     "renovate": "45.55.0"
