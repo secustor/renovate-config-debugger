@@ -1,5 +1,5 @@
 {
-  "renovateVersion": "45.56.3",
+  "renovateVersion": "45.56.4",
   "datasources": {
     "apk": {
       "releaseTimestamps": "yes",
