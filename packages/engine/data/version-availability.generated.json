@@ -1,5 +1,5 @@
 {
-  "renovateVersion": "45.57.0",
+  "renovateVersion": "45.57.3",
   "firstVersion": "43.0.0",
   "options": {
     "allowCustomCrateGitRegistries": ">=44.118.0",
